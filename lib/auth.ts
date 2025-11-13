@@ -1,0 +1,73 @@
+import { betterAuth } from "better-auth";
+import { prismaAdapter } from "better-auth/adapters/prisma";
+import { emailOTP } from "better-auth/plugins";
+import prisma from "@/lib/db";
+import { sendEmail } from "@/lib/email";
+import { getEmailTemplate } from "@/lib/email-templates";
+
+export const auth = betterAuth({
+  database: prismaAdapter(prisma, {
+    provider: "postgresql",
+  }),
+
+  emailAndPassword: {
+    enabled: true,
+    requireEmailVerification: true,
+    minPasswordLength: 8,
+    maxPasswordLength: 128,
+  },
+
+  socialProviders: {
+    google: {
+      clientId: process.env.GOOGLE_CLIENT_ID!,
+      clientSecret: process.env.GOOGLE_CLIENT_SECRET!,
+      redirectURI: `${process.env.BETTER_AUTH_URL}/api/auth/callback/google`,
+    },
+    github: {
+      clientId: process.env.GITHUB_CLIENT_ID!,
+      clientSecret: process.env.GITHUB_CLIENT_SECRET!,
+      redirectURI: `${process.env.BETTER_AUTH_URL}/api/auth/callback/github`,
+    },
+  },
+
+  plugins: [
+    emailOTP({
+      async sendVerificationOTP({ email, otp, type }) {
+        const subject =
+          type === "sign-in"
+            ? "Your sign-in code"
+            : type === "email-verification"
+              ? "Verify your email"
+              : "Reset your password";
+
+        const html = getEmailTemplate(type, otp);
+
+        // Use Next.js after() for non-blocking email in production
+        // For now, await for better error handling during development
+        await sendEmail({
+          to: email,
+          subject,
+          html,
+        });
+      },
+      otpLength: 6,
+      expiresIn: 600, // 10 minutes
+      allowedAttempts: 3,
+    }),
+  ],
+
+  session: {
+    expiresIn: 60 * 60 * 24 * 7, // 7 days
+    updateAge: 60 * 60 * 24, // 1 day
+    cookieCache: {
+      enabled: true,
+      maxAge: 5 * 60, // 5 minutes
+    },
+  },
+
+  rateLimit: {
+    enabled: true,
+    window: 60, // 1 minute
+    max: 10, // 10 requests per minute
+  },
+});

@@ -1,0 +1,203 @@
+const baseStyle = `
+  margin: 0;
+  padding: 0;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  background-color: #f9fafb;
+`;
+
+const cardStyle = `
+  width: 600px;
+  margin: 0 auto;
+  background-color: #ffffff;
+  border-radius: 8px;
+  box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+`;
+
+const buttonStyle = `
+  display: inline-block;
+  padding: 12px 32px;
+  background-color: #ea580c;
+  color: #ffffff;
+  text-decoration: none;
+  border-radius: 6px;
+  font-weight: 500;
+  font-size: 16px;
+`;
+
+interface EmailTemplateOptions {
+  title: string;
+  content: string;
+  buttonText?: string;
+  buttonLink?: string;
+  footer?: string;
+}
+
+function createEmailTemplate({
+  title,
+  content,
+  buttonText,
+  buttonLink,
+  footer = "This is an automated message. Please do not reply to this email.",
+}: EmailTemplateOptions): string {
+  return `
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>${title}</title>
+</head>
+<body style="${baseStyle}">
+  <table role="presentation" style="width: 100%; border-collapse: collapse;">
+    <tr>
+      <td style="padding: 40px 0; text-align: center;">
+        <table role="presentation" style="${cardStyle}">
+          <!-- Header -->
+          <tr>
+            <td style="padding: 40px 40px 24px; text-align: center;">
+              <h1 style="margin: 0; font-size: 24px; font-weight: 600; color: #111827;">${title}</h1>
+            </td>
+          </tr>
+          <!-- Body -->
+          <tr>
+            <td style="padding: 0 40px 40px;">
+              ${content}
+              ${
+                buttonText && buttonLink
+                  ? `
+              <table role="presentation" style="width: 100%;">
+                <tr>
+                  <td style="text-align: center; padding: 24px 0;">
+                    <a href="${buttonLink}" style="${buttonStyle}">
+                      ${buttonText}
+                    </a>
+                  </td>
+                </tr>
+              </table>
+              `
+                  : ""
+              }
+            </td>
+          </tr>
+          <!-- Footer -->
+          <tr>
+            <td style="padding: 24px 40px; background-color: #f9fafb; border-top: 1px solid #e5e7eb; border-radius: 0 0 8px 8px;">
+              <p style="margin: 0; font-size: 12px; line-height: 16px; color: #6b7280;">
+                ${footer}
+              </p>
+              <p style="margin: 8px 0 0; font-size: 12px; line-height: 16px; color: #9ca3af; text-align: center;">
+                &copy; 2025 KeyVault. All rights reserved.
+              </p>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>
+  `;
+}
+
+export function getVerificationEmailTemplate(
+  verificationLink: string
+): string {
+  return createEmailTemplate({
+    title: "Verify your email",
+    content: `
+      <p style="margin: 0 0 24px; font-size: 16px; line-height: 24px; color: #4b5563;">
+        Thanks for signing up for KeyVault! Please verify your email address by clicking the button below.
+      </p>
+      <p style="margin: 24px 0 0; font-size: 14px; line-height: 20px; color: #6b7280;">
+        This link will expire in 24 hours. If you didn't create an account, you can safely ignore this email.
+      </p>
+    `,
+    buttonText: "Verify Email",
+    buttonLink: verificationLink,
+  });
+}
+
+export function getOTPEmailTemplate(otp: string, type: string): string {
+  const typeText =
+    type === "sign-in"
+      ? "sign in to your account"
+      : type === "email-verification"
+        ? "verify your email"
+        : "reset your password";
+
+  return createEmailTemplate({
+    title: "Your verification code",
+    content: `
+      <p style="margin: 0 0 24px; font-size: 16px; line-height: 24px; color: #4b5563;">
+        Use the code below to ${typeText}:
+      </p>
+      <div style="text-align: center; padding: 24px 0;">
+        <div style="display: inline-block; background-color: #f3f4f6; padding: 16px 32px; border-radius: 8px; font-size: 32px; font-weight: 600; letter-spacing: 8px; color: #111827;">
+          ${otp}
+        </div>
+      </div>
+      <p style="margin: 24px 0 0; font-size: 14px; line-height: 20px; color: #6b7280;">
+        This code will expire in 10 minutes. If you didn't request this code, you can safely ignore this email.
+      </p>
+    `,
+    footer:
+      "For security reasons, never share this code with anyone. KeyVault will never ask you for this code.",
+  });
+}
+
+export function getPasswordResetEmailTemplate(resetLink: string): string {
+  return createEmailTemplate({
+    title: "Reset your password",
+    content: `
+      <p style="margin: 0 0 24px; font-size: 16px; line-height: 24px; color: #4b5563;">
+        We received a request to reset your password. Click the button below to create a new password:
+      </p>
+      <p style="margin: 24px 0 0; font-size: 14px; line-height: 20px; color: #6b7280;">
+        This link will expire in 15 minutes. If you didn't request a password reset, you can safely ignore this email.
+      </p>
+    `,
+    buttonText: "Reset Password",
+    buttonLink: resetLink,
+  });
+}
+
+export function getWelcomeEmailTemplate(name: string): string {
+  return createEmailTemplate({
+    title: "Welcome to KeyVault!",
+    content: `
+      <p style="margin: 0 0 24px; font-size: 16px; line-height: 24px; color: #4b5563;">
+        Hi ${name || "there"},
+      </p>
+      <p style="margin: 0 0 24px; font-size: 16px; line-height: 24px; color: #4b5563;">
+        Your email has been verified successfully! You're all set to start using KeyVault to securely manage your API keys.
+      </p>
+      <p style="margin: 0 0 24px; font-size: 16px; line-height: 24px; color: #4b5563;">
+        Get started by creating your first vault and adding your API keys.
+      </p>
+    `,
+    buttonText: "Go to Dashboard",
+    buttonLink: `${process.env.NEXT_PUBLIC_APP_URL}/dashboard`,
+    footer:
+      "Need help getting started? Check out our documentation or contact support.",
+  });
+}
+
+export function getEmailTemplate(
+  type: "sign-in" | "email-verification" | "forget-password",
+  otpOrLink: string
+): string {
+  // If it's a 6-digit code, use OTP template
+  if (/^\d{6}$/.test(otpOrLink)) {
+    return getOTPEmailTemplate(otpOrLink, type);
+  }
+
+  // Otherwise, use link templates
+  if (type === "email-verification") {
+    return getVerificationEmailTemplate(otpOrLink);
+  } else if (type === "forget-password") {
+    return getPasswordResetEmailTemplate(otpOrLink);
+  }
+
+  // Default to OTP for sign-in
+  return getOTPEmailTemplate(otpOrLink, type);
+}
