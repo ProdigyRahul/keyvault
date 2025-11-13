@@ -1,6 +1,7 @@
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { emailOTP } from "better-auth/plugins";
+import { after } from "next/server";
 import prisma from "@/lib/db";
 import { sendEmail } from "@/lib/email";
 import { getEmailTemplate } from "@/lib/email-templates";
@@ -42,12 +43,13 @@ export const auth = betterAuth({
 
         const html = getEmailTemplate(type, otp);
 
-        // Use Next.js after() for non-blocking email in production
-        // For now, await for better error handling during development
-        await sendEmail({
-          to: email,
-          subject,
-          html,
+        // Use Next.js after() for non-blocking email - super fast! ⚡
+        after(async () => {
+          await sendEmail({
+            to: email,
+            subject,
+            html,
+          });
         });
       },
       otpLength: 6,
