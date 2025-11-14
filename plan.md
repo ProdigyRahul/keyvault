@@ -327,17 +327,17 @@ PBKDF2 mainly
 
 #### Goals:
 
-- [ ] Project scaffolding and folder strucutre and shadcn setup and color theme (Next.js + Prisma)
-- [ ] Basic auth (signup/login) with better auth and google and github
-- [ ] Database schema
-- [ ] Development environment
+- [x] Project scaffolding and folder strucutre and shadcn setup and color theme (Next.js + Prisma)
+- [x] Basic auth (signup/login) with better auth and google and github
+- [x] Database schema
+- [x] Development environment
 
 **Success Criteria:**
 
-- [ ] User can sign up with email + password
-- [ ] User can log in
-- [ ] Session persists across page refreshes
-- [ ] Protected routes redirect to login
+- [x] User can sign up with email + password
+- [x] User can log in
+- [x] Session persists across page refreshes
+- [x] Protected routes redirect to login
 
 ---
 
