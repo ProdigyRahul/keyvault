@@ -1,49 +1,133 @@
 "use client";
 
-import { useState, Suspense } from "react";
+import { useState, useEffect, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Mail, CheckCircle, XCircle } from "lucide-react";
-import { authClient } from "@/lib/auth-client";
+import { Label } from "@/components/ui/label";
+import { Mail, CheckCircle } from "lucide-react";
+import { OTPInput } from "@/components/auth/otp-input";
+import { emailOtp } from "@/lib/auth-client";
 
 function VerifyEmailContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const email = searchParams.get("email");
-  const [loading, setLoading] = useState(false);
-  const [message, setMessage] = useState("");
-  const [error, setError] = useState("");
 
-  const handleResendVerification = async () => {
+  const [otp, setOtp] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [success, setSuccess] = useState(false);
+  const [error, setError] = useState("");
+  const [resendTimer, setResendTimer] = useState(0);
+
+  // Countdown timer for resend
+  useEffect(() => {
+    if (resendTimer > 0) {
+      const timer = setTimeout(() => setResendTimer(resendTimer - 1), 1000);
+      return () => clearTimeout(timer);
+    }
+  }, [resendTimer]);
+
+  // Auto-verify when OTP is complete (6 digits)
+  useEffect(() => {
+    if (otp.length === 6 && !loading && !success) {
+      handleVerifyOTP();
+    }
+  }, [otp, loading, success]);
+
+  const handleVerifyOTP = async () => {
     if (!email) {
       setError("No email address found. Please sign up again.");
       return;
     }
 
-    setLoading(true);
-    setMessage("");
+    if (otp.length !== 6) {
+      setError("Please enter a complete 6-digit code");
+      return;
+    }
+
     setError("");
+    setLoading(true);
 
     try {
-      // Better Auth handles resending verification email
-      // This would typically be done through an API endpoint
-      await fetch("/api/auth/send-verification-email", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email }),
+      // Use Better Auth emailOtp.verifyEmail to verify the OTP
+      const { data, error: verifyError } = await emailOtp.verifyEmail({
+        email,
+        otp,
       });
 
-      setMessage("Verification email sent! Please check your inbox.");
+      if (verifyError) {
+        throw new Error(verifyError.message || "Invalid verification code");
+      }
+
+      setSuccess(true);
+
+      // Redirect to dashboard after 1.5 seconds
+      setTimeout(() => {
+        router.push("/dashboard");
+        router.refresh();
+      }, 1500);
     } catch (err: any) {
-      setError(err?.message || "Failed to resend verification email. Please try again.");
+      setError(err?.message || "Invalid code. Please try again.");
+      setOtp(""); // Clear OTP on error
     } finally {
       setLoading(false);
     }
   };
 
+  const handleResend = async () => {
+    if (!email || resendTimer > 0) return;
+
+    setError("");
+    setLoading(true);
+    setOtp("");
+
+    try {
+      // Send new verification OTP
+      const { data, error: sendError } = await emailOtp.sendVerificationOtp({
+        email,
+        type: "email-verification",
+      });
+
+      if (sendError) {
+        throw new Error(sendError.message || "Failed to send code");
+      }
+
+      setResendTimer(60); // 60 second cooldown
+    } catch (err: any) {
+      setError(err?.message || "Failed to resend code. Please try again.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Success state
+  if (success) {
+    return (
+      <Card>
+        <CardHeader className="text-center">
+          <div className="flex justify-center mb-4">
+            <div className="w-16 h-16 rounded-full bg-primary/10 flex items-center justify-center">
+              <CheckCircle className="w-8 h-8 text-primary" />
+            </div>
+          </div>
+          <CardTitle>Email verified!</CardTitle>
+          <CardDescription>
+            Your email has been successfully verified
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="text-center">
+          <p className="text-sm text-muted-foreground">
+            Redirecting to dashboard...
+          </p>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  // OTP entry state
   return (
     <Card>
       <CardHeader className="text-center">
@@ -52,41 +136,47 @@ function VerifyEmailContent() {
             <Mail className="w-8 h-8 text-primary" />
           </div>
         </div>
-        <CardTitle>Check your email</CardTitle>
+        <CardTitle>Verify your email</CardTitle>
         <CardDescription>
           {email
-            ? `We sent a verification link to ${email}`
-            : "We sent a verification link to your email address"}
+            ? `Enter the 6-digit code sent to ${email}`
+            : "Enter the 6-digit code sent to your email"}
         </CardDescription>
       </CardHeader>
-      <CardContent className="space-y-4">
-        {message && (
-          <Alert>
-            <CheckCircle className="h-4 w-4" />
-            <AlertDescription>{message}</AlertDescription>
-          </Alert>
-        )}
-
+      <CardContent className="space-y-6">
         {error && (
           <Alert variant="destructive">
-            <XCircle className="h-4 w-4" />
             <AlertDescription>{error}</AlertDescription>
           </Alert>
         )}
 
-        <div className="space-y-2 text-sm text-muted-foreground">
-          <p>Click the link in the email to verify your account.</p>
-          <p>The link will expire in 24 hours.</p>
+        <div className="space-y-3">
+          <Label htmlFor="otp-input" className="text-center block">
+            Verification code
+          </Label>
+          <div className="flex justify-center">
+            <OTPInput
+              value={otp}
+              onChange={setOtp}
+              disabled={loading}
+              error={!!error}
+            />
+          </div>
+          <p className="text-center text-xs text-muted-foreground">
+            Code expires in 10 minutes
+          </p>
         </div>
 
-        <div className="pt-4">
+        <div className="flex items-center justify-center gap-2 text-sm pt-2">
+          <span className="text-muted-foreground">Didn't receive the code?</span>
           <Button
-            variant="outline"
-            className="w-full"
-            onClick={handleResendVerification}
-            disabled={loading || !email}
+            type="button"
+            variant="link"
+            className="p-0 h-auto font-normal"
+            onClick={handleResend}
+            disabled={resendTimer > 0 || loading || !email}
           >
-            {loading ? "Sending..." : "Resend verification email"}
+            {resendTimer > 0 ? `Resend in ${resendTimer}s` : "Resend code"}
           </Button>
         </div>
       </CardContent>

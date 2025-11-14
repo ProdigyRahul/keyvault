@@ -55,6 +55,7 @@ export const auth = betterAuth({
       otpLength: 6,
       expiresIn: 600, // 10 minutes
       allowedAttempts: 3,
+      sendVerificationOnSignUp: true, // Send OTP email automatically on signup
     }),
   ],
 
