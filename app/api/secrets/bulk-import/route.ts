@@ -4,13 +4,13 @@ import prisma from "@/lib/db";
 import { z } from "zod";
 
 const bulkImportSchema = z.object({
-  projectId: z.string().cuid(),
-  environmentId: z.string().cuid(),
+  projectId: z.string().min(20).max(32).regex(/^[a-z0-9]+$/),
+  environmentId: z.string().min(20).max(32).regex(/^[a-z0-9]+$/),
   secrets: z
     .array(
       z.object({
-        id: z.string().cuid(), // Client-generated ID (used in AAD)
-        key: z.string().regex(/^[A-Z][A-Z0-9_]{0,49}$/),
+        id: z.string().min(20).max(32).regex(/^[a-z0-9]+$/), // Client-generated CUID2 (used in AAD)
+        key: z.string().regex(/^[A-Za-z][A-Za-z0-9_]{0,49}$/),
         encryptedValue: z.string(),
         encryptedValueIV: z.string(),
       })

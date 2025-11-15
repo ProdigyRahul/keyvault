@@ -12,9 +12,11 @@ import {
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { useBreadcrumb } from "@/contexts/breadcrumb-context";
 
 export function DashboardHeader() {
   const pathname = usePathname();
+  const { getBreadcrumb } = useBreadcrumb();
 
   // Generate breadcrumb items from pathname
   const generateBreadcrumbs = () => {
@@ -30,7 +32,10 @@ export function DashboardHeader() {
     let currentPath = "";
     for (let i = 1; i < paths.length; i++) {
       currentPath += `/${paths[i]}`;
-      const label = paths[i].charAt(0).toUpperCase() + paths[i].slice(1);
+
+      // Check for custom breadcrumb label, otherwise capitalize the path segment
+      const customLabel = getBreadcrumb(paths[i]);
+      const label = customLabel || (paths[i].charAt(0).toUpperCase() + paths[i].slice(1));
 
       // Don't make the last item a link
       if (i === paths.length - 1) {

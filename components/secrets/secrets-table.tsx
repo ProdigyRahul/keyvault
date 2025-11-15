@@ -189,11 +189,6 @@ export function SecretsTable({
     onSuccess: ({ plaintext, key }) => {
       navigator.clipboard.writeText(plaintext);
       toast.success(`${key} copied to clipboard`);
-
-      // Clear clipboard after 60 seconds
-      setTimeout(() => {
-        navigator.clipboard.writeText("");
-      }, 60000);
     },
     onError: (error: Error) => {
       toast.error(error.message);
@@ -216,6 +211,55 @@ export function SecretsTable({
 
   const handleCopy = (secretId: string) => {
     copyMutation.mutate(secretId);
+  };
+
+  const handleCopyKeyValue = async (secret: Secret) => {
+    try {
+      // Decrypt the secret value
+      const orgVaultKey = sessionStorage.getItem(
+        `keyvault-org-vault-key-${organizationId}`
+      );
+      if (!orgVaultKey) {
+        toast.error("Organization vault not unlocked");
+        return;
+      }
+
+      const res = await fetch(`/api/secrets/${secret.id}`);
+      if (!res.ok) throw new Error("Failed to fetch secret");
+      const secretData = await res.json();
+
+      const projectRes = await fetch(`/api/projects/${projectId}`);
+      if (!projectRes.ok) throw new Error("Failed to fetch project");
+      const project = await projectRes.json();
+
+      const projectVaultKey = await unwrapProjectVaultKey(
+        project.wrappedProjectVaultKey,
+        project.wrappedProjectVaultKeyIV,
+        orgVaultKey,
+        organizationId,
+        projectId
+      );
+
+      const plaintext = await decryptSecret(
+        secretData.encryptedValue,
+        secretData.encryptedValueIV,
+        projectVaultKey,
+        {
+          orgId: organizationId,
+          projectId,
+          envId: environmentId,
+          secretId: secret.id,
+        }
+      );
+
+      // Copy in KEY=value format
+      const formattedSecret = `${secret.key}=${plaintext}`;
+      navigator.clipboard.writeText(formattedSecret);
+      toast.success(`${secret.key}=... copied to clipboard`);
+    } catch (error) {
+      toast.error("Failed to copy secret");
+      console.error(error);
+    }
   };
 
   if (isLoading) {
@@ -282,21 +326,18 @@ export function SecretsTable({
                     {secret.key}
                   </TableCell>
                   <TableCell className="font-mono">
-                    {revealedSecrets.has(secret.id) ? (
-                      <span className="select-all">
-                        {revealedSecrets.get(secret.id)}
-                      </span>
-                    ) : (
-                      <span className="text-muted-foreground">
-                        ••••••••••••••••
-                      </span>
-                    )}
-                  </TableCell>
-                  <TableCell className="text-muted-foreground text-sm">
-                    {formatDistanceToNow(new Date(secret.updatedAt))} ago
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <div className="flex items-center justify-end gap-2">
+                    <div className="flex items-center gap-2">
+                      <div className="flex-1">
+                        {revealedSecrets.has(secret.id) ? (
+                          <span className="select-all">
+                            {revealedSecrets.get(secret.id)}
+                          </span>
+                        ) : (
+                          <span className="text-muted-foreground">
+                            ••••••••••••••••
+                          </span>
+                        )}
+                      </div>
                       <Button
                         variant="ghost"
                         size="sm"
@@ -313,6 +354,21 @@ export function SecretsTable({
                         variant="ghost"
                         size="sm"
                         onClick={() => handleCopy(secret.id)}
+                        disabled={copyMutation.isPending}
+                      >
+                        <Copy className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  </TableCell>
+                  <TableCell className="text-muted-foreground text-sm">
+                    {formatDistanceToNow(new Date(secret.updatedAt))} ago
+                  </TableCell>
+                  <TableCell className="text-right">
+                    <div className="flex items-center justify-end gap-2">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => handleCopyKeyValue(secret)}
                         disabled={copyMutation.isPending}
                       >
                         <Copy className="h-4 w-4" />

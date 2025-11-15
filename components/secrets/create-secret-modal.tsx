@@ -6,7 +6,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Loader2 } from "lucide-react";
+import { Loader2, Plus, X, Eye, EyeOff } from "lucide-react";
 import { createId } from "@paralleldrive/cuid2";
 
 import {
@@ -34,19 +34,12 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
+import { parseEnvFile } from "@/lib/secrets/env-parser";
 import { unwrapProjectVaultKey } from "@/lib/projects/crypto";
 import { encryptSecret } from "@/lib/secrets/crypto";
 
 const formSchema = z.object({
-  key: z
-    .string()
-    .regex(
-      /^[A-Z][A-Z0-9_]{0,49}$/,
-      "Key must start with a letter, contain only uppercase letters, numbers, and underscores (max 50 characters)"
-    ),
-  value: z.string().min(1, "Value is required").max(10240, "Value is too large (max 10KB)"),
   environmentId: z.string().cuid(),
 });
 
@@ -56,6 +49,12 @@ interface Environment {
   id: string;
   name: string;
   color: string;
+}
+
+interface SecretRow {
+  id: string;
+  key: string;
+  value: string;
 }
 
 interface CreateSecretModalProps {
@@ -76,27 +75,31 @@ export function CreateSecretModal({
   defaultEnvironmentId,
 }: CreateSecretModalProps) {
   const queryClient = useQueryClient();
-  const [isEncrypting, setIsEncrypting] = useState(false);
+  const [isProcessing, setIsProcessing] = useState(false);
+  const [secretRows, setSecretRows] = useState<SecretRow[]>([
+    { id: createId(), key: "", value: "" },
+  ]);
+  const [visibleValues, setVisibleValues] = useState<Set<string>>(new Set());
 
   const form = useForm<FormValues>({
     resolver: zodResolver(formSchema),
     defaultValues: {
-      key: "",
-      value: "",
       environmentId: defaultEnvironmentId || environments[0]?.id || "",
     },
   });
 
-  const createSecretMutation = useMutation({
+  const createSecretsMutation = useMutation({
     mutationFn: async (data: {
-      id: string;
-      key: string;
-      encryptedValue: string;
-      encryptedValueIV: string;
       projectId: string;
       environmentId: string;
+      secrets: Array<{
+        id: string;
+        key: string;
+        encryptedValue: string;
+        encryptedValueIV: string;
+      }>;
     }) => {
-      const res = await fetch("/api/secrets", {
+      const res = await fetch("/api/secrets/bulk-import", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(data),
@@ -104,26 +107,125 @@ export function CreateSecretModal({
 
       if (!res.ok) {
         const error = await res.json();
-        throw new Error(error.error || "Failed to create secret");
+        throw new Error(error.error || "Failed to create secrets");
       }
 
       return res.json();
     },
-    onSuccess: (_, variables) => {
+    onSuccess: (data) => {
       queryClient.invalidateQueries({
-        queryKey: ["secrets", projectId, variables.environmentId],
+        queryKey: ["secrets", projectId],
       });
-      toast.success("Secret created successfully");
-      form.reset();
-      onOpenChange(false);
+      toast.success(
+        `Successfully created ${data.imported} secret${data.imported !== 1 ? "s" : ""}`
+      );
+      handleClose();
     },
     onError: (error: Error) => {
       toast.error(error.message);
     },
   });
 
+  const addEmptyRow = () => {
+    setSecretRows([...secretRows, { id: createId(), key: "", value: "" }]);
+  };
+
+  const removeRow = (id: string) => {
+    if (secretRows.length === 1) {
+      // Keep at least one row, just clear it
+      setSecretRows([{ id: createId(), key: "", value: "" }]);
+      return;
+    }
+    setSecretRows(secretRows.filter((row) => row.id !== id));
+  };
+
+  const updateRow = (id: string, field: "key" | "value", value: string) => {
+    setSecretRows(
+      secretRows.map((row) =>
+        row.id === id
+          ? { ...row, [field]: value }
+          : row
+      )
+    );
+  };
+
+  const toggleValueVisibility = (id: string) => {
+    setVisibleValues((prev) => {
+      const newSet = new Set(prev);
+      if (newSet.has(id)) {
+        newSet.delete(id);
+      } else {
+        newSet.add(id);
+      }
+      return newSet;
+    });
+  };
+
+  const handlePaste = (
+    event: React.ClipboardEvent<HTMLInputElement>,
+    currentRowId: string,
+    field: "key" | "value"
+  ) => {
+    const pastedText = event.clipboardData.getData("text");
+
+    // Check if multi-line paste (contains \n)
+    if (pastedText.includes("\n") || pastedText.includes("=")) {
+      event.preventDefault(); // Prevent default paste behavior
+
+      try {
+        // Parse the pasted content
+        const parsed = parseEnvFile(pastedText);
+
+        if (parsed.length > 0) {
+          // Find index of current row
+          const currentIndex = secretRows.findIndex(
+            (row) => row.id === currentRowId
+          );
+
+          // Create new rows from parsed content
+          const newRows = parsed.map((secret) => ({
+            id: createId(),
+            key: secret.key,
+            value: secret.value,
+          }));
+
+          // Replace current row and add new rows
+          const updatedRows = [
+            ...secretRows.slice(0, currentIndex),
+            ...newRows,
+            ...secretRows.slice(currentIndex + 1),
+          ];
+
+          setSecretRows(updatedRows);
+          toast.success(`Parsed ${parsed.length} secret${parsed.length !== 1 ? "s" : ""}`);
+        }
+      } catch (error) {
+        // If parsing fails, try to handle as single KEY=value
+        if (pastedText.includes("=")) {
+          const [key, ...valueParts] = pastedText.split("=");
+          const value = valueParts.join("="); // In case value contains =
+
+          updateRow(currentRowId, "key", key.trim());
+          updateRow(currentRowId, "value", value.trim());
+        } else {
+          // Just paste as normal if it's not env format
+          toast.error("Invalid format. Use KEY=value format");
+        }
+      }
+    }
+    // For single-line paste without =, allow default behavior
+  };
+
   const onSubmit = async (values: FormValues) => {
-    setIsEncrypting(true);
+    // Filter out empty rows
+    const validSecrets = secretRows.filter((row) => row.key && row.value);
+
+    if (validSecrets.length === 0) {
+      toast.error("Please add at least one secret");
+      return;
+    }
+
+    setIsProcessing(true);
 
     try {
       // Get org vault key from sessionStorage
@@ -152,101 +254,147 @@ export function CreateSecretModal({
         projectId
       );
 
-      // Generate client-side secret ID for AAD binding
-      const secretId = createId();
+      // Encrypt all secrets
+      const encryptedSecrets = await Promise.all(
+        validSecrets.map(async (secret) => {
+          const secretId = createId();
+          const { encryptedValue, encryptedValueIV } = await encryptSecret(
+            secret.value,
+            projectVaultKey,
+            {
+              orgId: organizationId,
+              projectId,
+              envId: values.environmentId,
+              secretId,
+            }
+          );
 
-      // Encrypt the secret value
-      const { encryptedValue, encryptedValueIV } = await encryptSecret(
-        values.value,
-        projectVaultKey,
-        {
-          orgId: organizationId,
-          projectId,
-          envId: values.environmentId,
-          secretId,
-        }
+          return {
+            id: secretId,
+            key: secret.key,
+            encryptedValue,
+            encryptedValueIV,
+          };
+        })
       );
 
-      // Create secret
-      await createSecretMutation.mutateAsync({
-        id: secretId,
-        key: values.key,
-        encryptedValue,
-        encryptedValueIV,
+      // Create secrets
+      await createSecretsMutation.mutateAsync({
         projectId,
         environmentId: values.environmentId,
+        secrets: encryptedSecrets,
       });
     } catch (error) {
-      console.error("Error creating secret:", error);
-      toast.error("Failed to encrypt and create secret");
+      console.error("Error creating secrets:", error);
+      toast.error("Failed to encrypt and create secrets");
     } finally {
-      setIsEncrypting(false);
+      setIsProcessing(false);
     }
   };
 
+  const handleClose = () => {
+    form.reset();
+    setSecretRows([{ id: createId(), key: "", value: "" }]);
+    setVisibleValues(new Set());
+    onOpenChange(false);
+  };
+
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-[600px]">
+    <Dialog open={open} onOpenChange={handleClose}>
+      <DialogContent className="sm:max-w-[700px] max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Add secret</DialogTitle>
+          <DialogTitle>Add secrets</DialogTitle>
           <DialogDescription>
-            Add a new secret to your project. Values are encrypted client-side
-            before being sent to the server.
+            Add secrets to your project. Enter KEY=value pairs or paste from your .env file. Values are encrypted client-side.
           </DialogDescription>
         </DialogHeader>
 
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
-            <FormField
-              control={form.control}
-              name="key"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Secret key</FormLabel>
-                  <FormControl>
+            {/* Secrets Table */}
+            <div className="space-y-2">
+              <FormLabel>Secrets</FormLabel>
+
+              {/* Table Header */}
+              <div className="grid grid-cols-[1fr_1fr_80px] gap-2 px-3 py-2 text-sm font-medium text-muted-foreground border-b">
+                <div>Key</div>
+                <div>Value</div>
+                <div></div>
+              </div>
+
+              {/* Table Rows */}
+              <div className="space-y-2 max-h-[400px] overflow-y-auto">
+                {secretRows.map((row) => (
+                  <div
+                    key={row.id}
+                    className="grid grid-cols-[1fr_1fr_80px] gap-2 items-center"
+                  >
                     <Input
                       placeholder="API_KEY"
+                      value={row.key}
+                      onChange={(e) => updateRow(row.id, "key", e.target.value)}
+                      onPaste={(e) => handlePaste(e, row.id, "key")}
                       className="font-mono"
-                      {...field}
-                      onChange={(e) => {
-                        // Auto-convert to uppercase
-                        field.onChange(e.target.value.toUpperCase());
-                      }}
-                      disabled={createSecretMutation.isPending || isEncrypting}
+                      disabled={isProcessing || createSecretsMutation.isPending}
                     />
-                  </FormControl>
-                  <FormDescription>
-                    Uppercase letters, numbers, and underscores only (must start
-                    with a letter)
-                  </FormDescription>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-
-            <FormField
-              control={form.control}
-              name="value"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Secret value</FormLabel>
-                  <FormControl>
-                    <Textarea
-                      placeholder="Your secret value"
-                      className="font-mono resize-none"
-                      rows={5}
-                      {...field}
-                      disabled={createSecretMutation.isPending || isEncrypting}
+                    <Input
+                      placeholder="your_secret_value"
+                      value={row.value}
+                      onChange={(e) => updateRow(row.id, "value", e.target.value)}
+                      onPaste={(e) => handlePaste(e, row.id, "value")}
+                      className="font-mono"
+                      type={visibleValues.has(row.id) ? "text" : "password"}
+                      disabled={isProcessing || createSecretsMutation.isPending}
                     />
-                  </FormControl>
-                  <FormDescription>
-                    The secret value (encrypted client-side, max 10KB)
-                  </FormDescription>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
+                    <div className="flex gap-1">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => toggleValueVisibility(row.id)}
+                        disabled={isProcessing || createSecretsMutation.isPending}
+                        className="h-9 w-9"
+                      >
+                        {visibleValues.has(row.id) ? (
+                          <EyeOff className="h-4 w-4" />
+                        ) : (
+                          <Eye className="h-4 w-4" />
+                        )}
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => removeRow(row.id)}
+                        disabled={isProcessing || createSecretsMutation.isPending}
+                        className="h-9 w-9"
+                      >
+                        <X className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+              </div>
 
+              {/* Add More Button */}
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={addEmptyRow}
+                disabled={isProcessing || createSecretsMutation.isPending}
+                className="w-full"
+              >
+                <Plus className="mr-2 h-4 w-4" />
+                Add More
+              </Button>
+
+              <p className="text-xs text-muted-foreground mt-2">
+                Tip: Paste multiple KEY=value lines to auto-populate rows
+              </p>
+            </div>
+
+            {/* Environment Selection */}
             <FormField
               control={form.control}
               name="environmentId"
@@ -255,8 +403,8 @@ export function CreateSecretModal({
                   <FormLabel>Environment</FormLabel>
                   <Select
                     onValueChange={field.onChange}
-                    defaultValue={field.value}
-                    disabled={createSecretMutation.isPending || isEncrypting}
+                    value={field.value}
+                    disabled={isProcessing || createSecretsMutation.isPending}
                   >
                     <FormControl>
                       <SelectTrigger>
@@ -278,7 +426,7 @@ export function CreateSecretModal({
                     </SelectContent>
                   </Select>
                   <FormDescription>
-                    Which environment this secret belongs to
+                    All secrets will be added to this environment
                   </FormDescription>
                   <FormMessage />
                 </FormItem>
@@ -289,22 +437,28 @@ export function CreateSecretModal({
               <Button
                 type="button"
                 variant="outline"
-                onClick={() => onOpenChange(false)}
-                disabled={createSecretMutation.isPending || isEncrypting}
+                onClick={handleClose}
+                disabled={isProcessing || createSecretsMutation.isPending}
               >
                 Cancel
               </Button>
               <Button
                 type="submit"
-                disabled={createSecretMutation.isPending || isEncrypting}
+                disabled={
+                  secretRows.filter((r) => r.key && r.value).length === 0 ||
+                  isProcessing ||
+                  createSecretsMutation.isPending
+                }
               >
-                {createSecretMutation.isPending || isEncrypting ? (
+                {isProcessing || createSecretsMutation.isPending ? (
                   <>
                     <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                     Creating...
                   </>
                 ) : (
-                  "Add secret"
+                  `Add ${secretRows.filter((r) => r.key && r.value).length} secret${
+                    secretRows.filter((r) => r.key && r.value).length !== 1 ? "s" : ""
+                  }`
                 )}
               </Button>
             </DialogFooter>

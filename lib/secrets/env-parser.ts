@@ -61,8 +61,8 @@ export function parseEnvFile(content: string): ParsedSecret[] {
 
     const [, rawKey, rawValue] = match;
 
-    // Convert key to uppercase
-    const key = rawKey.toUpperCase();
+    // Keep original case
+    const key = rawKey;
 
     // Remove surrounding quotes from value if present
     let value = rawValue.trim();
@@ -97,11 +97,11 @@ export function parseEnvFile(content: string): ParsedSecret[] {
  * Validate secret key format
  *
  * Rules:
- * - Must start with a letter (A-Z)
- * - Can only contain A-Z, 0-9, and underscore
+ * - Must start with a letter (A-Z or a-z)
+ * - Can only contain letters (A-Z, a-z), numbers (0-9), and underscore
  * - Length: 1-50 characters
  *
- * @param key - Secret key to validate (should be uppercase)
+ * @param key - Secret key to validate
  * @returns Validation result with error message if invalid
  */
 export function validateSecretKey(key: string): {
@@ -109,15 +109,15 @@ export function validateSecretKey(key: string): {
   error?: string;
 } {
   // Must start with letter
-  if (!/^[A-Z]/.test(key)) {
+  if (!/^[A-Za-z]/.test(key)) {
     return { isValid: false, error: "Key must start with a letter" };
   }
 
-  // Only A-Z, 0-9, underscore
-  if (!/^[A-Z0-9_]+$/.test(key)) {
+  // Only letters, numbers, underscore
+  if (!/^[A-Za-z0-9_]+$/.test(key)) {
     return {
       isValid: false,
-      error: "Key can only contain A-Z, 0-9, and underscore",
+      error: "Key can only contain letters, numbers, and underscore",
     };
   }
 

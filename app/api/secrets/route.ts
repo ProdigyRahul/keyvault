@@ -4,10 +4,10 @@ import prisma from "@/lib/db";
 import { z } from "zod";
 
 const createSecretSchema = z.object({
-  id: z.string().cuid(), // Client-generated ID for AAD binding
-  projectId: z.string().cuid(),
-  environmentId: z.string().cuid(),
-  key: z.string().regex(/^[A-Z][A-Z0-9_]{0,49}$/, "Invalid key format"),
+  id: z.string().min(20).max(32).regex(/^[a-z0-9]+$/), // Client-generated CUID2 for AAD binding
+  projectId: z.string().min(20).max(32).regex(/^[a-z0-9]+$/),
+  environmentId: z.string().min(20).max(32).regex(/^[a-z0-9]+$/),
+  key: z.string().regex(/^[A-Za-z][A-Za-z0-9_]{0,49}$/, "Invalid key format"),
   encryptedValue: z.string(),
   encryptedValueIV: z.string(),
 });

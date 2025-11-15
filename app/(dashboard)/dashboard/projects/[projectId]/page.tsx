@@ -1,10 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import { Loader2, Plus, Upload, ArrowLeft } from "lucide-react";
-import Link from "next/link";
+import { Loader2, Plus, Upload } from "lucide-react";
+import { useBreadcrumb } from "@/contexts/breadcrumb-context";
 
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -53,6 +53,7 @@ export default function ProjectDetailPage() {
   const params = useParams();
   const router = useRouter();
   const queryClient = useQueryClient();
+  const { setBreadcrumb } = useBreadcrumb();
   const projectId = params.projectId as string;
   const [selectedEnvId, setSelectedEnvId] = useState<string | null>(null);
   const [showCreateModal, setShowCreateModal] = useState(false);
@@ -75,6 +76,13 @@ export default function ProjectDetailPage() {
       return res.json();
     },
   });
+
+  // Set breadcrumb label when project loads
+  useEffect(() => {
+    if (project) {
+      setBreadcrumb(projectId, project.name);
+    }
+  }, [project, projectId, setBreadcrumb]);
 
   const environments = project?.environments || [];
 
@@ -147,44 +155,20 @@ export default function ProjectDetailPage() {
   }
 
   return (
-    <div className="container mx-auto py-8 px-4 space-y-6">
-      {/* Back Button */}
-      <Link href="/dashboard/projects">
-        <Button variant="ghost" size="sm" className="gap-2">
-          <ArrowLeft className="h-4 w-4" />
-          Back to projects
-        </Button>
-      </Link>
-
+    <div className="space-y-6">
       {/* Project Header */}
-      <div className="space-y-2">
-        <h1 className="text-3xl font-bold">{project.name}</h1>
+      <div className="space-y-3">
+        <h1 className="text-3xl font-bold tracking-tight">{project.name}</h1>
         {project.description && (
-          <p className="text-muted-foreground">{project.description}</p>
+          <p className="text-muted-foreground text-lg">{project.description}</p>
         )}
-        <div className="flex flex-wrap gap-2 mt-4">
-          {environments.map((env) => (
-            <Badge
-              key={env.id}
-              variant="secondary"
-              style={{
-                backgroundColor: `${env.color}20`,
-                color: env.color,
-                borderColor: env.color,
-              }}
-              className="border"
-            >
-              {env.name}
-            </Badge>
-          ))}
-        </div>
       </div>
 
       {/* Action Buttons */}
-      <div className="flex gap-2">
+      <div className="flex gap-3">
         <Button onClick={() => setShowCreateModal(true)}>
           <Plus className="mr-2 h-4 w-4" />
-          Add secret
+          Add secrets
         </Button>
         <Button variant="outline" onClick={() => setShowImportModal(true)}>
           <Upload className="mr-2 h-4 w-4" />
@@ -200,18 +184,12 @@ export default function ProjectDetailPage() {
       >
         <TabsList>
           {environments.map((env) => (
-            <TabsTrigger key={env.id} value={env.id}>
-              <Badge
-                variant="secondary"
-                style={{
-                  backgroundColor: `${env.color}20`,
-                  color: env.color,
-                  borderColor: env.color,
-                }}
-                className="border mr-2"
-              >
-                {env.name}
-              </Badge>
+            <TabsTrigger key={env.id} value={env.id} className="gap-2">
+              <div
+                className="h-2 w-2 rounded-full"
+                style={{ backgroundColor: env.color }}
+              />
+              {env.name}
             </TabsTrigger>
           ))}
         </TabsList>

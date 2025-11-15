@@ -6,8 +6,9 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Loader2, Upload, FileText, CheckCircle2 } from "lucide-react";
+import { Loader2, Upload, FileText, CheckCircle2, X } from "lucide-react";
 import { createId } from "@paralleldrive/cuid2";
+import { useDropzone } from "react-dropzone";
 
 import {
   Dialog,
@@ -34,14 +35,13 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { parseEnvFile } from "@/lib/secrets/env-parser";
 import { unwrapProjectVaultKey } from "@/lib/projects/crypto";
 import { encryptSecret } from "@/lib/secrets/crypto";
+import { cn } from "@/lib/utils";
 
 const formSchema = z.object({
-  envContent: z.string().min(1, "Please paste your .env file content"),
   environmentId: z.string().cuid(),
 });
 
@@ -78,25 +78,24 @@ export function ImportEnvModal({
   const queryClient = useQueryClient();
   const [isProcessing, setIsProcessing] = useState(false);
   const [parsedSecrets, setParsedSecrets] = useState<ParsedSecret[]>([]);
-  const [showPreview, setShowPreview] = useState(false);
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
 
   const form = useForm<FormValues>({
     resolver: zodResolver(formSchema),
     defaultValues: {
-      envContent: "",
       environmentId: defaultEnvironmentId || environments[0]?.id || "",
     },
   });
 
   const importSecretsMutation = useMutation({
     mutationFn: async (data: {
+      projectId: string;
+      environmentId: string;
       secrets: Array<{
         id: string;
         key: string;
         encryptedValue: string;
         encryptedValueIV: string;
-        projectId: string;
-        environmentId: string;
       }>;
     }) => {
       const res = await fetch("/api/secrets/bulk-import", {
@@ -119,39 +118,51 @@ export function ImportEnvModal({
       toast.success(
         `Successfully imported ${data.imported} secret${data.imported !== 1 ? "s" : ""}`
       );
-      form.reset();
-      setParsedSecrets([]);
-      setShowPreview(false);
-      onOpenChange(false);
+      handleClose();
     },
     onError: (error: Error) => {
       toast.error(error.message);
     },
   });
 
-  const handleParse = () => {
-    const content = form.getValues("envContent");
-
+  const handleFileParse = (content: string, file: File) => {
     try {
       const parsed = parseEnvFile(content);
       setParsedSecrets(parsed);
-      setShowPreview(true);
-      toast.success(`Parsed ${parsed.length} secret${parsed.length !== 1 ? "s" : ""}`);
+      setSelectedFile(file);
+      toast.success(`Parsed ${parsed.length} secret${parsed.length !== 1 ? "s" : ""} from ${file.name}`);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Failed to parse .env file");
+      setParsedSecrets([]);
+      setSelectedFile(null);
     }
   };
 
-  const handleFileUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (!file) return;
+  const onDrop = (acceptedFiles: File[]) => {
+    const file = acceptedFiles[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const content = e.target?.result as string;
+        handleFileParse(content, file);
+      };
+      reader.readAsText(file);
+    }
+  };
 
-    const reader = new FileReader();
-    reader.onload = (e) => {
-      const content = e.target?.result as string;
-      form.setValue("envContent", content);
-    };
-    reader.readAsText(file);
+  const { getRootProps, getInputProps, isDragActive, open: openFileDialog } = useDropzone({
+    onDrop,
+    accept: {
+      "text/plain": [".env", ".txt"],
+    },
+    maxFiles: 1,
+    noClick: true,
+    noKeyboard: true,
+  });
+
+  const clearFile = () => {
+    setSelectedFile(null);
+    setParsedSecrets([]);
   };
 
   const onSubmit = async (values: FormValues) => {
@@ -209,14 +220,16 @@ export function ImportEnvModal({
             key: secret.key,
             encryptedValue,
             encryptedValueIV,
-            projectId,
-            environmentId: values.environmentId,
           };
         })
       );
 
       // Import secrets
-      await importSecretsMutation.mutateAsync({ secrets: encryptedSecrets });
+      await importSecretsMutation.mutateAsync({
+        projectId,
+        environmentId: values.environmentId,
+        secrets: encryptedSecrets,
+      });
     } catch (error) {
       console.error("Error importing secrets:", error);
       toast.error("Failed to encrypt and import secrets");
@@ -228,113 +241,88 @@ export function ImportEnvModal({
   const handleClose = () => {
     form.reset();
     setParsedSecrets([]);
-    setShowPreview(false);
+    setSelectedFile(null);
     onOpenChange(false);
   };
 
   return (
     <Dialog open={open} onOpenChange={handleClose}>
-      <DialogContent className="sm:max-w-[700px]">
+      <DialogContent className="sm:max-w-[700px] max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Import .env file</DialogTitle>
           <DialogDescription>
-            Upload or paste your .env file content to bulk import secrets.
+            Upload your .env file to bulk import secrets. Secrets are encrypted client-side.
           </DialogDescription>
         </DialogHeader>
 
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
-            {/* File Upload */}
-            <div className="space-y-2">
+            {/* Drag & Drop Zone */}
+            <div className="space-y-4">
               <FormLabel>Upload .env file</FormLabel>
-              <div className="flex items-center gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => document.getElementById("file-upload")?.click()}
-                  disabled={isProcessing || importSecretsMutation.isPending}
+
+              {!selectedFile ? (
+                <div
+                  {...getRootProps()}
+                  className={cn(
+                    "flex flex-col items-center justify-center rounded-lg border-2 border-dashed p-8 text-center transition-colors cursor-pointer",
+                    isDragActive
+                      ? "border-primary bg-primary/5"
+                      : "border-muted-foreground/25 hover:border-muted-foreground/50"
+                  )}
                 >
-                  <Upload className="mr-2 h-4 w-4" />
-                  Choose file
-                </Button>
-                <input
-                  id="file-upload"
-                  type="file"
-                  accept=".env,.txt"
-                  className="hidden"
-                  onChange={handleFileUpload}
-                />
-              </div>
-              <FormDescription>
-                Select a .env file from your computer
-              </FormDescription>
-            </div>
-
-            <div className="relative">
-              <div className="absolute inset-0 flex items-center">
-                <span className="w-full border-t" />
-              </div>
-              <div className="relative flex justify-center text-xs uppercase">
-                <span className="bg-background px-2 text-muted-foreground">Or</span>
-              </div>
-            </div>
-
-            {/* Paste Content */}
-            <FormField
-              control={form.control}
-              name="envContent"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Paste .env content</FormLabel>
-                  <FormControl>
-                    <Textarea
-                      placeholder="API_KEY=your_api_key_here&#10;DATABASE_URL=postgres://..."
-                      className="font-mono resize-none"
-                      rows={8}
-                      {...field}
-                      disabled={isProcessing || importSecretsMutation.isPending}
-                    />
-                  </FormControl>
-                  <FormDescription>
-                    Paste the contents of your .env file
-                  </FormDescription>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-
-            {/* Parse Button */}
-            {!showPreview && (
-              <Button
-                type="button"
-                variant="outline"
-                onClick={handleParse}
-                disabled={!form.watch("envContent") || isProcessing}
-                className="w-full"
-              >
-                <FileText className="mr-2 h-4 w-4" />
-                Parse and preview
-              </Button>
-            )}
-
-            {/* Preview */}
-            {showPreview && parsedSecrets.length > 0 && (
-              <div className="space-y-2">
-                <div className="flex items-center justify-between">
-                  <FormLabel>Preview ({parsedSecrets.length} secrets)</FormLabel>
+                  <input {...getInputProps()} />
+                  <Upload className="mb-4 h-10 w-10 text-muted-foreground" />
+                  <div className="space-y-2">
+                    <p className="text-sm font-medium">
+                      {isDragActive
+                        ? "Drop your .env file here"
+                        : "Drag and drop your .env file here"}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      or{" "}
+                      <button
+                        type="button"
+                        onClick={openFileDialog}
+                        className="text-primary underline-offset-4 hover:underline font-medium"
+                      >
+                        choose file
+                      </button>
+                    </p>
+                  </div>
+                  <p className="mt-2 text-xs text-muted-foreground">
+                    Supports .env and .txt files
+                  </p>
+                </div>
+              ) : (
+                <div className="flex items-center gap-3 rounded-lg border p-4 bg-muted/50">
+                  <FileText className="h-5 w-5 text-muted-foreground flex-shrink-0" />
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-medium truncate">{selectedFile.name}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {(selectedFile.size / 1024).toFixed(1)} KB
+                    </p>
+                  </div>
                   <Button
                     type="button"
                     variant="ghost"
                     size="sm"
-                    onClick={() => {
-                      setParsedSecrets([]);
-                      setShowPreview(false);
-                    }}
+                    onClick={clearFile}
+                    disabled={isProcessing || importSecretsMutation.isPending}
                   >
-                    Clear
+                    <X className="h-4 w-4" />
                   </Button>
                 </div>
-                <div className="rounded-md border max-h-48 overflow-y-auto">
+              )}
+            </div>
+
+            {/* Preview */}
+            {parsedSecrets.length > 0 && (
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <FormLabel>Preview ({parsedSecrets.length} secrets)</FormLabel>
+                </div>
+                <div className="rounded-md border max-h-[240px] overflow-y-auto">
                   <div className="p-4 space-y-2">
                     {parsedSecrets.map((secret, index) => (
                       <div

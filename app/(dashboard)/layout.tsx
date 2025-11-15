@@ -8,6 +8,7 @@ import { useRouter, usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { isVaultUnlocked } from "@/lib/vault/session";
 import { OrganizationProvider } from "@/contexts/organization-context";
+import { BreadcrumbProvider } from "@/contexts/breadcrumb-context";
 
 export default function DashboardLayout({
   children,
@@ -84,16 +85,18 @@ export default function DashboardLayout({
 
   // Vault unlocked - render dashboard
   return (
-    <OrganizationProvider>
-      <SidebarProvider>
-        <AppSidebar />
-        <SidebarInset>
-          <DashboardHeader />
-          <div className="flex flex-1 flex-col">
-            <main className="flex-1 overflow-auto p-6">{children}</main>
-          </div>
-        </SidebarInset>
-      </SidebarProvider>
-    </OrganizationProvider>
+    <BreadcrumbProvider>
+      <OrganizationProvider>
+        <SidebarProvider>
+          <AppSidebar />
+          <SidebarInset>
+            <DashboardHeader />
+            <div className="flex flex-1 flex-col">
+              <main className="flex-1 overflow-auto p-6">{children}</main>
+            </div>
+          </SidebarInset>
+        </SidebarProvider>
+      </OrganizationProvider>
+    </BreadcrumbProvider>
   );
 }
