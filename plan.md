@@ -345,17 +345,17 @@ PBKDF2 mainly
 
 #### Goals:
 
-- [ ] Master password flow
-- [ ] Client-side key derivation
-- [ ] Web Worker for KDF
-- [ ] Vault key wrapping
+- [x] Master password flow
+- [x] Client-side key derivation
+- [x] Web Worker for KDF
+- [x] Vault key wrapping
 
 **Success Criteria:**
 
-- [ ] User can set master password after signup
-- [ ] KDF runs in Web Worker (UI doesn't freeze)
-- [ ] Wrapped vault key stored in database
-- [ ] Master password never sent to server (check network tab)
+- [x] User can set master password after signup
+- [x] KDF runs in Web Worker (UI doesn't freeze)
+- [x] Wrapped vault key stored in database
+- [x] Master password never sent to server (check network tab)
 
 ### 📅 Day 5-7: Organization & First Secret
 

@@ -107,32 +107,6 @@ export default function ProfilePage() {
     );
   };
 
-  const handleSkip = async () => {
-    if (!session?.user?.id) return;
-
-    setLoading(true);
-
-    try {
-      // Call skip API
-      const response = await fetch('/api/onboarding/skip-step2', {
-        method: 'POST',
-      });
-
-      if (!response.ok) {
-        const error = await response.json();
-        throw new Error(error.error || 'Failed to skip');
-      }
-
-      // Navigate to Step 3
-      router.push('/onboarding/master-password');
-    } catch (error) {
-      console.error('Failed to skip:', error);
-      toast.error(error instanceof Error ? error.message : 'Failed to skip');
-    } finally {
-      setLoading(false);
-    }
-  };
-
   const handleContinue = async () => {
     if (!session?.user?.id || !userType) return;
 
@@ -147,8 +121,8 @@ export default function ProfilePage() {
       interestedIntegrations,
     };
 
-    // Validate (Continue button clicked, so isSkip = false)
-    const validation = validateStep2(formData, userType, false);
+    // Validate
+    const validation = validateStep2(formData, userType);
     if (!validation.isValid) {
       toast.error(validation.errors[0]?.message || 'Please fill required fields');
       return;
@@ -200,7 +174,7 @@ export default function ProfilePage() {
           {userType === 'solo' ? 'Tell us about your projects' : 'Tell us about your team'}
         </CardTitle>
         <CardDescription>
-          This helps us personalize your experience (optional)
+          This helps us personalize your experience
         </CardDescription>
       </CardHeader>
 
@@ -230,7 +204,7 @@ export default function ProfilePage() {
               <Label htmlFor="apiKeyCount">How many API keys do you manage?</Label>
               <Select value={apiKeyCount} onValueChange={setApiKeyCount}>
                 <SelectTrigger id="apiKeyCount">
-                  <SelectValue placeholder="Select range (optional)" />
+                  <SelectValue placeholder="Select range" />
                 </SelectTrigger>
                 <SelectContent>
                   {API_KEY_COUNT_OPTIONS.map((option) => (
@@ -268,7 +242,7 @@ export default function ProfilePage() {
               <Input
                 id="companyName"
                 type="text"
-                placeholder="Your company name (optional)"
+                placeholder="Your company name"
                 value={companyName}
                 onChange={(e) => setCompanyName(e.target.value)}
               />
@@ -278,7 +252,7 @@ export default function ProfilePage() {
               <Label htmlFor="teamSize">Team size</Label>
               <Select value={teamSizeRange} onValueChange={setTeamSizeRange}>
                 <SelectTrigger id="teamSize">
-                  <SelectValue placeholder="Select team size (optional)" />
+                  <SelectValue placeholder="Select team size" />
                 </SelectTrigger>
                 <SelectContent>
                   {TEAM_SIZE_OPTIONS.map((option) => (
@@ -294,7 +268,7 @@ export default function ProfilePage() {
               <Label htmlFor="userRole">Your role</Label>
               <Select value={userRole} onValueChange={setUserRole}>
                 <SelectTrigger id="userRole">
-                  <SelectValue placeholder="Select your role (optional)" />
+                  <SelectValue placeholder="Select your role" />
                 </SelectTrigger>
                 <SelectContent>
                   {USER_ROLE_OPTIONS.map((option) => (
@@ -330,15 +304,7 @@ export default function ProfilePage() {
         </div>
       </CardContent>
 
-      <CardFooter className="flex justify-between">
-        <Button
-          variant="outline"
-          onClick={handleSkip}
-          disabled={loading}
-          className="bg-muted hover:bg-muted/80"
-        >
-          Skip for now
-        </Button>
+      <CardFooter className="flex justify-end">
         <Button onClick={handleContinue} disabled={loading}>
           {loading ? (
             <>

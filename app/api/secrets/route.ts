@@ -1,0 +1,186 @@
+import { NextRequest, NextResponse } from "next/server";
+import { auth } from "@/lib/auth";
+import prisma from "@/lib/db";
+import { z } from "zod";
+
+const createSecretSchema = z.object({
+  id: z.string().cuid(), // Client-generated ID for AAD binding
+  projectId: z.string().cuid(),
+  environmentId: z.string().cuid(),
+  key: z.string().regex(/^[A-Z][A-Z0-9_]{0,49}$/, "Invalid key format"),
+  encryptedValue: z.string(),
+  encryptedValueIV: z.string(),
+});
+
+/**
+ * GET /api/secrets?projectId=xxx&environmentId=yyy
+ * List secrets for a project (with optional environment filter)
+ */
+export async function GET(request: NextRequest) {
+  const session = await auth.api.getSession({ headers: request.headers });
+
+  if (!session?.user?.id) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  try {
+    const { searchParams } = new URL(request.url);
+    const projectId = searchParams.get("projectId");
+    const environmentId = searchParams.get("environmentId");
+
+    if (!projectId) {
+      return NextResponse.json(
+        { error: "projectId is required" },
+        { status: 400 }
+      );
+    }
+
+    // Check user has access to project
+    const project = await prisma.project.findFirst({
+      where: {
+        id: projectId,
+        organization: {
+          members: {
+            some: { userId: session.user.id },
+          },
+        },
+      },
+    });
+
+    if (!project) {
+      return NextResponse.json({ error: "Access denied" }, { status: 403 });
+    }
+
+    const secrets = await prisma.secret.findMany({
+      where: {
+        projectId,
+        ...(environmentId ? { environmentId } : {}),
+      },
+      select: {
+        id: true,
+        key: true,
+        environmentId: true,
+        createdAt: true,
+        updatedAt: true,
+        lastAccessedAt: true,
+        environment: {
+          select: {
+            id: true,
+            name: true,
+            color: true,
+          },
+        },
+        createdBy: {
+          select: {
+            name: true,
+            email: true,
+          },
+        },
+        // Note: encryptedValue and IV are NOT included in list
+        // They must be fetched individually via GET /api/secrets/[secretId]
+      },
+      orderBy: {
+        createdAt: "desc",
+      },
+    });
+
+    return NextResponse.json({ secrets });
+  } catch (error) {
+    console.error("Get secrets error:", error);
+    return NextResponse.json(
+      { error: "Failed to fetch secrets" },
+      { status: 500 }
+    );
+  }
+}
+
+/**
+ * POST /api/secrets
+ * Create a new secret
+ */
+export async function POST(request: NextRequest) {
+  const session = await auth.api.getSession({ headers: request.headers });
+
+  if (!session?.user?.id) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  try {
+    const body = await request.json();
+    const validation = createSecretSchema.safeParse(body);
+
+    if (!validation.success) {
+      return NextResponse.json(
+        { error: "Validation failed", details: validation.error.format() },
+        { status: 400 }
+      );
+    }
+
+    const data = validation.data;
+
+    // Check user has access to project
+    const project = await prisma.project.findFirst({
+      where: {
+        id: data.projectId,
+        organization: {
+          members: {
+            some: { userId: session.user.id },
+          },
+        },
+      },
+    });
+
+    if (!project) {
+      return NextResponse.json(
+        { error: "Project not found or access denied" },
+        { status: 403 }
+      );
+    }
+
+    // Check for duplicate key in same project+environment
+    const existingSecret = await prisma.secret.findUnique({
+      where: {
+        projectId_environmentId_key: {
+          projectId: data.projectId,
+          environmentId: data.environmentId,
+          key: data.key,
+        },
+      },
+    });
+
+    if (existingSecret) {
+      return NextResponse.json(
+        { error: `Secret ${data.key} already exists in this environment` },
+        { status: 409 }
+      );
+    }
+
+    // Create secret
+    const secret = await prisma.secret.create({
+      data: {
+        id: data.id, // Use client-generated ID (matches AAD binding)
+        key: data.key,
+        encryptedValue: data.encryptedValue,
+        encryptedValueIV: data.encryptedValueIV,
+        projectId: data.projectId,
+        environmentId: data.environmentId,
+        createdById: session.user.id,
+      },
+    });
+
+    return NextResponse.json({
+      success: true,
+      secret: {
+        id: secret.id,
+        key: secret.key,
+        environmentId: secret.environmentId,
+      },
+    });
+  } catch (error) {
+    console.error("Create secret error:", error);
+    return NextResponse.json(
+      { error: "Failed to create secret" },
+      { status: 500 }
+    );
+  }
+}

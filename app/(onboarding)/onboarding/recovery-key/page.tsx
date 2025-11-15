@@ -17,6 +17,9 @@ import { clearAllOnboardingData } from '@/lib/onboarding/storage';
 import { lockVault } from '@/lib/vault/session';
 import { toast } from 'sonner';
 import { Copy, Download, AlertTriangle, Loader2, Check } from 'lucide-react';
+import { generateOrgVaultKey } from '@/lib/organizations/crypto';
+import { generateProjectVaultKey } from '@/lib/projects/crypto';
+import { createId } from '@paralleldrive/cuid2';
 
 export default function RecoveryKeyPage() {
   const router = useRouter();
@@ -91,6 +94,11 @@ export default function RecoveryKeyPage() {
       return;
     }
 
+    if (!session?.user?.id) {
+      toast.error('User session not found');
+      return;
+    }
+
     setLoading(true);
 
     try {
@@ -103,20 +111,99 @@ export default function RecoveryKeyPage() {
         throw new Error('Failed to complete onboarding');
       }
 
+      // Get personal vault key from sessionStorage (still available before locking)
+      const personalVaultKey = sessionStorage.getItem("keyvault-vault-key");
+
+      if (!personalVaultKey) {
+        throw new Error('Personal vault key not found');
+      }
+
+      // Generate org vault key for default organization
+      const { orgVaultKey, wrappedOrgVaultKey, wrappedOrgVaultKeyIV } =
+        await generateOrgVaultKey(personalVaultKey, session.user.id);
+
+      // Generate KDF salt for this org
+      const kdfSalt = btoa(
+        String.fromCharCode(
+          ...crypto.getRandomValues(new Uint8Array(16))
+        )
+      );
+
+      // Create default organization
+      const createOrgResponse = await fetch('/api/organizations/create-default', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          wrappedOrgVaultKey,
+          wrappedOrgVaultKeyIV,
+          kdfSalt,
+        }),
+      });
+
+      if (!createOrgResponse.ok) {
+        throw new Error('Failed to create default organization');
+      }
+
+      const orgData = await createOrgResponse.json();
+
+      // Store org vault key in sessionStorage for immediate use
+      if (orgData.organization?.id) {
+        sessionStorage.setItem(
+          `keyvault-org-vault-key-${orgData.organization.id}`,
+          orgVaultKey
+        );
+
+        // Create "My First Project" with Development environment
+        try {
+          const projectId = createId();
+          const { wrappedProjectVaultKey, wrappedProjectVaultKeyIV } =
+            await generateProjectVaultKey(
+              orgVaultKey,
+              orgData.organization.id,
+              projectId
+            );
+
+          const createProjectResponse = await fetch('/api/projects', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              id: projectId,
+              organizationId: orgData.organization.id,
+              name: 'My First Project',
+              description: 'Your default project to get started',
+              environments: [{ name: 'Development', color: '#3b82f6' }],
+              wrappedProjectVaultKey,
+              wrappedProjectVaultKeyIV,
+            }),
+          });
+
+          if (!createProjectResponse.ok) {
+            const errorData = await createProjectResponse.json();
+            console.error('Failed to create default project:', errorData);
+            toast.warning('Could not create default project. You can create one from the Projects page.');
+          } else {
+            toast.success('Default project "My First Project" created!');
+          }
+        } catch (projectError) {
+          console.error('Error creating default project:', projectError);
+          toast.warning('Failed to create default project. You can create one manually.');
+        }
+      }
+
       // Clear recovery key from sessionStorage (security)
       sessionStorage.removeItem('onboarding-recovery-key');
 
-      // Lock vault to ensure unlock modal shows on dashboard
-      lockVault();
-
       // Clear all onboarding data from sessionStorage
-      if (session?.user?.id) {
-        clearAllOnboardingData(session.user.id);
-      }
+      clearAllOnboardingData(session.user.id);
 
-      // Navigate to dashboard
+      // Navigate to dashboard FIRST
       toast.success('Setup complete! Welcome to KeyVault.');
       router.push('/dashboard');
+
+      // Lock vault AFTER navigation (use setTimeout to ensure navigation completes first)
+      setTimeout(() => {
+        lockVault();
+      }, 100);
     } catch (error) {
       console.error('Complete onboarding error:', error);
       toast.error('Failed to complete setup. Please try again.');

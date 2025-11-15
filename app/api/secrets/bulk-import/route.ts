@@ -1,0 +1,111 @@
+import { NextRequest, NextResponse } from "next/server";
+import { auth } from "@/lib/auth";
+import prisma from "@/lib/db";
+import { z } from "zod";
+
+const bulkImportSchema = z.object({
+  projectId: z.string().cuid(),
+  environmentId: z.string().cuid(),
+  secrets: z
+    .array(
+      z.object({
+        id: z.string().cuid(), // Client-generated ID (used in AAD)
+        key: z.string().regex(/^[A-Z][A-Z0-9_]{0,49}$/),
+        encryptedValue: z.string(),
+        encryptedValueIV: z.string(),
+      })
+    )
+    .min(1),
+});
+
+/**
+ * POST /api/secrets/bulk-import
+ * Bulk import secrets from .env file
+ *
+ * Note: Client must generate IDs for AAD binding BEFORE encryption
+ */
+export async function POST(request: NextRequest) {
+  const session = await auth.api.getSession({ headers: request.headers });
+
+  if (!session?.user?.id) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  try {
+    const body = await request.json();
+    const validation = bulkImportSchema.safeParse(body);
+
+    if (!validation.success) {
+      return NextResponse.json(
+        { error: "Validation failed", details: validation.error.format() },
+        { status: 400 }
+      );
+    }
+
+    const data = validation.data;
+
+    // Check access
+    const project = await prisma.project.findFirst({
+      where: {
+        id: data.projectId,
+        organization: {
+          members: {
+            some: { userId: session.user.id },
+          },
+        },
+      },
+    });
+
+    if (!project) {
+      return NextResponse.json({ error: "Access denied" }, { status: 403 });
+    }
+
+    // Check for duplicates
+    const existingSecrets = await prisma.secret.findMany({
+      where: {
+        projectId: data.projectId,
+        environmentId: data.environmentId,
+        key: {
+          in: data.secrets.map((s) => s.key),
+        },
+      },
+      select: { key: true },
+    });
+
+    const existingKeys = new Set(existingSecrets.map((s) => s.key));
+    const newSecrets = data.secrets.filter((s) => !existingKeys.has(s.key));
+
+    if (newSecrets.length === 0) {
+      return NextResponse.json(
+        { error: "All secrets already exist" },
+        { status: 409 }
+      );
+    }
+
+    // Bulk create with client-provided IDs
+    const result = await prisma.secret.createMany({
+      data: newSecrets.map((secret) => ({
+        id: secret.id, // Use client-generated ID (matches AAD binding)
+        key: secret.key,
+        encryptedValue: secret.encryptedValue,
+        encryptedValueIV: secret.encryptedValueIV,
+        projectId: data.projectId,
+        environmentId: data.environmentId,
+        createdById: session.user.id,
+      })),
+    });
+
+    return NextResponse.json({
+      success: true,
+      imported: result.count,
+      skipped: data.secrets.length - result.count,
+      skippedKeys: Array.from(existingKeys),
+    });
+  } catch (error) {
+    console.error("Bulk import error:", error);
+    return NextResponse.json(
+      { error: "Failed to import secrets" },
+      { status: 500 }
+    );
+  }
+}

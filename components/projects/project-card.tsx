@@ -1,0 +1,155 @@
+"use client";
+
+import { formatDistanceToNow } from "date-fns";
+import { Folder, MoreVertical, Archive, Trash2 } from "lucide-react";
+import Link from "next/link";
+
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+
+interface Environment {
+  id: string;
+  name: string;
+  color: string;
+}
+
+interface Project {
+  id: string;
+  name: string;
+  description: string | null;
+  organizationId: string;
+  isArchived: boolean;
+  createdAt: string;
+  updatedAt: string;
+  environments: Environment[];
+  _count?: {
+    secrets: number;
+  };
+}
+
+interface ProjectCardProps {
+  project: Project;
+  onArchive?: (projectId: string) => void;
+  onDelete?: (projectId: string) => void;
+  onRestore?: (projectId: string) => void;
+}
+
+export function ProjectCard({
+  project,
+  onArchive,
+  onDelete,
+  onRestore,
+}: ProjectCardProps) {
+  const secretCount = project._count?.secrets || 0;
+  const environmentCount = project.environments.length;
+
+  return (
+    <Card className="group relative transition-all hover:shadow-md">
+      <CardHeader className="pb-3">
+        <div className="flex items-start justify-between">
+          <Link
+            href={`/dashboard/projects/${project.id}`}
+            className="flex-1 space-y-1"
+          >
+            <div className="flex items-center gap-2">
+              <div className="flex h-8 w-8 items-center justify-center rounded-md bg-primary/10">
+                <Folder className="h-4 w-4 text-primary" />
+              </div>
+              <CardTitle className="text-lg hover:text-primary transition-colors">
+                {project.name}
+              </CardTitle>
+            </div>
+            {project.description && (
+              <CardDescription className="line-clamp-2">
+                {project.description}
+              </CardDescription>
+            )}
+          </Link>
+
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-8 w-8 p-0 opacity-0 group-hover:opacity-100 transition-opacity"
+              >
+                <MoreVertical className="h-4 w-4" />
+                <span className="sr-only">Open menu</span>
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              {project.isArchived ? (
+                <>
+                  <DropdownMenuItem onClick={() => onRestore?.(project.id)}>
+                    Restore project
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem
+                    onClick={() => onDelete?.(project.id)}
+                    className="text-destructive focus:text-destructive"
+                  >
+                    <Trash2 className="mr-2 h-4 w-4" />
+                    Delete forever
+                  </DropdownMenuItem>
+                </>
+              ) : (
+                <DropdownMenuItem onClick={() => onArchive?.(project.id)}>
+                  <Archive className="mr-2 h-4 w-4" />
+                  Archive project
+                </DropdownMenuItem>
+              )}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+      </CardHeader>
+
+      <CardContent className="space-y-4">
+        {/* Environments */}
+        <div className="flex flex-wrap gap-1.5">
+          {project.environments.slice(0, 3).map((env) => (
+            <Badge
+              key={env.id}
+              variant="secondary"
+              style={{
+                backgroundColor: `${env.color}20`,
+                color: env.color,
+                borderColor: env.color,
+              }}
+              className="border"
+            >
+              {env.name}
+            </Badge>
+          ))}
+          {environmentCount > 3 && (
+            <Badge variant="outline">+{environmentCount - 3} more</Badge>
+          )}
+        </div>
+
+        {/* Stats */}
+        <div className="flex items-center justify-between text-sm">
+          <div className="flex items-center gap-4 text-muted-foreground">
+            <span>{secretCount} secrets</span>
+            <span>{environmentCount} environments</span>
+          </div>
+          <div className="text-xs text-muted-foreground">
+            Updated {formatDistanceToNow(new Date(project.updatedAt))} ago
+          </div>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
