@@ -10,11 +10,12 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Separator } from "@/components/ui/separator";
-import { signIn, authClient } from "@/lib/auth-client";
+import { signIn, authClient, useSession } from "@/lib/auth-client";
 import { EmailOTPModal } from "@/components/auth/email-otp-modal";
 
 export default function SignInPage() {
   const router = useRouter();
+  const { data: session } = useSession();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -41,13 +42,16 @@ export default function SignInPage() {
 
   const handleSocialSignIn = async (provider: "google" | "github") => {
     setLoading(true);
+    setError("");
+
     try {
       await signIn.social({
         provider,
         callbackURL: "/dashboard",
       });
-    } catch (err) {
-      setError(`Failed to sign in with ${provider}`);
+      // Page will redirect to OAuth provider, loading state doesn't matter
+    } catch (err: any) {
+      setError(err?.message || `Failed to sign in with ${provider}`);
       setLoading(false);
     }
   };

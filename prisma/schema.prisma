@@ -24,6 +24,40 @@ model User {
   createdAt     DateTime @default(now())
   updatedAt     DateTime @default(now()) @updatedAt
 
+  // Master password & personal vault encryption (DAY 3-4)
+  wrappedVaultKey      String?  @db.Text // Personal vault key encrypted with master password-derived KEK
+  wrappedKeyIV         String?  // IV for AES-GCM wrapping (12 bytes, base64)
+  kdfAlgorithm         String   @default("PBKDF2-HMAC-SHA256")
+  kdfIterations        Int      @default(600000)
+  kdfSalt              String?  // Salt for PBKDF2 (16 bytes, base64)
+  hasSetMasterPassword Boolean  @default(false)
+
+  // Recovery key (DAY 3-4)
+  recoveryKeyHash           String? // SHA-256 hash of recovery key (for verification)
+  wrappedVaultKeyByRecovery String? @db.Text // Vault key encrypted with recovery key-derived KEK
+  wrappedKeyIVByRecovery    String? // IV for recovery key wrapping (12 bytes, base64)
+
+  // Onboarding (DAY 3-4)
+  hasCompletedOnboarding Boolean @default(false)
+  companyName            String?
+  teamSize               String? // "1", "2-10", "11-50", "51-200", "201+"
+  role                   String? // "Developer", "Team Lead", "CTO", "Other"
+  useCase                String? // "Personal Projects", "Startup", "Agency", "Enterprise"
+
+  // Onboarding progress tracking (DAY 3-4 ENHANCED)
+  onboardingStep         Int?    // Current step: 1, 2, 3, 4, or null when completed
+  userType               String? // "solo" or "company"
+  primaryGoal            String? // Solo: main goal | Company: primary use case
+  apiKeyCount            String? // For solo: estimated API key count
+  teamSizeRange          String? // For company: team size range
+  userRole               String? // For company: user's role
+  interestedIntegrations String? // JSON array of integration preferences
+
+  // Security (DAY 3-4)
+  failedUnlockAttempts Int       @default(0)
+  lockedUntil          DateTime?
+  lastUnlockAt         DateTime?
+
   accounts Account[]
   sessions Session[]
 }
