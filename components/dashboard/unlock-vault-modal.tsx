@@ -77,6 +77,8 @@ export function UnlockVaultModal({ open, onOpenChange, onUnlock }: UnlockVaultMo
     }
 
     setLoading(true);
+    let isPasswordError = false;
+    let isAlreadyLocked = false;
 
     try {
       // Get wrapped vault key from server
@@ -85,10 +87,12 @@ export function UnlockVaultModal({ open, onOpenChange, onUnlock }: UnlockVaultMo
 
       if (!keyResponse.ok) {
         if (keyResponse.status === 429) {
-          // Account locked
+          // Account already locked - don't call unlock-failed
+          isAlreadyLocked = true;
           setLocked(true);
           setLockoutRemaining(keyData.remainingSeconds || 300);
-          throw new Error('Account locked due to too many failed attempts');
+          setError('Account locked. Please wait before trying again.');
+          return;
         }
         throw new Error(keyData.error || 'Failed to retrieve vault key');
       }
@@ -145,24 +149,44 @@ export function UnlockVaultModal({ open, onOpenChange, onUnlock }: UnlockVaultMo
     } catch (error) {
       console.error('Unlock error:', error);
 
-      // Notify server of failed unlock attempt
-      const failResponse = await fetch('/api/vault/unlock-failed', {
-        method: 'POST',
-      });
+      // Determine if this is a password error (from worker) vs network/timeout error
+      const errorMessage = error instanceof Error ? error.message : '';
+      isPasswordError = errorMessage.includes('Incorrect password') ||
+                        errorMessage.includes('corrupted') ||
+                        errorMessage.includes('decrypt');
 
-      if (failResponse.ok) {
-        const failData = await failResponse.json();
-        if (failData.locked) {
-          setLocked(true);
-          setLockoutRemaining(failData.remainingSeconds || 300);
-          setError('Too many failed attempts. Account locked for 5 minutes.');
-        } else {
-          setError(
-            `Incorrect password. ${failData.attemptsRemaining || 0} attempt(s) remaining.`
-          );
+      // Only call unlock-failed for actual password failures, not network/timeout errors
+      if (isPasswordError && !isAlreadyLocked) {
+        try {
+          const failResponse = await fetch('/api/vault/unlock-failed', {
+            method: 'POST',
+          });
+
+          if (failResponse.ok) {
+            const failData = await failResponse.json();
+            if (failData.locked) {
+              setLocked(true);
+              setLockoutRemaining(failData.remainingSeconds || 300);
+              setError('Too many failed attempts. Account locked for 5 minutes.');
+            } else {
+              setError(
+                `Incorrect password. ${failData.attemptsRemaining || 0} attempt(s) remaining.`
+              );
+            }
+          } else {
+            setError('Incorrect password. Please try again.');
+          }
+        } catch (failError) {
+          console.error('Failed to record unlock attempt:', failError);
+          setError('Incorrect password. Please try again.');
         }
-      } else {
-        setError(error instanceof Error ? error.message : 'Incorrect password');
+      } else if (!isAlreadyLocked) {
+        // Network error, timeout, or other non-password error
+        if (errorMessage.includes('timeout')) {
+          setError('Unlock timed out. Please try again.');
+        } else {
+          setError('Failed to unlock vault. Please check your connection and try again.');
+        }
       }
     } finally {
       setLoading(false);

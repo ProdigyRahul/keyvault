@@ -50,7 +50,10 @@ export default function ProfilePage() {
   // Fetch user type and progress on mount
   useEffect(() => {
     const fetchProgress = async () => {
-      if (!session?.user?.id) return;
+      if (!session?.user?.id) {
+        setFetchingProgress(false);
+        return;
+      }
 
       try {
         // First, try to load from sessionStorage
@@ -180,7 +183,7 @@ export default function ProfilePage() {
   };
 
   // Loading state
-  if (fetchingProgress) {
+  if (fetchingProgress || !userType) {
     return (
       <Card>
         <CardContent className="flex items-center justify-center py-12">

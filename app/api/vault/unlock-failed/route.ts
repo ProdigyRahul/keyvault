@@ -20,14 +20,29 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    // Get current failed attempts
+    // Get current failed attempts and lock status
     const user = await prisma.user.findUnique({
       where: { id: session.user.id },
-      select: { failedUnlockAttempts: true },
+      select: { failedUnlockAttempts: true, lockedUntil: true },
     });
 
     if (!user) {
       return NextResponse.json({ error: 'User not found' }, { status: 404 });
+    }
+
+    // Check if account is already locked
+    if (user.lockedUntil && new Date(user.lockedUntil) > new Date()) {
+      const remainingSeconds = Math.ceil(
+        (new Date(user.lockedUntil).getTime() - Date.now()) / 1000
+      );
+      return NextResponse.json(
+        {
+          locked: true,
+          lockedUntil: user.lockedUntil,
+          remainingSeconds,
+        },
+        { status: 429 }
+      );
     }
 
     const newFailedAttempts = (user.failedUnlockAttempts || 0) + 1;

@@ -9,12 +9,6 @@ const publicRoutes = [
   "/verify-email",
 ];
 const authRoutes = ["/sign-in", "/sign-up"];
-const onboardingRoutes = [
-  "/onboarding/user-type",
-  "/onboarding/profile",
-  "/onboarding/master-password",
-  "/onboarding/recovery-key",
-];
 
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
@@ -38,7 +32,7 @@ export async function proxy(request: NextRequest) {
   }
 
   // Allow onboarding routes for authenticated users
-  if (isAuthenticated && onboardingRoutes.includes(pathname)) {
+  if (isAuthenticated && pathname.startsWith("/onboarding")) {
     return NextResponse.next();
   }
 

@@ -28,7 +28,10 @@ export default function DashboardPage() {
 
   // Check user onboarding status on mount
   useEffect(() => {
-    if (!session?.user) return;
+    if (!session?.user) {
+      setStatusLoading(false);
+      return;
+    }
 
     const fetchUserStatus = async () => {
       try {

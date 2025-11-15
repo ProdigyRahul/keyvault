@@ -121,6 +121,15 @@ export default function MasterPasswordPage() {
         throw new Error('Failed to save vault key');
       }
 
+      const result = await saveResponse.json();
+
+      if (result.alreadySet) {
+        // Master password is already configured; don't surface a fresh (unused) recovery key
+        toast.success('Your master password is already set.');
+        router.push('/dashboard');
+        return;
+      }
+
       // Store recovery key in sessionStorage to display in next step
       sessionStorage.setItem('onboarding-recovery-key', response.recoveryKey);
 

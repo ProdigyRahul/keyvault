@@ -1,6 +1,6 @@
 /**
  * POST /api/onboarding/complete
- * Mark onboarding as complete (Step 3 of onboarding)
+ * Mark onboarding as complete (Step 4 of 4-step onboarding flow)
  * Idempotent: Safe to retry
  */
 
@@ -15,6 +15,23 @@ export async function POST(request: NextRequest) {
 
     if (!session?.user?.id) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+    // Check precondition: user must have set master password (Step 3)
+    const user = await prisma.user.findUnique({
+      where: { id: session.user.id },
+      select: { hasSetMasterPassword: true, onboardingStep: true },
+    });
+
+    if (!user) {
+      return NextResponse.json({ error: 'User not found' }, { status: 404 });
+    }
+
+    if (!user.hasSetMasterPassword) {
+      return NextResponse.json(
+        { error: 'Must complete master password setup before completing onboarding' },
+        { status: 400 }
+      );
     }
 
     // Mark onboarding as complete (idempotent)
