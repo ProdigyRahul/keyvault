@@ -35,7 +35,7 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    // Check user has access to project
+    // Check user has access to project and fetch wrapped vault key
     const project = await prisma.project.findFirst({
       where: {
         id: projectId,
@@ -44,6 +44,11 @@ export async function GET(request: NextRequest) {
             some: { userId: session.user.id },
           },
         },
+      },
+      select: {
+        id: true,
+        wrappedProjectVaultKey: true,
+        wrappedProjectVaultKeyIV: true,
       },
     });
 
@@ -59,6 +64,9 @@ export async function GET(request: NextRequest) {
       select: {
         id: true,
         key: true,
+        encryptedValue: true, // Include for client-side decryption
+        encryptedValueIV: true, // Include for client-side decryption
+        projectId: true,
         environmentId: true,
         createdAt: true,
         updatedAt: true,
@@ -76,15 +84,20 @@ export async function GET(request: NextRequest) {
             email: true,
           },
         },
-        // Note: encryptedValue and IV are NOT included in list
-        // They must be fetched individually via GET /api/secrets/[secretId]
       },
       orderBy: {
         createdAt: "desc",
       },
     });
 
-    return NextResponse.json({ secrets });
+    return NextResponse.json({
+      secrets,
+      project: {
+        id: project.id,
+        wrappedProjectVaultKey: project.wrappedProjectVaultKey,
+        wrappedProjectVaultKeyIV: project.wrappedProjectVaultKeyIV,
+      },
+    });
   } catch (error) {
     console.error("Get secrets error:", error);
     return NextResponse.json(

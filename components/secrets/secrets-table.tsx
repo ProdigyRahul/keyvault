@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import React, { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { formatDistanceToNow } from "date-fns";
 import {
   Eye,
@@ -63,14 +63,26 @@ export function SecretsTable({
   onEdit,
   onDelete,
 }: SecretsTableProps) {
-  const queryClient = useQueryClient();
   const [searchQuery, setSearchQuery] = useState("");
   const [revealedSecrets, setRevealedSecrets] = useState<Map<string, string>>(
     new Map()
   );
+  const [decryptedCache, setDecryptedCache] = useState<Map<string, string>>(
+    new Map()
+  );
+  const [unwrappedProjectKey, setUnwrappedProjectKey] = useState<string | null>(
+    null
+  );
 
-  // Fetch secrets for this environment
-  const { data: secretsData, isLoading } = useQuery<{ secrets: Secret[] }>({
+  // Fetch secrets for this environment (includes encrypted values and wrapped project key)
+  const { data: secretsData, isLoading } = useQuery<{
+    secrets: Secret[];
+    project: {
+      id: string;
+      wrappedProjectVaultKey: string;
+      wrappedProjectVaultKeyIV: string;
+    };
+  }>({
     queryKey: ["secrets", projectId, environmentId],
     queryFn: async () => {
       const res = await fetch(
@@ -79,171 +91,61 @@ export function SecretsTable({
       if (!res.ok) throw new Error("Failed to fetch secrets");
       return res.json();
     },
+    staleTime: 5 * 60 * 1000, // 5 minutes - secrets don't change frequently
   });
 
   const secrets = secretsData?.secrets || [];
+  const projectData = secretsData?.project;
 
   // Filter secrets by search query
   const filteredSecrets = secrets.filter((secret) =>
     secret.key.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
-  // Reveal secret mutation
-  const revealMutation = useMutation({
-    mutationFn: async (secretId: string) => {
-      // Fetch the secret with encrypted value
-      const res = await fetch(`/api/secrets/${secretId}`);
-      if (!res.ok) throw new Error("Failed to fetch secret");
-      const secret = await res.json();
+  // Unwrap project vault key once when project data loads
+  React.useEffect(() => {
+    const unwrapKey = async () => {
+      if (!projectData || unwrappedProjectKey) return;
 
-      // Get org vault key from sessionStorage
-      const orgVaultKey = sessionStorage.getItem(
-        `keyvault-org-vault-key-${organizationId}`
-      );
-      if (!orgVaultKey) {
-        throw new Error("Organization vault not unlocked");
-      }
-
-      // Get project vault key (would need wrappedProjectVaultKey and IV from project)
-      // For now, we'll fetch the project to get these
-      const projectRes = await fetch(`/api/projects/${projectId}`);
-      if (!projectRes.ok) throw new Error("Failed to fetch project");
-      const project = await projectRes.json();
-
-      const projectVaultKey = await unwrapProjectVaultKey(
-        project.wrappedProjectVaultKey,
-        project.wrappedProjectVaultKeyIV,
-        orgVaultKey,
-        organizationId,
-        projectId
-      );
-
-      // Decrypt the secret
-      const plaintext = await decryptSecret(
-        secret.encryptedValue,
-        secret.encryptedValueIV,
-        projectVaultKey,
-        {
-          orgId: organizationId,
-          projectId,
-          envId: environmentId,
-          secretId,
+      try {
+        const orgVaultKey = sessionStorage.getItem(
+          `keyvault-org-vault-key-${organizationId}`
+        );
+        if (!orgVaultKey) {
+          console.warn("Organization vault not unlocked");
+          return;
         }
-      );
 
-      return { secretId, plaintext };
-    },
-    onSuccess: ({ secretId, plaintext }) => {
-      setRevealedSecrets((prev) => new Map(prev).set(secretId, plaintext));
-      // Update lastAccessedAt
-      queryClient.invalidateQueries({
-        queryKey: ["secrets", projectId, environmentId],
-      });
-    },
-    onError: (error: Error) => {
-      toast.error(error.message);
-    },
-  });
+        const projectVaultKey = await unwrapProjectVaultKey(
+          projectData.wrappedProjectVaultKey,
+          projectData.wrappedProjectVaultKeyIV,
+          orgVaultKey,
+          organizationId,
+          projectId
+        );
 
-  // Copy secret mutation (without revealing)
-  const copyMutation = useMutation({
-    mutationFn: async (secretId: string) => {
-      // Same decryption logic as reveal
-      const res = await fetch(`/api/secrets/${secretId}`);
-      if (!res.ok) throw new Error("Failed to fetch secret");
-      const secret = await res.json();
-
-      const orgVaultKey = sessionStorage.getItem(
-        `keyvault-org-vault-key-${organizationId}`
-      );
-      if (!orgVaultKey) {
-        throw new Error("Organization vault not unlocked");
+        setUnwrappedProjectKey(projectVaultKey);
+      } catch (error) {
+        console.error("Failed to unwrap project vault key:", error);
+        toast.error("Failed to unlock project vault");
       }
+    };
 
-      const projectRes = await fetch(`/api/projects/${projectId}`);
-      if (!projectRes.ok) throw new Error("Failed to fetch project");
-      const project = await projectRes.json();
+    unwrapKey();
+  }, [projectData, unwrappedProjectKey, organizationId, projectId]);
 
-      const projectVaultKey = await unwrapProjectVaultKey(
-        project.wrappedProjectVaultKey,
-        project.wrappedProjectVaultKeyIV,
-        orgVaultKey,
-        organizationId,
-        projectId
-      );
-
-      const plaintext = await decryptSecret(
-        secret.encryptedValue,
-        secret.encryptedValueIV,
-        projectVaultKey,
-        {
-          orgId: organizationId,
-          projectId,
-          envId: environmentId,
-          secretId,
-        }
-      );
-
-      return { plaintext, key: secret.key };
-    },
-    onSuccess: ({ plaintext, key }) => {
-      navigator.clipboard.writeText(plaintext);
-      toast.success(`${key} copied to clipboard`);
-    },
-    onError: (error: Error) => {
-      toast.error(error.message);
-    },
-  });
-
-  const handleReveal = (secretId: string) => {
-    if (revealedSecrets.has(secretId)) {
-      // Hide the secret
-      setRevealedSecrets((prev) => {
-        const newMap = new Map(prev);
-        newMap.delete(secretId);
-        return newMap;
-      });
-    } else {
-      // Reveal the secret
-      revealMutation.mutate(secretId);
+  // Decrypt secret using cached data (no API calls!)
+  const decryptSecretFromCache = async (secret: Secret): Promise<string | null> => {
+    if (!unwrappedProjectKey) {
+      toast.error("Project vault not unlocked");
+      return null;
     }
-  };
 
-  const handleCopy = (secretId: string) => {
-    copyMutation.mutate(secretId);
-  };
-
-  const handleCopyKeyValue = async (secret: Secret) => {
     try {
-      // Decrypt the secret value
-      const orgVaultKey = sessionStorage.getItem(
-        `keyvault-org-vault-key-${organizationId}`
-      );
-      if (!orgVaultKey) {
-        toast.error("Organization vault not unlocked");
-        return;
-      }
-
-      const res = await fetch(`/api/secrets/${secret.id}`);
-      if (!res.ok) throw new Error("Failed to fetch secret");
-      const secretData = await res.json();
-
-      const projectRes = await fetch(`/api/projects/${projectId}`);
-      if (!projectRes.ok) throw new Error("Failed to fetch project");
-      const project = await projectRes.json();
-
-      const projectVaultKey = await unwrapProjectVaultKey(
-        project.wrappedProjectVaultKey,
-        project.wrappedProjectVaultKeyIV,
-        orgVaultKey,
-        organizationId,
-        projectId
-      );
-
       const plaintext = await decryptSecret(
-        secretData.encryptedValue,
-        secretData.encryptedValueIV,
-        projectVaultKey,
+        secret.encryptedValue,
+        secret.encryptedValueIV,
+        unwrappedProjectKey,
         {
           orgId: organizationId,
           projectId,
@@ -251,15 +153,86 @@ export function SecretsTable({
           secretId: secret.id,
         }
       );
+      return plaintext;
+    } catch (error) {
+      console.error("Decryption failed:", error);
+      toast.error("Failed to decrypt secret");
+      return null;
+    }
+  };
 
-      // Copy in KEY=value format
-      const formattedSecret = `${secret.key}=${plaintext}`;
+  const handleReveal = async (secret: Secret) => {
+    if (revealedSecrets.has(secret.id)) {
+      // Hide the secret
+      setRevealedSecrets((prev) => {
+        const newMap = new Map(prev);
+        newMap.delete(secret.id);
+        return newMap;
+      });
+    } else {
+      // Check if already decrypted in cache
+      const cachedPlaintext = decryptedCache.get(secret.id);
+
+      if (cachedPlaintext) {
+        // Use cached value
+        setRevealedSecrets((prev) => new Map(prev).set(secret.id, cachedPlaintext));
+      } else {
+        // Decrypt from encrypted data (instant - no API call!)
+        const plaintext = await decryptSecretFromCache(secret);
+        if (!plaintext) return;
+
+        // Cache the decrypted value for future use
+        setDecryptedCache((prev) => new Map(prev).set(secret.id, plaintext));
+
+        // Reveal the secret visually
+        setRevealedSecrets((prev) => new Map(prev).set(secret.id, plaintext));
+      }
+    }
+  };
+
+  const handleCopy = async (secret: Secret) => {
+    // Check if already decrypted in cache
+    const cachedPlaintext = decryptedCache.get(secret.id) || revealedSecrets.get(secret.id);
+
+    if (cachedPlaintext) {
+      navigator.clipboard.writeText(cachedPlaintext);
+      toast.success(`${secret.key} copied to clipboard`);
+      return;
+    }
+
+    // Decrypt from encrypted data (instant - no API call!)
+    const plaintext = await decryptSecretFromCache(secret);
+    if (!plaintext) return;
+
+    // Cache the decrypted value for future use (but DON'T reveal it)
+    setDecryptedCache((prev) => new Map(prev).set(secret.id, plaintext));
+
+    navigator.clipboard.writeText(plaintext);
+    toast.success(`${secret.key} copied to clipboard`);
+  };
+
+  const handleCopyKeyValue = async (secret: Secret) => {
+    // Check if already decrypted in cache
+    const cachedPlaintext = decryptedCache.get(secret.id) || revealedSecrets.get(secret.id);
+
+    if (cachedPlaintext) {
+      const formattedSecret = `${secret.key}=${cachedPlaintext}`;
       navigator.clipboard.writeText(formattedSecret);
       toast.success(`${secret.key}=... copied to clipboard`);
-    } catch (error) {
-      toast.error("Failed to copy secret");
-      console.error(error);
+      return;
     }
+
+    // Decrypt from encrypted data (instant - no API call!)
+    const plaintext = await decryptSecretFromCache(secret);
+    if (!plaintext) return;
+
+    // Cache the decrypted value for future use (but DON'T reveal it)
+    setDecryptedCache((prev) => new Map(prev).set(secret.id, plaintext));
+
+    // Copy in KEY=value format
+    const formattedSecret = `${secret.key}=${plaintext}`;
+    navigator.clipboard.writeText(formattedSecret);
+    toast.success(`${secret.key}=... copied to clipboard`);
   };
 
   if (isLoading) {
@@ -341,8 +314,7 @@ export function SecretsTable({
                       <Button
                         variant="ghost"
                         size="sm"
-                        onClick={() => handleReveal(secret.id)}
-                        disabled={revealMutation.isPending}
+                        onClick={() => handleReveal(secret)}
                       >
                         {revealedSecrets.has(secret.id) ? (
                           <EyeOff className="h-4 w-4" />
@@ -353,8 +325,7 @@ export function SecretsTable({
                       <Button
                         variant="ghost"
                         size="sm"
-                        onClick={() => handleCopy(secret.id)}
-                        disabled={copyMutation.isPending}
+                        onClick={() => handleCopy(secret)}
                       >
                         <Copy className="h-4 w-4" />
                       </Button>
@@ -369,7 +340,6 @@ export function SecretsTable({
                         variant="ghost"
                         size="sm"
                         onClick={() => handleCopyKeyValue(secret)}
-                        disabled={copyMutation.isPending}
                       >
                         <Copy className="h-4 w-4" />
                       </Button>

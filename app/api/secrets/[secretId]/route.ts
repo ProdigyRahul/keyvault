@@ -55,12 +55,6 @@ export async function GET(request: NextRequest, context: RouteContext) {
       );
     }
 
-    // Update lastAccessedAt
-    await prisma.secret.update({
-      where: { id: secretId },
-      data: { lastAccessedAt: new Date() },
-    });
-
     return NextResponse.json({
       id: secret.id,
       key: secret.key,
