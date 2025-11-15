@@ -9,6 +9,12 @@ const publicRoutes = [
   "/verify-email",
 ];
 const authRoutes = ["/sign-in", "/sign-up"];
+const onboardingRoutes = [
+  "/onboarding/user-type",
+  "/onboarding/profile",
+  "/onboarding/master-password",
+  "/onboarding/recovery-key",
+];
 
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
@@ -31,11 +37,16 @@ export async function proxy(request: NextRequest) {
     return NextResponse.redirect(new URL("/dashboard", request.url));
   }
 
+  // Allow onboarding routes for authenticated users
+  if (isAuthenticated && onboardingRoutes.includes(pathname)) {
+    return NextResponse.next();
+  }
+
   // If not authenticated and trying to access protected route, redirect to sign-in
   if (
     !isAuthenticated &&
     !publicRoutes.includes(pathname) &&
-    pathname.startsWith("/dashboard")
+    (pathname.startsWith("/dashboard") || pathname.startsWith("/onboarding"))
   ) {
     const signInUrl = new URL("/sign-in", request.url);
     signInUrl.searchParams.set("callbackUrl", pathname);

@@ -1,0 +1,18 @@
+-- AlterTable
+ALTER TABLE "User" ADD COLUMN     "companyName" TEXT,
+ADD COLUMN     "failedUnlockAttempts" INTEGER NOT NULL DEFAULT 0,
+ADD COLUMN     "hasCompletedOnboarding" BOOLEAN NOT NULL DEFAULT false,
+ADD COLUMN     "hasSetMasterPassword" BOOLEAN NOT NULL DEFAULT false,
+ADD COLUMN     "kdfAlgorithm" TEXT NOT NULL DEFAULT 'PBKDF2-HMAC-SHA256',
+ADD COLUMN     "kdfIterations" INTEGER NOT NULL DEFAULT 600000,
+ADD COLUMN     "kdfSalt" TEXT,
+ADD COLUMN     "lastUnlockAt" TIMESTAMP(3),
+ADD COLUMN     "lockedUntil" TIMESTAMP(3),
+ADD COLUMN     "recoveryKeyHash" TEXT,
+ADD COLUMN     "role" TEXT,
+ADD COLUMN     "teamSize" TEXT,
+ADD COLUMN     "useCase" TEXT,
+ADD COLUMN     "wrappedKeyIV" TEXT,
+ADD COLUMN     "wrappedKeyIVByRecovery" TEXT,
+ADD COLUMN     "wrappedVaultKey" TEXT,
+ADD COLUMN     "wrappedVaultKeyByRecovery" TEXT;

@@ -71,6 +71,9 @@ export const auth = betterAuth({
   rateLimit: {
     enabled: true,
     window: 60, // 1 minute
-    max: 10, // 10 requests per minute
+    max: 100, // Increased to Better-auth recommended default (was 10)
+    customRules: {
+      "/get-session": false, // Exclude session checks from rate limiting (called frequently)
+    },
   },
 });
