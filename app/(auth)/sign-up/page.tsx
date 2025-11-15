@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
@@ -22,7 +22,6 @@ export default function SignUpPage() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [showOTPModal, setShowOTPModal] = useState(false);
-  const pollIntervalRef = useRef<NodeJS.Timeout | null>(null);
 
   const validatePassword = (pwd: string): string | null => {
     if (pwd.length < 8) {
@@ -69,96 +68,17 @@ export default function SignUpPage() {
     setLoading(true);
     setError("");
 
-    // Google uses popup mode, GitHub uses redirect mode
-    if (provider === "google") {
-      try {
-        // Get OAuth URL without auto-redirect
-        const result = await authClient.signIn.social({
-          provider,
-          disableRedirect: true,
-          callbackURL: "/dashboard",
-        });
-
-        // Check for errors
-        if (!result || !result.data || !result.data.url) {
-          setError(`Failed to initialize ${provider} sign-up`);
-          setLoading(false);
-          return;
-        }
-
-        // Open OAuth in popup window
-        const popup = window.open(
-          result.data.url,
-          "oauth-popup",
-          "width=500,height=600,left=100,top=100"
-        );
-
-        if (!popup) {
-          setError("Popup blocked. Please allow popups and try again.");
-          setLoading(false);
-          return;
-        }
-
-        // Poll for popup closure
-        pollIntervalRef.current = setInterval(async () => {
-          if (popup.closed) {
-            // Clear interval
-            if (pollIntervalRef.current) {
-              clearInterval(pollIntervalRef.current);
-              pollIntervalRef.current = null;
-            }
-
-            // Check if authentication succeeded
-            const currentSession = await authClient.getSession();
-
-            if (currentSession?.data?.user) {
-              // Success - redirect to dashboard
-              router.push("/dashboard");
-            } else {
-              // Popup closed without successful auth (cancelled or failed)
-              setLoading(false);
-            }
-          }
-        }, 500);
-
-        // Timeout protection (60 seconds)
-        setTimeout(() => {
-          if (pollIntervalRef.current) {
-            clearInterval(pollIntervalRef.current);
-            pollIntervalRef.current = null;
-          }
-          if (popup && !popup.closed) {
-            popup.close();
-          }
-          setLoading(false);
-          setError("Sign-up timed out. Please try again.");
-        }, 60000);
-      } catch (err: any) {
-        setError(err?.message || `Failed to sign up with ${provider}`);
-        setLoading(false);
-      }
-    } else {
-      // GitHub: Use simple redirect mode
-      try {
-        await authClient.signIn.social({
-          provider,
-          callbackURL: "/dashboard",
-        });
-      } catch (err: any) {
-        setError(err?.message || `Failed to sign up with ${provider}`);
-        setLoading(false);
-      }
+    try {
+      await authClient.signIn.social({
+        provider,
+        callbackURL: "/dashboard",
+      });
+      // Page will redirect to OAuth provider, loading state doesn't matter
+    } catch (err: any) {
+      setError(err?.message || `Failed to sign up with ${provider}`);
+      setLoading(false);
     }
   };
-
-  // Cleanup on component unmount
-  useEffect(() => {
-    return () => {
-      if (pollIntervalRef.current) {
-        clearInterval(pollIntervalRef.current);
-      }
-    };
-  }, []);
 
   return (
     <Card>
