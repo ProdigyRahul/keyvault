@@ -96,6 +96,7 @@ export function CreateSecretModal({
   const [lastAddedRowId, setLastAddedRowId] = useState<string | null>(null);
   
   const keyInputRefs = useRef<Map<string, HTMLInputElement>>(new Map());
+  const valueInputRefs = useRef<Map<string, HTMLInputElement>>(new Map());
 
   const isMac =
     typeof navigator !== "undefined" &&
@@ -234,6 +235,38 @@ export function CreateSecretModal({
     [secretRows, removeRow]
   );
 
+  const handleValueBackspace = useCallback(
+    (e: React.KeyboardEvent<HTMLInputElement>, rowId: string) => {
+      // Only handle Backspace
+      if (e.key !== "Backspace") return;
+
+      const input = e.currentTarget;
+      const cursorPosition = input.selectionStart;
+
+      // Only trigger if cursor is at position 0 (start of input)
+      if (cursorPosition !== 0) return;
+
+      // Get current row
+      const currentRow = secretRows.find((r) => r.id === rowId);
+      if (!currentRow) return;
+
+      // Value must be empty
+      if (currentRow.value !== "") return;
+
+      // Prevent default backspace behavior
+      e.preventDefault();
+
+      // Focus the Key input of the same row
+      const keyInput = keyInputRefs.current.get(rowId);
+      if (keyInput) {
+        keyInput.focus();
+        // Move cursor to end of Key input (natural editing position)
+        keyInput.setSelectionRange(keyInput.value.length, keyInput.value.length);
+      }
+    },
+    [secretRows]
+  );
+
   // Auto-focus newly added row
   useEffect(() => {
     if (lastAddedRowId) {
@@ -252,19 +285,32 @@ export function CreateSecretModal({
 
   // Fetch existing keys for conflict detection
   useEffect(() => {
-    const subscription = form.watch((value, { name }) => {
-      // Only trigger when environmentId changes
-      if (name === "environmentId" || name === undefined) {
-        const envId = value.environmentId;
-        
-        if (!open || !envId) {
-          setExistingKeys(new Set());
-          return;
-        }
-
+    // Initial fetch when modal opens
+    if (open) {
+      const envId = form.getValues("environmentId");
+      if (envId) {
         setIsLoadingKeys(true);
         fetch(
           `/api/secrets?projectId=${projectId}&environmentId=${envId}&keysOnly=true`
+        )
+          .then((res) => (res.ok ? res.json() : Promise.reject()))
+          .then((data) => setExistingKeys(new Set(data.keys)))
+          .catch((error) =>
+            console.error("Failed to fetch existing keys:", error)
+          )
+          .finally(() => setIsLoadingKeys(false));
+      }
+    } else {
+      // Clear keys when modal closes
+      setExistingKeys(new Set());
+    }
+
+    // Watch for environment changes while modal is open
+    const subscription = form.watch((value, { name }) => {
+      if (name === "environmentId" && open && value.environmentId) {
+        setIsLoadingKeys(true);
+        fetch(
+          `/api/secrets?projectId=${projectId}&environmentId=${value.environmentId}&keysOnly=true`
         )
           .then((res) => (res.ok ? res.json() : Promise.reject()))
           .then((data) => setExistingKeys(new Set(data.keys)))
@@ -549,12 +595,20 @@ export function CreateSecretModal({
                           }
                         />
                         <Input
+                          ref={(el) => {
+                            if (el) {
+                              valueInputRefs.current.set(row.id, el);
+                            } else {
+                              valueInputRefs.current.delete(row.id);
+                            }
+                          }}
                           placeholder="your_secret_value"
                           value={row.value}
                           onChange={(e) =>
                             updateRow(row.id, "value", e.target.value)
                           }
                           onPaste={(e) => handlePaste(e, row.id, "value")}
+                          onKeyDown={(e) => handleValueBackspace(e, row.id)}
                           className="font-mono"
                           type={visibleValues.has(row.id) ? "text" : "password"}
                           disabled={

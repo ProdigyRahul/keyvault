@@ -39,9 +39,12 @@ export async function GET(request: NextRequest) {
           where: { userId: session.user.id },
           select: { role: true },
         },
+        projects: {
+          where: { isArchived: false },
+          select: { id: true },
+        },
         _count: {
           select: {
-            projects: true,
             members: true,
           },
         },
@@ -57,7 +60,7 @@ export async function GET(request: NextRequest) {
         name: org.name,
         ownerId: org.ownerId,
         role: org.members[0]?.role,
-        projectCount: org._count.projects,
+        projectCount: org.projects.length,
         memberCount: org._count.members,
         createdAt: org.createdAt,
       })),
