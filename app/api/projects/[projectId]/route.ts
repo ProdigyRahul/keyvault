@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import prisma from "@/lib/db";
+import { canAccessProject } from "@/lib/rbac";
 
 interface RouteContext {
   params: Promise<{
@@ -22,6 +23,18 @@ export async function GET(request: NextRequest, context: RouteContext) {
   try {
     const { projectId } = await context.params;
 
+    // Check RBAC first (before querying project data)
+    const hasAccess = await canAccessProject(session.user.id, projectId);
+
+    if (!hasAccess) {
+      // Return 404 (not 403) to avoid confirming project existence
+      return NextResponse.json(
+        { error: "Project not found" },
+        { status: 404 }
+      );
+    }
+
+    // Only fetch project data if user has access
     const project = await prisma.project.findFirst({
       where: {
         id: projectId,
@@ -76,7 +89,7 @@ export async function GET(request: NextRequest, context: RouteContext) {
 
     if (!project) {
       return NextResponse.json(
-        { error: "Project not found or access denied" },
+        { error: "Project not found" },
         { status: 404 }
       );
     }

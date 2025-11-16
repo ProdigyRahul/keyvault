@@ -105,7 +105,7 @@ export default function DashboardLayout({
           <SidebarInset>
             <DashboardHeader />
             <div className="flex flex-1 flex-col">
-              <main className="flex-1 overflow-auto p-6">{children}</main>
+              <main className="flex-1 overflow-auto">{children}</main>
             </div>
           </SidebarInset>
         </SidebarProvider>

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import prisma from "@/lib/db";
+import { getSecretPermissions } from "@/lib/rbac";
 
 interface RouteContext {
   params: Promise<{
@@ -22,17 +23,20 @@ export async function GET(request: NextRequest, context: RouteContext) {
   try {
     const { secretId } = await context.params;
 
-    const secret = await prisma.secret.findFirst({
-      where: {
-        id: secretId,
-        project: {
-          organization: {
-            members: {
-              some: { userId: session.user.id },
-            },
-          },
+    // Check permissions using RBAC (checks org → project → environment hierarchy)
+    const permissions = await getSecretPermissions(session.user.id, secretId);
+
+    if (!permissions.canRead) {
+      return NextResponse.json(
+        {
+          error: permissions.reason || "Access denied",
         },
-      },
+        { status: 403 }
+      );
+    }
+
+    const secret = await prisma.secret.findUnique({
+      where: { id: secretId },
       select: {
         id: true,
         key: true,
@@ -49,10 +53,7 @@ export async function GET(request: NextRequest, context: RouteContext) {
     });
 
     if (!secret) {
-      return NextResponse.json(
-        { error: "Secret not found or access denied" },
-        { status: 404 }
-      );
+      return NextResponse.json({ error: "Secret not found" }, { status: 404 });
     }
 
     return NextResponse.json({
@@ -96,6 +97,18 @@ export async function PUT(request: NextRequest, context: RouteContext) {
       return NextResponse.json(
         { error: "Missing encrypted value" },
         { status: 400 }
+      );
+    }
+
+    // Check write permissions using RBAC
+    const permissions = await getSecretPermissions(session.user.id, secretId);
+
+    if (!permissions.canWrite) {
+      return NextResponse.json(
+        {
+          error: permissions.reason || "Access denied: No write access",
+        },
+        { status: 403 }
       );
     }
 
@@ -147,24 +160,22 @@ export async function DELETE(request: NextRequest, context: RouteContext) {
   try {
     const { secretId } = await context.params;
 
-    // Atomic operation: Authorization + deletion in single query (prevents TOCTOU)
-    const result = await prisma.secret.deleteMany({
-      where: {
-        id: secretId,
-        project: {
-          organization: {
-            members: {
-              some: { userId: session.user.id },
-            },
-          },
-        },
-      },
-    });
+    // Check write permissions using RBAC
+    const permissions = await getSecretPermissions(session.user.id, secretId);
 
-    // If count is 0, secret doesn't exist OR user lacks access
-    if (result.count === 0) {
-      return NextResponse.json({ error: "Access denied" }, { status: 403 });
+    if (!permissions.canWrite) {
+      return NextResponse.json(
+        {
+          error: permissions.reason || "Access denied: No write access",
+        },
+        { status: 403 }
+      );
     }
+
+    // Delete the secret
+    await prisma.secret.delete({
+      where: { id: secretId },
+    });
 
     return NextResponse.json({ success: true });
   } catch (error) {

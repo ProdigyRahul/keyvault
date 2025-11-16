@@ -557,7 +557,7 @@ export function CreateSecretModal({
               </div>
 
               {/* Table Rows */}
-              <div className="space-y-2 max-h-[400px] overflow-y-auto">
+              <div className="space-y-2 max-h-[400px] overflow-y-auto px-1 py-1">
                 {secretRows.map((row) => {
                   const conflict = hasConflict(row.key);
 

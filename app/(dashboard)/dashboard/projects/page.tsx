@@ -184,7 +184,7 @@ export default function ProjectsPage() {
   // Handle missing organization case
   if (!currentOrgId) {
     return (
-      <div className="container mx-auto py-8 px-4">
+      <div className="flex flex-1 flex-col gap-6 p-4 md:p-6">
         <div className="text-center space-y-4">
           <FolderOpen className="h-12 w-12 text-muted-foreground mx-auto" />
           <h3 className="text-lg font-semibold">No Organization Found</h3>
@@ -202,7 +202,7 @@ export default function ProjectsPage() {
 
   if (error) {
     return (
-      <div className="container mx-auto py-8 px-4">
+      <div className="flex flex-1 flex-col gap-6 p-4 md:p-6">
         <div className="text-center">
           <p className="text-destructive">Failed to load projects</p>
         </div>
@@ -211,9 +211,9 @@ export default function ProjectsPage() {
   }
 
   return (
-    <div className="container mx-auto py-8 px-4 space-y-8">
+    <div className="flex flex-1 flex-col gap-6 p-4 md:p-6">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between mb-6">
         <div>
           <h1 className="text-3xl font-bold">Projects</h1>
           <p className="text-muted-foreground mt-1">
@@ -237,9 +237,9 @@ export default function ProjectsPage() {
           </TabsTrigger>
         </TabsList>
 
-        <TabsContent value="active" className="mt-6">
+        <TabsContent value="active" className="mt-4">
           {activeProjects.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-16 px-4 border-2 border-dashed rounded-lg">
+            <div className="flex flex-col items-center justify-center py-12 px-4 border-2 border-dashed rounded-lg">
               <FolderOpen className="h-12 w-12 text-muted-foreground mb-4" />
               <h3 className="text-lg font-semibold mb-2">No projects yet</h3>
               <p className="text-muted-foreground text-center mb-6 max-w-md">
@@ -264,9 +264,9 @@ export default function ProjectsPage() {
           )}
         </TabsContent>
 
-        <TabsContent value="archived" className="mt-6">
+        <TabsContent value="archived" className="mt-4">
           {archivedProjects.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-16 px-4 border-2 border-dashed rounded-lg">
+            <div className="flex flex-col items-center justify-center py-12 px-4 border-2 border-dashed rounded-lg">
               <FolderOpen className="h-12 w-12 text-muted-foreground mb-4" />
               <h3 className="text-lg font-semibold mb-2">
                 No archived projects

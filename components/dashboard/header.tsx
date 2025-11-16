@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/breadcrumb";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { useBreadcrumb } from "@/contexts/breadcrumb-context";
+import { InviteNotifications } from "./invite-notifications";
 
 export function DashboardHeader() {
   const pathname = usePathname();
@@ -52,7 +53,7 @@ export function DashboardHeader() {
 
   return (
     <header className="flex h-16 shrink-0 items-center gap-2 border-b transition-[width,height] ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:h-14">
-      <div className="flex w-full items-center justify-between gap-2 px-6">
+      <div className="flex w-full items-center justify-between gap-2 px-4">
         <div className="flex items-center gap-2">
           <SidebarTrigger className="-ml-1" />
           <Separator
@@ -78,7 +79,10 @@ export function DashboardHeader() {
             </BreadcrumbList>
           </Breadcrumb>
         </div>
-        <ThemeToggle />
+        <div className="flex items-center gap-2">
+          <InviteNotifications />
+          <ThemeToggle />
+        </div>
       </div>
     </header>
   );

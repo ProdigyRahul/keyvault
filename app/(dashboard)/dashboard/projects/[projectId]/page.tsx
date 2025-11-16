@@ -3,7 +3,8 @@
 import { useState, useEffect } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import { Loader2, Plus, Upload, RefreshCw } from "lucide-react";
+import { Loader2, Plus, Upload, RefreshCw, Settings, ArrowLeft } from "lucide-react";
+import Link from "next/link";
 import { useBreadcrumb } from "@/contexts/breadcrumb-context";
 
 import { Button } from "@/components/ui/button";
@@ -24,6 +25,10 @@ import {
 } from "@/components/ui/alert-dialog";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { EnvironmentSettingsDialog } from "@/components/environments/environment-settings-dialog";
+import { useProjectMembers } from "@/hooks/use-project-members";
+import { useSession } from "@/lib/auth-client";
+import { useOrganization } from "@/contexts/organization-context";
 
 interface Environment {
   id: string;
@@ -53,6 +58,8 @@ export default function ProjectDetailPage() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const { setBreadcrumb } = useBreadcrumb();
+  const { data: session } = useSession();
+  const { currentOrganization } = useOrganization();
   const projectId = params.projectId as string;
   const [selectedEnvId, setSelectedEnvId] = useState<string | null>(null);
   const [showCreateModal, setShowCreateModal] = useState(false);
@@ -71,10 +78,18 @@ export default function ProjectDetailPage() {
     queryKey: ["project", projectId],
     queryFn: async () => {
       const res = await fetch(`/api/projects/${projectId}`);
-      if (!res.ok) throw new Error("Failed to fetch project");
+      if (!res.ok) {
+        const errorData = await res.json().catch(() => ({}));
+        const error: any = new Error(errorData.error || "Failed to fetch project");
+        error.status = res.status; // Attach HTTP status to error
+        throw error;
+      }
       return res.json();
     },
   });
+
+  // Fetch project members (for environment settings)
+  const { data: projectMembersData } = useProjectMembers(projectId);
 
   // Set breadcrumb label when project loads
   useEffect(() => {
@@ -84,6 +99,15 @@ export default function ProjectDetailPage() {
   }, [project, projectId, setBreadcrumb]);
 
   const environments = project?.environments || [];
+  
+  // Check if current user can manage environment access
+  const orgRole = currentOrganization?.role;
+  const isOrgOwnerOrAdmin = orgRole === "OWNER" || orgRole === "ADMIN";
+  const userProjectMember = projectMembersData?.members.find(
+    (m) => m.userId === session?.user?.id
+  );
+  const isProjectAdmin = userProjectMember?.role === "ADMIN";
+  const canManageEnvironments = isOrgOwnerOrAdmin || isProjectAdmin;
 
   // Delete secret mutation
   const deleteSecretMutation = useMutation({
@@ -151,17 +175,36 @@ export default function ProjectDetailPage() {
 
   // Handle error state
   if (isError) {
+    const errorStatus = (error as any)?.status;
+    const is404 = errorStatus === 404;
+    
     return (
       <div className="flex items-center justify-center min-h-[400px]">
         <div className="text-center space-y-4">
-          <p className="text-destructive font-medium">Failed to load project</p>
-          <p className="text-sm text-muted-foreground">
-            {error instanceof Error ? error.message : 'Unknown error occurred'}
-          </p>
-          <Button onClick={() => refetch()} variant="outline">
-            <RefreshCw className="mr-2 h-4 w-4" />
-            Try Again
-          </Button>
+          <div className="space-y-2">
+            <p className="text-destructive font-medium text-xl">
+              {is404 ? "Project not found" : "Failed to load project"}
+            </p>
+            <p className="text-sm text-muted-foreground max-w-md mx-auto">
+              {is404
+                ? "You don't have access to this project, or it doesn't exist."
+                : error instanceof Error
+                ? error.message
+                : "An unexpected error occurred. Please try again."}
+            </p>
+          </div>
+          
+          {is404 ? (
+            <Button onClick={() => router.push("/dashboard/projects")} variant="outline">
+              <ArrowLeft className="mr-2 h-4 w-4" />
+              Back to Projects
+            </Button>
+          ) : (
+            <Button onClick={() => refetch()} variant="outline">
+              <RefreshCw className="mr-2 h-4 w-4" />
+              Try Again
+            </Button>
+          )}
         </div>
       </div>
     );
@@ -177,121 +220,145 @@ export default function ProjectDetailPage() {
   }
 
   return (
-    <div className="space-y-6">
-      {/* Project Header */}
-      <div className="space-y-3">
-        <h1 className="text-3xl font-bold tracking-tight">{project.name}</h1>
-        {project.description && (
-          <p className="text-muted-foreground text-lg">{project.description}</p>
-        )}
-      </div>
+    <div className="flex flex-1 flex-col gap-6 p-4 md:p-6">
+      <div className="space-y-6">
+        {/* Project Header */}
+        <div className="space-y-3">
+          <h1 className="text-3xl font-bold tracking-tight">{project.name}</h1>
+          {project.description && (
+            <p className="text-muted-foreground text-lg">{project.description}</p>
+          )}
+        </div>
 
-      {/* Action Buttons */}
-      <div className="flex gap-3">
-        <Button onClick={() => setShowCreateModal(true)}>
-          <Plus className="mr-2 h-4 w-4" />
-          Add secrets
-        </Button>
-        <Button variant="outline" onClick={() => setShowImportModal(true)}>
-          <Upload className="mr-2 h-4 w-4" />
-          Import .env
-        </Button>
-      </div>
+        {/* Action Buttons */}
+        <div className="flex gap-3">
+          <Button onClick={() => setShowCreateModal(true)}>
+            <Plus className="mr-2 h-4 w-4" />
+            Add secrets
+          </Button>
+          <Button variant="outline" onClick={() => setShowImportModal(true)}>
+            <Upload className="mr-2 h-4 w-4" />
+            Import .env
+          </Button>
+          <Button variant="outline" asChild>
+            <Link href={`/dashboard/projects/${projectId}/settings`}>
+              <Settings className="mr-2 h-4 w-4" />
+              Manage Access
+            </Link>
+          </Button>
+        </div>
 
-      {/* Environment Tabs with Secrets */}
-      <Tabs
-        value={selectedEnvId || undefined}
-        onValueChange={setSelectedEnvId}
-        className="w-full"
-      >
-        <TabsList>
-          {environments.map((env) => (
-            <TabsTrigger key={env.id} value={env.id} className="gap-2">
-              <div
-                className="h-2 w-2 rounded-full"
-                style={{ backgroundColor: env.color }}
+        {/* Environment Tabs with Secrets */}
+        <Tabs
+          value={selectedEnvId || undefined}
+          onValueChange={setSelectedEnvId}
+          className="w-full"
+        >
+          <div className="flex items-center gap-2">
+            <TabsList>
+              {environments.map((env) => (
+                <TabsTrigger key={env.id} value={env.id} className="gap-2">
+                  <div
+                    className="h-2 w-2 rounded-full"
+                    style={{ backgroundColor: env.color }}
+                  />
+                  {env.name}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+            {selectedEnvId && (
+              <EnvironmentSettingsDialog
+                environmentId={selectedEnvId}
+                environmentName={
+                  environments.find((e) => e.id === selectedEnvId)?.name || ""
+                }
+                environmentColor={
+                  environments.find((e) => e.id === selectedEnvId)?.color || ""
+                }
+                projectMembers={projectMembersData?.members || []}
+                canManage={canManageEnvironments}
+                currentUserId={session?.user?.id || ""}
               />
-              {env.name}
-            </TabsTrigger>
+            )}
+          </div>
+
+          {environments.map((env) => (
+            <TabsContent key={env.id} value={env.id} className="mt-6">
+              <SecretsTable
+                projectId={projectId}
+                organizationId={project.organizationId}
+                environmentId={env.id}
+                environmentName={env.name}
+                onEdit={handleEditSecret}
+                onDelete={handleDeleteSecret}
+              />
+            </TabsContent>
           ))}
-        </TabsList>
+        </Tabs>
 
-        {environments.map((env) => (
-          <TabsContent key={env.id} value={env.id} className="mt-6">
-            <SecretsTable
-              projectId={projectId}
-              organizationId={project.organizationId}
-              environmentId={env.id}
-              environmentName={env.name}
-              onEdit={handleEditSecret}
-              onDelete={handleDeleteSecret}
-            />
-          </TabsContent>
-        ))}
-      </Tabs>
+        {/* Create Secret Modal */}
+        <CreateSecretModal
+          open={showCreateModal}
+          onOpenChange={setShowCreateModal}
+          projectId={projectId}
+          organizationId={project.organizationId}
+          environments={environments}
+          defaultEnvironmentId={selectedEnvId || undefined}
+        />
 
-      {/* Create Secret Modal */}
-      <CreateSecretModal
-        open={showCreateModal}
-        onOpenChange={setShowCreateModal}
-        projectId={projectId}
-        organizationId={project.organizationId}
-        environments={environments}
-        defaultEnvironmentId={selectedEnvId || undefined}
-      />
+        {/* Edit Secret Modal */}
+        <EditSecretModal
+          open={showEditModal}
+          onOpenChange={setShowEditModal}
+          secret={selectedSecret}
+          projectId={projectId}
+          organizationId={project.organizationId}
+          environments={environments}
+        />
 
-      {/* Edit Secret Modal */}
-      <EditSecretModal
-        open={showEditModal}
-        onOpenChange={setShowEditModal}
-        secret={selectedSecret}
-        projectId={projectId}
-        organizationId={project.organizationId}
-        environments={environments}
-      />
+        {/* Import .env Modal */}
+        <ImportEnvModal
+          open={showImportModal}
+          onOpenChange={setShowImportModal}
+          projectId={projectId}
+          organizationId={project.organizationId}
+          environments={environments}
+          defaultEnvironmentId={selectedEnvId || undefined}
+        />
 
-      {/* Import .env Modal */}
-      <ImportEnvModal
-        open={showImportModal}
-        onOpenChange={setShowImportModal}
-        projectId={projectId}
-        organizationId={project.organizationId}
-        environments={environments}
-        defaultEnvironmentId={selectedEnvId || undefined}
-      />
-
-      {/* Delete Secret Confirmation Dialog */}
-      <AlertDialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Delete secret?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Are you sure you want to delete{" "}
-              <strong>{secretToDelete?.key}</strong>? This action cannot be
-              undone.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={deleteSecretMutation.isPending}>
-              Cancel
-            </AlertDialogCancel>
-            <AlertDialogAction
-              onClick={confirmDelete}
-              disabled={deleteSecretMutation.isPending}
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-            >
-              {deleteSecretMutation.isPending ? (
-                <>
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  Deleting...
-                </>
-              ) : (
-                "Delete"
-              )}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        {/* Delete Secret Confirmation Dialog */}
+        <AlertDialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Delete secret?</AlertDialogTitle>
+              <AlertDialogDescription>
+                Are you sure you want to delete{" "}
+                <strong>{secretToDelete?.key}</strong>? This action cannot be
+                undone.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel disabled={deleteSecretMutation.isPending}>
+                Cancel
+              </AlertDialogCancel>
+              <AlertDialogAction
+                onClick={confirmDelete}
+                disabled={deleteSecretMutation.isPending}
+                className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              >
+                {deleteSecretMutation.isPending ? (
+                  <>
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    Deleting...
+                  </>
+                ) : (
+                  "Delete"
+                )}
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      </div>
     </div>
   );
 }

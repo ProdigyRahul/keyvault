@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import prisma from "@/lib/db";
 import { z } from "zod";
+import { canAccessProject } from "@/lib/rbac";
 
 const createProjectSchema = z.object({
   id: z.string().min(1), // Client-generated ID for AAD binding (CUID v2)
@@ -50,6 +51,7 @@ export async function GET(request: NextRequest) {
           organizationId,
           userId: session.user.id,
         },
+        deletedAt: null,
       },
     });
 
@@ -98,7 +100,19 @@ export async function GET(request: NextRequest) {
       },
     });
 
-    return NextResponse.json({ projects });
+    // Filter projects based on RBAC (project-level access control)
+    const accessibleProjects = await Promise.all(
+      projects.map(async (project) => {
+        const hasAccess = await canAccessProject(session.user.id, project.id);
+        return hasAccess ? project : null;
+      })
+    );
+
+    const filteredProjects = accessibleProjects.filter(
+      (p): p is NonNullable<typeof p> => p !== null
+    );
+
+    return NextResponse.json({ projects: filteredProjects });
   } catch (error) {
     console.error("Get projects error:", error);
     return NextResponse.json(
@@ -139,6 +153,7 @@ export async function POST(request: NextRequest) {
           organizationId: data.organizationId,
           userId: session.user.id,
         },
+        deletedAt: null,
       },
     });
 
@@ -170,6 +185,17 @@ export async function POST(request: NextRequest) {
           color: env.color,
           projectId: newProject.id,
         })),
+      });
+
+      // Auto-create ProjectMember for creator with ADMIN role
+      // This activates "restriction mode" - only explicit members can access
+      // New team members will see ZERO projects until explicitly added
+      await tx.projectMember.create({
+        data: {
+          projectId: newProject.id,
+          userId: session.user.id,
+          role: "ADMIN",
+        },
       });
 
       return newProject;
