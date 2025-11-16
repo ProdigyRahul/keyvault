@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect, Suspense } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/ui/password-input";
@@ -10,18 +10,27 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Separator } from "@/components/ui/separator";
-import { signUp, authClient, useSession } from "@/lib/auth-client";
+import { signUp, signIn, useSession } from "@/lib/auth-client";
 import { EmailOTPModal } from "@/components/auth/email-otp-modal";
 
-export default function SignUpPage() {
+function SignUpForm() {
   const router = useRouter();
-  const { data: session } = useSession();
+  const searchParams = useSearchParams();
+  const { data: session, isPending } = useSession();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [showOTPModal, setShowOTPModal] = useState(false);
+
+  // Redirect authenticated users to dashboard
+  useEffect(() => {
+    if (!isPending && session) {
+      const callbackUrl = searchParams.get("callbackUrl") || "/dashboard";
+      router.push(callbackUrl);
+    }
+  }, [session, isPending, router, searchParams]);
 
   const validatePassword = (pwd: string): string | null => {
     if (pwd.length < 8) {
@@ -69,7 +78,7 @@ export default function SignUpPage() {
     setError("");
 
     try {
-      await authClient.signIn.social({
+      await signIn.social({
         provider,
         callbackURL: "/dashboard",
       });
@@ -204,5 +213,13 @@ export default function SignUpPage() {
         type="sign-up"
       />
     </Card>
+  );
+}
+
+export default function SignUpPage() {
+  return (
+    <Suspense fallback={<Card className="w-full"><CardContent className="flex items-center justify-center py-8">Loading...</CardContent></Card>}>
+      <SignUpForm />
+    </Suspense>
   );
 }
