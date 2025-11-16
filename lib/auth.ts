@@ -18,15 +18,6 @@ export const auth = betterAuth({
     provider: "postgresql",
   }),
 
-  advanced: {
-    defaultCookieAttributes: {
-      sameSite: "lax",
-      secure: process.env.NODE_ENV === "production",
-      httpOnly: true,
-      path: "/",
-    },
-  },
-
   emailAndPassword: {
     enabled: true,
     requireEmailVerification: true,
