@@ -60,7 +60,22 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Access denied" }, { status: 403 });
     }
 
-    // Check for duplicates
+    // Validate environment belongs to this project
+    const environment = await prisma.environment.findFirst({
+      where: {
+        id: data.environmentId,
+        projectId: data.projectId,
+      },
+    });
+
+    if (!environment) {
+      return NextResponse.json(
+        { error: "Environment not found for this project" },
+        { status: 400 }
+      );
+    }
+
+    // Check for duplicates (both in DB and within request payload)
     const existingSecrets = await prisma.secret.findMany({
       where: {
         projectId: data.projectId,
@@ -73,7 +88,20 @@ export async function POST(request: NextRequest) {
     });
 
     const existingKeys = new Set(existingSecrets.map((s) => s.key));
-    const newSecrets = data.secrets.filter((s) => !existingKeys.has(s.key));
+    const seenKeys = new Set<string>();
+    const duplicatesInPayload: string[] = [];
+
+    const newSecrets = data.secrets.filter((s) => {
+      // Check for duplicates within the same request
+      if (seenKeys.has(s.key)) {
+        duplicatesInPayload.push(s.key);
+        return false; // Drop duplicates in payload
+      }
+      seenKeys.add(s.key);
+      
+      // Check against existing DB secrets
+      return !existingKeys.has(s.key);
+    });
 
     if (newSecrets.length === 0) {
       return NextResponse.json(
@@ -100,6 +128,7 @@ export async function POST(request: NextRequest) {
       imported: result.count,
       skipped: data.secrets.length - result.count,
       skippedKeys: Array.from(existingKeys),
+      duplicatesInRequest: duplicatesInPayload.length,
     });
   } catch (error) {
     console.error("Bulk import error:", error);

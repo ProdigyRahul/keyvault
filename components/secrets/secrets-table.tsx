@@ -74,8 +74,19 @@ export function SecretsTable({
     null
   );
 
+  // Helper function for clipboard operations with error handling
+  const writeToClipboard = async (text: string, successMessage: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      toast.success(successMessage);
+    } catch (error) {
+      console.error("Clipboard write failed:", error);
+      toast.error("Failed to copy to clipboard");
+    }
+  };
+
   // Fetch secrets for this environment (includes encrypted values and wrapped project key)
-  const { data: secretsData, isLoading } = useQuery<{
+  const { data: secretsData, isLoading, isError, error } = useQuery<{
     secrets: Secret[];
     project: {
       id: string;
@@ -195,8 +206,7 @@ export function SecretsTable({
     const cachedPlaintext = decryptedCache.get(secret.id) || revealedSecrets.get(secret.id);
 
     if (cachedPlaintext) {
-      navigator.clipboard.writeText(cachedPlaintext);
-      toast.success(`${secret.key} copied to clipboard`);
+      await writeToClipboard(cachedPlaintext, `${secret.key} copied to clipboard`);
       return;
     }
 
@@ -207,8 +217,7 @@ export function SecretsTable({
     // Cache the decrypted value for future use (but DON'T reveal it)
     setDecryptedCache((prev) => new Map(prev).set(secret.id, plaintext));
 
-    navigator.clipboard.writeText(plaintext);
-    toast.success(`${secret.key} copied to clipboard`);
+    await writeToClipboard(plaintext, `${secret.key} copied to clipboard`);
   };
 
   const handleCopyKeyValue = async (secret: Secret) => {
@@ -217,8 +226,7 @@ export function SecretsTable({
 
     if (cachedPlaintext) {
       const formattedSecret = `${secret.key}=${cachedPlaintext}`;
-      navigator.clipboard.writeText(formattedSecret);
-      toast.success(`${secret.key}=... copied to clipboard`);
+      await writeToClipboard(formattedSecret, `${secret.key}=... copied to clipboard`);
       return;
     }
 
@@ -231,14 +239,24 @@ export function SecretsTable({
 
     // Copy in KEY=value format
     const formattedSecret = `${secret.key}=${plaintext}`;
-    navigator.clipboard.writeText(formattedSecret);
-    toast.success(`${secret.key}=... copied to clipboard`);
+    await writeToClipboard(formattedSecret, `${secret.key}=... copied to clipboard`);
   };
 
   if (isLoading) {
     return (
       <div className="rounded-lg border p-8 text-center">
         <p className="text-muted-foreground">Loading secrets...</p>
+      </div>
+    );
+  }
+
+  if (isError) {
+    return (
+      <div className="rounded-lg border p-8 text-center">
+        <p className="text-destructive font-medium">Failed to load secrets</p>
+        <p className="text-sm text-muted-foreground mt-2">
+          {error instanceof Error ? error.message : "Please try again"}
+        </p>
       </div>
     );
   }

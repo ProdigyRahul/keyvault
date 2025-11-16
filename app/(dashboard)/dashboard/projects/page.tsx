@@ -62,7 +62,7 @@ export default function ProjectsPage() {
     queryKey: ["projects", currentOrgId],
     queryFn: async () => {
       if (!currentOrgId) return { projects: [] };
-      const res = await fetch(`/api/projects?organizationId=${currentOrgId}`);
+      const res = await fetch(`/api/projects?organizationId=${currentOrgId}&includeArchived=true`);
       if (!res.ok) throw new Error("Failed to fetch projects");
       return res.json();
     },

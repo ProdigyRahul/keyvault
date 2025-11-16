@@ -150,6 +150,21 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    // Validate environment belongs to this project
+    const environment = await prisma.environment.findFirst({
+      where: {
+        id: data.environmentId,
+        projectId: data.projectId,
+      },
+    });
+
+    if (!environment) {
+      return NextResponse.json(
+        { error: "Environment not found for this project" },
+        { status: 400 }
+      );
+    }
+
     // Check for duplicate key in same project+environment
     const existingSecret = await prisma.secret.findUnique({
       where: {
@@ -169,26 +184,38 @@ export async function POST(request: NextRequest) {
     }
 
     // Create secret
-    const secret = await prisma.secret.create({
-      data: {
-        id: data.id, // Use client-generated ID (matches AAD binding)
-        key: data.key,
-        encryptedValue: data.encryptedValue,
-        encryptedValueIV: data.encryptedValueIV,
-        projectId: data.projectId,
-        environmentId: data.environmentId,
-        createdById: session.user.id,
-      },
-    });
+    try {
+      const secret = await prisma.secret.create({
+        data: {
+          id: data.id, // Use client-generated ID (matches AAD binding)
+          key: data.key,
+          encryptedValue: data.encryptedValue,
+          encryptedValueIV: data.encryptedValueIV,
+          projectId: data.projectId,
+          environmentId: data.environmentId,
+          createdById: session.user.id,
+        },
+      });
 
-    return NextResponse.json({
-      success: true,
-      secret: {
-        id: secret.id,
-        key: secret.key,
-        environmentId: secret.environmentId,
-      },
-    });
+      return NextResponse.json({
+        success: true,
+        secret: {
+          id: secret.id,
+          key: secret.key,
+          environmentId: secret.environmentId,
+        },
+      });
+    } catch (createError: any) {
+      // Handle unique constraint violation (race condition)
+      if (createError.code === "P2002") {
+        return NextResponse.json(
+          { error: `Secret ${data.key} already exists in this environment` },
+          { status: 409 }
+        );
+      }
+      // Re-throw other errors to outer catch
+      throw createError;
+    }
   } catch (error) {
     console.error("Create secret error:", error);
     return NextResponse.json(

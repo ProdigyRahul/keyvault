@@ -30,7 +30,6 @@ import {
 } from "@/components/ui/sidebar";
 import { OrganizationSwitcher } from "@/components/dashboard/organization-switcher";
 import { NavUser } from "@/components/dashboard/nav-user";
-import { useSession } from "@/lib/auth-client";
 import {
   Collapsible,
   CollapsibleContent,
@@ -49,7 +48,6 @@ interface NavItem {
 }
 
 export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
-  const { data: session } = useSession();
   const pathname = usePathname();
 
   const navItems: NavItem[] = [

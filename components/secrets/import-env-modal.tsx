@@ -129,13 +129,24 @@ export function ImportEnvModal({
   const handleFileParse = (content: string, file: File) => {
     try {
       const parsed = parseEnvFile(content);
-      setParsedSecrets(parsed);
+      
+      // Filter to only valid secrets
+      const validSecrets = parsed.filter((s) => s.isValid);
+      const invalidCount = parsed.length - validSecrets.length;
+
+      if (validSecrets.length === 0) {
+        toast.error("No valid secrets found in file");
+        setParsedSecrets([]);
+        setSelectedFile(null);
+        return;
+      }
+
+      setParsedSecrets(validSecrets);
       setSelectedFile(file);
-      toast.success(
-        `Parsed ${parsed.length} secret${parsed.length !== 1 ? "s" : ""} from ${
-          file.name
-        }`,
-      );
+      
+      const message = `Parsed ${validSecrets.length} secret${validSecrets.length !== 1 ? "s" : ""} from ${file.name}` +
+        (invalidCount > 0 ? ` (${invalidCount} invalid skipped)` : "");
+      toast.success(message);
     } catch (error) {
       toast.error(
         error instanceof Error ? error.message : "Failed to parse .env file",

@@ -131,7 +131,7 @@ export function CreateOrganizationModal({
       }
     } catch (error) {
       console.error("Error creating organization:", error);
-      toast.error("Failed to generate encryption keys");
+      // Don't show toast here - mutation's onError already handles it
     } finally {
       setIsGeneratingKeys(false);
     }

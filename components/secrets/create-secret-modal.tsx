@@ -177,13 +177,22 @@ export function CreateSecretModal({
         const parsed = parseEnvFile(pastedText);
 
         if (parsed.length > 0) {
+          // Filter to only valid secrets
+          const validSecrets = parsed.filter((s) => s.isValid);
+          const invalidCount = parsed.length - validSecrets.length;
+
+          if (validSecrets.length === 0) {
+            toast.error("No valid secrets found in pasted content");
+            return;
+          }
+
           // Find index of current row
           const currentIndex = secretRows.findIndex(
             (row) => row.id === currentRowId
           );
 
-          // Create new rows from parsed content
-          const newRows = parsed.map((secret) => ({
+          // Create new rows from valid parsed content
+          const newRows = validSecrets.map((secret) => ({
             id: createId(),
             key: secret.key,
             value: secret.value,
@@ -197,7 +206,11 @@ export function CreateSecretModal({
           ];
 
           setSecretRows(updatedRows);
-          toast.success(`Parsed ${parsed.length} secret${parsed.length !== 1 ? "s" : ""}`);
+          
+          // Show success with count of invalid entries if any
+          const message = `Parsed ${validSecrets.length} secret${validSecrets.length !== 1 ? "s" : ""}` +
+            (invalidCount > 0 ? ` (${invalidCount} invalid skipped)` : "");
+          toast.success(message);
         }
       } catch (error) {
         // If parsing fails, try to handle as single KEY=value

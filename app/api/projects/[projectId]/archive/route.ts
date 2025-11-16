@@ -25,6 +25,14 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
     const { projectId } = await context.params;
     const body = await request.json();
 
+    // Validate request body
+    if (typeof body.archive !== "boolean") {
+      return NextResponse.json(
+        { error: "Invalid request: archive must be a boolean" },
+        { status: 400 }
+      );
+    }
+
     // Check user has access to project
     const project = await prisma.project.findFirst({
       where: {

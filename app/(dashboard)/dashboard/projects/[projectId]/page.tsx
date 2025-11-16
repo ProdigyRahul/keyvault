@@ -114,9 +114,11 @@ export default function ProjectDetailPage() {
   });
 
   // Set default environment when project loads
-  if (project && !selectedEnvId && environments.length > 0) {
-    setSelectedEnvId(environments[0].id);
-  }
+  useEffect(() => {
+    if (project && !selectedEnvId && environments.length > 0) {
+      setSelectedEnvId(environments[0].id);
+    }
+  }, [project, selectedEnvId, environments]);
 
   const handleEditSecret = (secret: Secret) => {
     setSelectedSecret(secret);
