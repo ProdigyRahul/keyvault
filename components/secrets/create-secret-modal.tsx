@@ -252,31 +252,31 @@ export function CreateSecretModal({
 
   // Fetch existing keys for conflict detection
   useEffect(() => {
-    const fetchKeys = async () => {
-      const envId = form.watch("environmentId");
-      if (!open || !envId) {
-        setExistingKeys(new Set());
-        return;
-      }
-
-      setIsLoadingKeys(true);
-      try {
-        const res = await fetch(
-          `/api/secrets?projectId=${projectId}&environmentId=${envId}&keysOnly=true`
-        );
-        if (res.ok) {
-          const data = await res.json();
-          setExistingKeys(new Set(data.keys));
+    const subscription = form.watch((value, { name }) => {
+      // Only trigger when environmentId changes
+      if (name === "environmentId" || name === undefined) {
+        const envId = value.environmentId;
+        
+        if (!open || !envId) {
+          setExistingKeys(new Set());
+          return;
         }
-      } catch (error) {
-        console.error("Failed to fetch existing keys:", error);
-      } finally {
-        setIsLoadingKeys(false);
-      }
-    };
 
-    fetchKeys();
-  }, [open, form.watch("environmentId"), projectId]);
+        setIsLoadingKeys(true);
+        fetch(
+          `/api/secrets?projectId=${projectId}&environmentId=${envId}&keysOnly=true`
+        )
+          .then((res) => (res.ok ? res.json() : Promise.reject()))
+          .then((data) => setExistingKeys(new Set(data.keys)))
+          .catch((error) =>
+            console.error("Failed to fetch existing keys:", error)
+          )
+          .finally(() => setIsLoadingKeys(false));
+      }
+    });
+
+    return () => subscription.unsubscribe();
+  }, [open, form, projectId]);
 
   // Keyboard shortcut: Cmd+Enter (Add More)
   useEffect(() => {
@@ -306,10 +306,16 @@ export function CreateSecretModal({
     [existingKeys]
   );
 
-  // Count conflicts
-  const conflictCount = secretRows.filter(
-    (row) => row.key && hasConflict(row.key)
+  // Compute valid rows (what will actually be saved)
+  const validRows = secretRows.filter((row) => row.key && row.value);
+
+  // Count conflicts among valid rows only
+  const conflictCount = validRows.filter((row) => 
+    hasConflict(row.key)
   ).length;
+
+  // Calculate new secrets count
+  const newSecretsCount = validRows.length - conflictCount;
 
   const toggleValueVisibility = (id: string) => {
     setVisibleValues((prev) => {
@@ -655,8 +661,7 @@ export function CreateSecretModal({
                   <p className="text-amber-900 dark:text-amber-100">
                     <strong>{conflictCount}</strong> secret
                     {conflictCount !== 1 ? "s" : ""} already exist
-                    {conflictCount ===
-                    secretRows.filter((r) => r.key && r.value).length
+                    {conflictCount === validRows.length
                       ? " - nothing will be saved"
                       : " and will be skipped"}
                   </p>
@@ -715,12 +720,10 @@ export function CreateSecretModal({
               <Button
                 type="submit"
                 disabled={
-                  secretRows.filter((r) => r.key && r.value).length === 0 ||
+                  validRows.length === 0 ||
                   isProcessing ||
                   createSecretsMutation.isPending ||
-                  secretRows.every(
-                    (row) => !row.key || !row.value || hasConflict(row.key)
-                  )
+                  (validRows.length > 0 && validRows.every((row) => hasConflict(row.key)))
                 }
               >
                 {isProcessing || createSecretsMutation.isPending ? (
@@ -730,11 +733,6 @@ export function CreateSecretModal({
                   </>
                 ) : (
                   (() => {
-                    const validRows = secretRows.filter(
-                      (r) => r.key && r.value
-                    );
-                    const newSecretsCount = validRows.length - conflictCount;
-
                     if (conflictCount > 0 && newSecretsCount > 0) {
                       return `Save ${newSecretsCount} New Secret${
                         newSecretsCount !== 1 ? "s" : ""
