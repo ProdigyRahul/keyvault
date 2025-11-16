@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { formatDistanceToNow } from "date-fns";
 import {
@@ -32,6 +32,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
+import { Kbd, KbdGroup } from "@/components/ui/kbd";
 import { unwrapProjectVaultKey } from "@/lib/projects/crypto";
 import { decryptSecret } from "@/lib/secrets/crypto";
 
@@ -73,6 +74,38 @@ export function SecretsTable({
   const [unwrappedProjectKey, setUnwrappedProjectKey] = useState<string | null>(
     null
   );
+
+  const searchInputRef = useRef<HTMLInputElement>(null);
+
+  const isMac =
+    typeof navigator !== "undefined" &&
+    navigator.platform?.toLowerCase().includes("mac");
+
+  // Keyboard shortcut: Cmd+K to focus search
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      // Cmd+K (Mac) / Ctrl+K (Win/Linux): Focus search
+      if ((e.metaKey || e.ctrlKey) && e.key === 'k' && !e.shiftKey && !e.altKey) {
+        e.preventDefault();
+        e.stopPropagation();
+        
+        // Focus and select all text
+        searchInputRef.current?.focus();
+        searchInputRef.current?.select();
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, []);
+
+  const handleSearchKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    // Escape: Clear search and blur
+    if (e.key === "Escape") {
+      setSearchQuery("");
+      e.currentTarget.blur();
+    }
+  };
 
   // Helper function for clipboard operations with error handling
   const writeToClipboard = async (text: string, successMessage: string) => {
@@ -281,11 +314,17 @@ export function SecretsTable({
         <div className="relative flex-1 max-w-sm">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
+            ref={searchInputRef}
             placeholder="Search secrets..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="pl-9"
+            onKeyDown={handleSearchKeyDown}
+            className="pl-9 pr-16"
           />
+          <KbdGroup className="absolute right-3 top-1/2 -translate-y-1/2">
+            <Kbd>{isMac ? "⌘" : "Ctrl"}</Kbd>
+            <Kbd>K</Kbd>
+          </KbdGroup>
         </div>
         <Badge variant="secondary">
           {filteredSecrets.length} {filteredSecrets.length === 1 ? "secret" : "secrets"}
