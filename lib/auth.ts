@@ -7,6 +7,13 @@ import { sendEmail } from "@/lib/email";
 import { getEmailTemplate } from "@/lib/email-templates";
 
 export const auth = betterAuth({
+  baseURL: process.env.BETTER_AUTH_URL || "http://localhost:3000",
+  
+  trustedOrigins: [
+    "https://keyvault.sh",
+    "http://localhost:3000",
+  ],
+
   database: prismaAdapter(prisma, {
     provider: "postgresql",
   }),
