@@ -408,7 +408,14 @@ export function CreateSecretModal({
                           onPaste={(e) => handlePaste(e, row.id, "key")}
                           className={cn(
                             "font-mono",
-                            conflict && "border-amber-500 focus-visible:ring-amber-500"
+                            conflict && [
+                              "border-amber-500",
+                              "focus:border-amber-600",
+                              "focus-visible:border-amber-600",
+                              "focus:ring-0",
+                              "focus-visible:ring-0",
+                              "focus:ring-offset-0",
+                            ]
                           )}
                           disabled={isProcessing || createSecretsMutation.isPending}
                         />
