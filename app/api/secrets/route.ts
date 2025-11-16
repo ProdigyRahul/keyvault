@@ -27,6 +27,7 @@ export async function GET(request: NextRequest) {
     const { searchParams } = new URL(request.url);
     const projectId = searchParams.get("projectId");
     const environmentId = searchParams.get("environmentId");
+    const keysOnly = searchParams.get("keysOnly") === "true";
 
     if (!projectId) {
       return NextResponse.json(
@@ -35,7 +36,7 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    // Check user has access to project and fetch wrapped vault key
+    // Check user has access to project
     const project = await prisma.project.findFirst({
       where: {
         id: projectId,
@@ -54,6 +55,23 @@ export async function GET(request: NextRequest) {
 
     if (!project) {
       return NextResponse.json({ error: "Access denied" }, { status: 403 });
+    }
+
+    // Lightweight response for conflict detection
+    if (keysOnly) {
+      const secrets = await prisma.secret.findMany({
+        where: {
+          projectId,
+          ...(environmentId ? { environmentId } : {}),
+        },
+        select: {
+          key: true,
+        },
+      });
+
+      return NextResponse.json({
+        keys: secrets.map((s) => s.key),
+      });
     }
 
     const secrets = await prisma.secret.findMany({

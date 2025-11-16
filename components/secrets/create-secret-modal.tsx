@@ -1,12 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Loader2, Plus, X, Eye, EyeOff } from "lucide-react";
+import { Loader2, Plus, X, Eye, EyeOff, AlertCircle, CheckCircle, AlertTriangle } from "lucide-react";
 import { createId } from "@paralleldrive/cuid2";
 
 import {
@@ -35,6 +35,7 @@ import {
 } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { parseEnvFile } from "@/lib/secrets/env-parser";
 import { unwrapProjectVaultKey } from "@/lib/projects/crypto";
 import { encryptSecret } from "@/lib/secrets/crypto";
@@ -80,6 +81,8 @@ export function CreateSecretModal({
     { id: createId(), key: "", value: "" },
   ]);
   const [visibleValues, setVisibleValues] = useState<Set<string>>(new Set());
+  const [existingKeys, setExistingKeys] = useState<Set<string>>(new Set());
+  const [isLoadingKeys, setIsLoadingKeys] = useState(false);
 
   const form = useForm<FormValues>({
     resolver: zodResolver(formSchema),
@@ -122,6 +125,60 @@ export function CreateSecretModal({
       handleClose();
     },
   });
+
+  // Fetch existing keys for conflict detection
+  useEffect(() => {
+    const fetchKeys = async () => {
+      const envId = form.watch("environmentId");
+      if (!open || !envId) {
+        setExistingKeys(new Set());
+        return;
+      }
+
+      setIsLoadingKeys(true);
+      try {
+        const res = await fetch(
+          `/api/secrets?projectId=${projectId}&environmentId=${envId}&keysOnly=true`
+        );
+        if (res.ok) {
+          const data = await res.json();
+          setExistingKeys(new Set(data.keys));
+        }
+      } catch (error) {
+        console.error("Failed to fetch existing keys:", error);
+      } finally {
+        setIsLoadingKeys(false);
+      }
+    };
+
+    fetchKeys();
+  }, [open, form.watch("environmentId"), projectId]);
+
+  // Keyboard shortcut for Add More (Cmd+K / Ctrl+K)
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
+        e.preventDefault();
+        addEmptyRow();
+      }
+    };
+
+    if (open) {
+      window.addEventListener('keydown', handleKeyDown);
+      return () => window.removeEventListener('keydown', handleKeyDown);
+    }
+  }, [open]);
+
+  // Helper to check if key exists
+  const hasConflict = useCallback((key: string): boolean => {
+    if (!key.trim()) return false;
+    return existingKeys.has(key.trim());
+  }, [existingKeys]);
+
+  // Count conflicts
+  const conflictCount = secretRows.filter(row => 
+    row.key && hasConflict(row.key)
+  ).length;
 
   const addEmptyRow = () => {
     setSecretRows([...secretRows, { id: createId(), key: "", value: "" }]);
@@ -338,56 +395,78 @@ export function CreateSecretModal({
 
               {/* Table Rows */}
               <div className="space-y-2 max-h-[400px] overflow-y-auto">
-                {secretRows.map((row) => (
-                  <div
-                    key={row.id}
-                    className="grid grid-cols-[1fr_1fr_80px] gap-2 items-center"
-                  >
-                    <Input
-                      placeholder="API_KEY"
-                      value={row.key}
-                      onChange={(e) => updateRow(row.id, "key", e.target.value)}
-                      onPaste={(e) => handlePaste(e, row.id, "key")}
-                      className="font-mono"
-                      disabled={isProcessing || createSecretsMutation.isPending}
-                    />
-                    <Input
-                      placeholder="your_secret_value"
-                      value={row.value}
-                      onChange={(e) => updateRow(row.id, "value", e.target.value)}
-                      onPaste={(e) => handlePaste(e, row.id, "value")}
-                      className="font-mono"
-                      type={visibleValues.has(row.id) ? "text" : "password"}
-                      disabled={isProcessing || createSecretsMutation.isPending}
-                    />
-                    <div className="flex gap-1">
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => toggleValueVisibility(row.id)}
-                        disabled={isProcessing || createSecretsMutation.isPending}
-                        className="h-9 w-9"
-                      >
-                        {visibleValues.has(row.id) ? (
-                          <EyeOff className="h-4 w-4" />
-                        ) : (
-                          <Eye className="h-4 w-4" />
-                        )}
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => removeRow(row.id)}
-                        disabled={isProcessing || createSecretsMutation.isPending}
-                        className="h-9 w-9"
-                      >
-                        <X className="h-4 w-4" />
-                      </Button>
+                {secretRows.map((row) => {
+                  const conflict = hasConflict(row.key);
+                  
+                  return (
+                    <div key={row.id} className="space-y-1">
+                      <div className="grid grid-cols-[1fr_1fr_80px] gap-2 items-center">
+                        <Input
+                          placeholder="API_KEY"
+                          value={row.key}
+                          onChange={(e) => updateRow(row.id, "key", e.target.value)}
+                          onPaste={(e) => handlePaste(e, row.id, "key")}
+                          className={cn(
+                            "font-mono",
+                            conflict && "border-amber-500 focus-visible:ring-amber-500"
+                          )}
+                          disabled={isProcessing || createSecretsMutation.isPending}
+                        />
+                        <Input
+                          placeholder="your_secret_value"
+                          value={row.value}
+                          onChange={(e) => updateRow(row.id, "value", e.target.value)}
+                          onPaste={(e) => handlePaste(e, row.id, "value")}
+                          className="font-mono"
+                          type={visibleValues.has(row.id) ? "text" : "password"}
+                          disabled={isProcessing || createSecretsMutation.isPending}
+                        />
+                        <div className="flex gap-1">
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => toggleValueVisibility(row.id)}
+                            disabled={isProcessing || createSecretsMutation.isPending}
+                            className="h-9 w-9"
+                          >
+                            {visibleValues.has(row.id) ? (
+                              <EyeOff className="h-4 w-4" />
+                            ) : (
+                              <Eye className="h-4 w-4" />
+                            )}
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => removeRow(row.id)}
+                            disabled={isProcessing || createSecretsMutation.isPending}
+                            className="h-9 w-9"
+                          >
+                            <X className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      </div>
+                      
+                      {/* Conflict Warning */}
+                      {conflict && row.key && (
+                        <div className="flex items-center gap-1.5 text-xs text-amber-600 dark:text-amber-500 pl-1">
+                          <AlertCircle className="h-3 w-3" />
+                          <span>Already exists (will be skipped)</span>
+                        </div>
+                      )}
+                      
+                      {/* Success Indicator */}
+                      {!conflict && row.key && row.value && (
+                        <div className="flex items-center gap-1.5 text-xs text-green-600 dark:text-green-500 pl-1">
+                          <CheckCircle className="h-3 w-3" />
+                          <span>Ready to save</span>
+                        </div>
+                      )}
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
 
               {/* Add More Button */}
@@ -397,15 +476,31 @@ export function CreateSecretModal({
                 size="sm"
                 onClick={addEmptyRow}
                 disabled={isProcessing || createSecretsMutation.isPending}
-                className="w-full"
+                className="w-full flex items-center justify-center"
               >
                 <Plus className="mr-2 h-4 w-4" />
                 Add More
+                <kbd className="ml-auto pointer-events-none inline-flex h-5 select-none items-center gap-1 rounded border bg-muted px-1.5 font-mono text-[10px] font-medium text-muted-foreground opacity-100">
+                  <span className="text-xs">{typeof navigator !== 'undefined' && navigator.platform?.includes('Mac') ? '⌘' : 'Ctrl'}</span>K
+                </kbd>
               </Button>
 
               <p className="text-xs text-muted-foreground mt-2">
                 Tip: Paste multiple KEY=value lines to auto-populate rows
               </p>
+              
+              {/* Conflict Summary */}
+              {conflictCount > 0 && (
+                <div className="flex items-center gap-2 rounded-md border border-amber-200 bg-amber-50 dark:border-amber-900 dark:bg-amber-950 p-3 text-sm">
+                  <AlertTriangle className="h-4 w-4 text-amber-600 dark:text-amber-500 flex-shrink-0" />
+                  <p className="text-amber-900 dark:text-amber-100">
+                    <strong>{conflictCount}</strong> secret{conflictCount !== 1 ? 's' : ''} already exist
+                    {conflictCount === secretRows.filter(r => r.key && r.value).length 
+                      ? ' - nothing will be saved'
+                      : ' and will be skipped'}
+                  </p>
+                </div>
+              )}
             </div>
 
             {/* Environment Selection */}
@@ -461,19 +556,27 @@ export function CreateSecretModal({
                 disabled={
                   secretRows.filter((r) => r.key && r.value).length === 0 ||
                   isProcessing ||
-                  createSecretsMutation.isPending
+                  createSecretsMutation.isPending ||
+                  secretRows.every(row => !row.key || !row.value || hasConflict(row.key))
                 }
               >
                 {isProcessing || createSecretsMutation.isPending ? (
                   <>
                     <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    Creating...
+                    {isProcessing ? "Encrypting..." : "Saving..."}
                   </>
-                ) : (
-                  `Add ${secretRows.filter((r) => r.key && r.value).length} secret${
-                    secretRows.filter((r) => r.key && r.value).length !== 1 ? "s" : ""
-                  }`
-                )}
+                ) : (() => {
+                  const validRows = secretRows.filter((r) => r.key && r.value);
+                  const newSecretsCount = validRows.length - conflictCount;
+                  
+                  if (conflictCount > 0 && newSecretsCount > 0) {
+                    return `Save ${newSecretsCount} New Secret${newSecretsCount !== 1 ? 's' : ''}`;
+                  } else if (conflictCount > 0 && newSecretsCount === 0) {
+                    return "All Exist - Nothing to Save";
+                  } else {
+                    return `Add ${validRows.length} secret${validRows.length !== 1 ? 's' : ''}`;
+                  }
+                })()}
               </Button>
             </DialogFooter>
           </form>
