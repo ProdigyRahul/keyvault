@@ -614,18 +614,18 @@ export function CreateSecretModal({
               </div>
 
               {/* Add More and Clear All Buttons */}
-              <div className="grid grid-cols-[2fr_1fr] gap-2">
+              <div className="flex items-center gap-2">
                 <Button
                   type="button"
                   variant="outline"
                   size="sm"
                   onClick={addEmptyRow}
                   disabled={isProcessing || createSecretsMutation.isPending}
-                  className="flex items-center justify-center"
+                  className="flex items-center gap-2"
                 >
-                  <Plus className="mr-2 h-4 w-4" />
+                  <Plus className="h-4 w-4" />
                   Add More
-                  <KbdGroup className="ml-auto">
+                  <KbdGroup className="ml-2">
                     <Kbd>{isMac ? "⌘" : "Ctrl"}</Kbd>
                     <Kbd>⏎</Kbd>
                   </KbdGroup>
@@ -643,9 +643,9 @@ export function CreateSecretModal({
                       !secretRows[0].key &&
                       !secretRows[0].value)
                   }
-                  className="flex items-center justify-center"
+                  className="flex items-center gap-2"
                 >
-                  <X className="mr-2 h-4 w-4" />
+                  <X className="h-4 w-4" />
                   Clear All
                 </Button>
               </div>
