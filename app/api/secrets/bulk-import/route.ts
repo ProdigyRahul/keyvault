@@ -121,6 +121,7 @@ export async function POST(request: NextRequest) {
         environmentId: data.environmentId,
         createdById: session.user.id,
       })),
+      skipDuplicates: true, // Handle race conditions gracefully (PostgreSQL ON CONFLICT DO NOTHING)
     });
 
     return NextResponse.json({

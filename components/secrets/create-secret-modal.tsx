@@ -121,9 +121,6 @@ export function CreateSecretModal({
       );
       handleClose();
     },
-    onError: (error: Error) => {
-      toast.error(error.message);
-    },
   });
 
   const addEmptyRow = () => {
@@ -299,7 +296,11 @@ export function CreateSecretModal({
       });
     } catch (error) {
       console.error("Error creating secrets:", error);
-      toast.error("Failed to encrypt and create secrets");
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : "Failed to encrypt and create secrets"
+      );
     } finally {
       setIsProcessing(false);
     }

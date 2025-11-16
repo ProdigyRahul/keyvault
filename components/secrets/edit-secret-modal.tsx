@@ -185,9 +185,6 @@ export function EditSecretModal({
       form.reset();
       onOpenChange(false);
     },
-    onError: (error: Error) => {
-      toast.error(error.message);
-    },
   });
 
   const onSubmit = async (values: FormValues) => {
@@ -243,7 +240,11 @@ export function EditSecretModal({
       });
     } catch (error) {
       console.error("Error updating secret:", error);
-      toast.error("Failed to encrypt and update secret");
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : "Failed to encrypt and update secret"
+      );
     } finally {
       setIsProcessing(false);
     }

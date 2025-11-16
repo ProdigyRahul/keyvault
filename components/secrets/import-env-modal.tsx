@@ -121,9 +121,6 @@ export function ImportEnvModal({
       );
       handleClose();
     },
-    onError: (error: Error) => {
-      toast.error(error.message);
-    },
   });
 
   const handleFileParse = (content: string, file: File) => {
@@ -255,7 +252,11 @@ export function ImportEnvModal({
       });
     } catch (error) {
       console.error("Error importing secrets:", error);
-      toast.error("Failed to encrypt and import secrets");
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : "Failed to encrypt and import secrets"
+      );
     } finally {
       setIsProcessing(false);
     }
