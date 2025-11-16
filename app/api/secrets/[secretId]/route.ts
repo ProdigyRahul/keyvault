@@ -99,8 +99,8 @@ export async function PUT(request: NextRequest, context: RouteContext) {
       );
     }
 
-    // Get current secret
-    const currentSecret = await prisma.secret.findFirst({
+    // Atomic operation: Authorization + update in single query (prevents TOCTOU)
+    const result = await prisma.secret.updateMany({
       where: {
         id: secretId,
         project: {
@@ -111,21 +111,17 @@ export async function PUT(request: NextRequest, context: RouteContext) {
           },
         },
       },
-    });
-
-    if (!currentSecret) {
-      return NextResponse.json({ error: "Access denied" }, { status: 403 });
-    }
-
-    // Update secret with new value
-    await prisma.secret.update({
-      where: { id: secretId },
       data: {
         encryptedValue,
         encryptedValueIV,
         updatedAt: new Date(),
       },
     });
+
+    // If count is 0, secret doesn't exist OR user lacks access
+    if (result.count === 0) {
+      return NextResponse.json({ error: "Access denied" }, { status: 403 });
+    }
 
     return NextResponse.json({ success: true });
   } catch (error) {
@@ -151,7 +147,8 @@ export async function DELETE(request: NextRequest, context: RouteContext) {
   try {
     const { secretId } = await context.params;
 
-    const secret = await prisma.secret.findFirst({
+    // Atomic operation: Authorization + deletion in single query (prevents TOCTOU)
+    const result = await prisma.secret.deleteMany({
       where: {
         id: secretId,
         project: {
@@ -164,14 +161,10 @@ export async function DELETE(request: NextRequest, context: RouteContext) {
       },
     });
 
-    if (!secret) {
+    // If count is 0, secret doesn't exist OR user lacks access
+    if (result.count === 0) {
       return NextResponse.json({ error: "Access denied" }, { status: 403 });
     }
-
-    // Delete secret
-    await prisma.secret.delete({
-      where: { id: secretId },
-    });
 
     return NextResponse.json({ success: true });
   } catch (error) {

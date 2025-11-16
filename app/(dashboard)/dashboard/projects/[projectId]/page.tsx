@@ -3,12 +3,11 @@
 import { useState, useEffect } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import { Loader2, Plus, Upload } from "lucide-react";
+import { Loader2, Plus, Upload, RefreshCw } from "lucide-react";
 import { useBreadcrumb } from "@/contexts/breadcrumb-context";
 
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Badge } from "@/components/ui/badge";
 import { SecretsTable } from "@/components/secrets/secrets-table";
 import { CreateSecretModal } from "@/components/secrets/create-secret-modal";
 import { EditSecretModal } from "@/components/secrets/edit-secret-modal";
@@ -68,7 +67,7 @@ export default function ProjectDetailPage() {
   } | null>(null);
 
   // Fetch project details
-  const { data: project, isLoading } = useQuery<Project>({
+  const { data: project, isLoading, isError, error, refetch } = useQuery<Project>({
     queryKey: ["project", projectId],
     queryFn: async () => {
       const res = await fetch(`/api/projects/${projectId}`);
@@ -124,19 +123,12 @@ export default function ProjectDetailPage() {
     setShowEditModal(true);
   };
 
-  const handleDeleteSecret = (secretId: string) => {
-    // Find the secret to get its key for confirmation dialog
-    const secret = selectedSecret;
-    if (!secret) {
-      // If we can't find the secret, just use the ID
-      setSecretToDelete({ id: secretId, key: "this secret", environmentId: "" });
-    } else {
-      setSecretToDelete({
-        id: secretId,
-        key: secret.key,
-        environmentId: secret.environmentId,
-      });
-    }
+  const handleDeleteSecret = (secret: Secret) => {
+    setSecretToDelete({
+      id: secret.id,
+      key: secret.key,
+      environmentId: secret.environmentId,
+    });
     setShowDeleteDialog(true);
   };
 
@@ -146,10 +138,38 @@ export default function ProjectDetailPage() {
     }
   };
 
-  if (isLoading || !project) {
+  // Show spinner only during actual loading
+  if (isLoading) {
     return (
       <div className="flex items-center justify-center min-h-[400px]">
         <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
+
+  // Handle error state
+  if (isError) {
+    return (
+      <div className="flex items-center justify-center min-h-[400px]">
+        <div className="text-center space-y-4">
+          <p className="text-destructive font-medium">Failed to load project</p>
+          <p className="text-sm text-muted-foreground">
+            {error instanceof Error ? error.message : 'Unknown error occurred'}
+          </p>
+          <Button onClick={() => refetch()} variant="outline">
+            <RefreshCw className="mr-2 h-4 w-4" />
+            Try Again
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  // Handle empty state (defensive)
+  if (!project) {
+    return (
+      <div className="flex items-center justify-center min-h-[400px]">
+        <p className="text-muted-foreground">Project not found</p>
       </div>
     );
   }
@@ -244,8 +264,9 @@ export default function ProjectDetailPage() {
           <AlertDialogHeader>
             <AlertDialogTitle>Delete secret?</AlertDialogTitle>
             <AlertDialogDescription>
-              Are you sure you want to delete <strong>{secretToDelete?.key}</strong>?
-              This action cannot be undone.
+              Are you sure you want to delete{" "}
+              <strong>{secretToDelete?.key}</strong>? This action cannot be
+              undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

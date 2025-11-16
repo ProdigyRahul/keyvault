@@ -196,14 +196,12 @@ export default function RecoveryKeyPage() {
       // Clear all onboarding data from sessionStorage
       clearAllOnboardingData(session.user.id);
 
-      // Navigate to dashboard FIRST
-      toast.success('Setup complete! Welcome to KeyVault.');
-      router.push('/dashboard');
+      // Lock vault BEFORE navigation (security)
+      lockVault();
 
-      // Lock vault AFTER navigation (use setTimeout to ensure navigation completes first)
-      setTimeout(() => {
-        lockVault();
-      }, 100);
+      // Navigate to unlock page with redirect to dashboard
+      toast.success('Setup complete! Please unlock your vault to continue.');
+      router.push('/unlock?redirectTo=/dashboard');
     } catch (error) {
       console.error('Complete onboarding error:', error);
       toast.error('Failed to complete setup. Please try again.');

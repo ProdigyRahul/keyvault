@@ -23,7 +23,16 @@ function UnlockPageContent() {
   const { data: session, isPending } = useSession();
   const router = useRouter();
   const searchParams = useSearchParams();
-  const redirectTo = searchParams.get('redirectTo') || '/dashboard';
+  
+  // Sanitize redirectTo to prevent open redirect attacks
+  const redirectToParam = searchParams.get('redirectTo');
+  const redirectTo = 
+    redirectToParam && 
+    redirectToParam.startsWith('/') && 
+    !redirectToParam.startsWith('//') &&
+    !redirectToParam.includes('://') // Block protocol-relative URLs
+      ? redirectToParam
+      : '/dashboard';
 
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);

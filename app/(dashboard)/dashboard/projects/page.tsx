@@ -170,10 +170,32 @@ export default function ProjectsPage() {
     }
   };
 
-  if (isOrgLoading || !currentOrgId || isLoading) {
+  // Separate loading state from missing org state
+  const isLoadingState = isOrgLoading || isLoading;
+
+  if (isLoadingState) {
     return (
       <div className="flex items-center justify-center min-h-[400px]">
         <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
+
+  // Handle missing organization case
+  if (!currentOrgId) {
+    return (
+      <div className="container mx-auto py-8 px-4">
+        <div className="text-center space-y-4">
+          <FolderOpen className="h-12 w-12 text-muted-foreground mx-auto" />
+          <h3 className="text-lg font-semibold">No Organization Found</h3>
+          <p className="text-muted-foreground max-w-md mx-auto">
+            Your account doesn't have an organization. This shouldn't happen after onboarding.
+            Please contact support or try refreshing the page.
+          </p>
+          <Button onClick={() => window.location.reload()} variant="outline">
+            Refresh Page
+          </Button>
+        </div>
       </div>
     );
   }

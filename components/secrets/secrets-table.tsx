@@ -52,7 +52,7 @@ interface SecretsTableProps {
   environmentId: string;
   environmentName: string;
   onEdit?: (secret: Secret) => void;
-  onDelete?: (secretId: string) => void;
+  onDelete?: (secret: Secret) => void;
 }
 
 export function SecretsTable({
@@ -357,7 +357,7 @@ export function SecretsTable({
                           </DropdownMenuItem>
                           <DropdownMenuSeparator />
                           <DropdownMenuItem
-                            onClick={() => onDelete?.(secret.id)}
+                            onClick={() => onDelete?.(secret)}
                             className="text-destructive focus:text-destructive"
                           >
                             <Trash2 className="mr-2 h-4 w-4" />

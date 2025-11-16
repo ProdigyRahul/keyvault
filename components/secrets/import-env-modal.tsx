@@ -35,7 +35,6 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { parseEnvFile } from "@/lib/secrets/env-parser";
 import { unwrapProjectVaultKey } from "@/lib/projects/crypto";
 import { encryptSecret } from "@/lib/secrets/crypto";
@@ -116,7 +115,9 @@ export function ImportEnvModal({
         queryKey: ["secrets", projectId],
       });
       toast.success(
-        `Successfully imported ${data.imported} secret${data.imported !== 1 ? "s" : ""}`
+        `Successfully imported ${data.imported} secret${
+          data.imported !== 1 ? "s" : ""
+        }`,
       );
       handleClose();
     },
@@ -130,9 +131,15 @@ export function ImportEnvModal({
       const parsed = parseEnvFile(content);
       setParsedSecrets(parsed);
       setSelectedFile(file);
-      toast.success(`Parsed ${parsed.length} secret${parsed.length !== 1 ? "s" : ""} from ${file.name}`);
+      toast.success(
+        `Parsed ${parsed.length} secret${parsed.length !== 1 ? "s" : ""} from ${
+          file.name
+        }`,
+      );
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Failed to parse .env file");
+      toast.error(
+        error instanceof Error ? error.message : "Failed to parse .env file",
+      );
       setParsedSecrets([]);
       setSelectedFile(null);
     }
@@ -150,7 +157,12 @@ export function ImportEnvModal({
     }
   };
 
-  const { getRootProps, getInputProps, isDragActive, open: openFileDialog } = useDropzone({
+  const {
+    getRootProps,
+    getInputProps,
+    isDragActive,
+    open: openFileDialog,
+  } = useDropzone({
     onDrop,
     accept: {
       "text/plain": [".env", ".txt"],
@@ -176,7 +188,7 @@ export function ImportEnvModal({
     try {
       // Get org vault key from sessionStorage
       const orgVaultKey = sessionStorage.getItem(
-        `keyvault-org-vault-key-${organizationId}`
+        `keyvault-org-vault-key-${organizationId}`,
       );
 
       if (!orgVaultKey) {
@@ -197,7 +209,7 @@ export function ImportEnvModal({
         project.wrappedProjectVaultKeyIV,
         orgVaultKey,
         organizationId,
-        projectId
+        projectId,
       );
 
       // Encrypt all secrets
@@ -212,7 +224,7 @@ export function ImportEnvModal({
               projectId,
               envId: values.environmentId,
               secretId,
-            }
+            },
           );
 
           return {
@@ -221,7 +233,7 @@ export function ImportEnvModal({
             encryptedValue,
             encryptedValueIV,
           };
-        })
+        }),
       );
 
       // Import secrets
@@ -251,7 +263,8 @@ export function ImportEnvModal({
         <DialogHeader>
           <DialogTitle>Import .env file</DialogTitle>
           <DialogDescription>
-            Upload your .env file to bulk import secrets. Secrets are encrypted client-side.
+            Upload your .env file to bulk import secrets. Secrets are encrypted
+            client-side.
           </DialogDescription>
         </DialogHeader>
 
@@ -268,7 +281,7 @@ export function ImportEnvModal({
                     "flex flex-col items-center justify-center rounded-lg border-2 border-dashed p-8 text-center transition-colors cursor-pointer",
                     isDragActive
                       ? "border-primary bg-primary/5"
-                      : "border-muted-foreground/25 hover:border-muted-foreground/50"
+                      : "border-muted-foreground/25 hover:border-muted-foreground/50",
                   )}
                 >
                   <input {...getInputProps()} />
@@ -296,9 +309,11 @@ export function ImportEnvModal({
                 </div>
               ) : (
                 <div className="flex items-center gap-3 rounded-lg border p-4 bg-muted/50">
-                  <FileText className="h-5 w-5 text-muted-foreground flex-shrink-0" />
+                  <FileText className="h-5 w-5 text-muted-foreground shrink-0" />
                   <div className="flex-1 min-w-0">
-                    <p className="text-sm font-medium truncate">{selectedFile.name}</p>
+                    <p className="text-sm font-medium truncate">
+                      {selectedFile.name}
+                    </p>
                     <p className="text-xs text-muted-foreground">
                       {(selectedFile.size / 1024).toFixed(1)} KB
                     </p>
@@ -320,16 +335,18 @@ export function ImportEnvModal({
             {parsedSecrets.length > 0 && (
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
-                  <FormLabel>Preview ({parsedSecrets.length} secrets)</FormLabel>
+                  <FormLabel>
+                    Preview ({parsedSecrets.length} secrets)
+                  </FormLabel>
                 </div>
-                <div className="rounded-md border max-h-[240px] overflow-y-auto">
+                <div className="rounded-md border max-h-60 overflow-y-auto">
                   <div className="p-4 space-y-2">
                     {parsedSecrets.map((secret, index) => (
                       <div
                         key={index}
                         className="flex items-start gap-2 text-sm font-mono"
                       >
-                        <CheckCircle2 className="h-4 w-4 text-green-500 mt-0.5 flex-shrink-0" />
+                        <CheckCircle2 className="h-4 w-4 text-green-500 mt-0.5 shrink-0" />
                         <div className="flex-1 overflow-hidden">
                           <span className="font-semibold">{secret.key}</span>
                           <span className="text-muted-foreground mx-2">=</span>
@@ -407,7 +424,9 @@ export function ImportEnvModal({
                     Importing...
                   </>
                 ) : (
-                  `Import ${parsedSecrets.length} secret${parsedSecrets.length !== 1 ? "s" : ""}`
+                  `Import ${parsedSecrets.length} secret${
+                    parsedSecrets.length !== 1 ? "s" : ""
+                  }`
                 )}
               </Button>
             </DialogFooter>

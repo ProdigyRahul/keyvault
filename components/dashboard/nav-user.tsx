@@ -28,6 +28,7 @@ import {
 import { useSession } from "@/lib/auth-client";
 import { useRouter } from "next/navigation";
 import { authClient } from "@/lib/auth-client";
+import { lockVault } from "@/lib/vault/session";
 
 export function NavUser() {
   const { isMobile } = useSidebar();
@@ -49,6 +50,8 @@ export function NavUser() {
     : user.email.slice(0, 2).toUpperCase();
 
   const handleSignOut = async () => {
+    // Clear all vault keys before sign-out (security)
+    lockVault();
     await authClient.signOut();
     router.push("/sign-in");
   };

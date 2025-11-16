@@ -1,6 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import prisma from "@/lib/db";
+import { z } from "zod";
+
+const orgNameSchema = z.object({
+  name: z.string().min(3, "Name must be at least 3 characters").max(50, "Name must be at most 50 characters").trim(),
+});
 
 interface RouteContext {
   params: Promise<{
@@ -99,6 +104,19 @@ export async function PUT(request: NextRequest, context: RouteContext) {
     const { orgId } = await context.params;
     const body = await request.json();
 
+    // Validate name
+    const validation = orgNameSchema.safeParse({ name: body.name });
+    
+    if (!validation.success) {
+      return NextResponse.json(
+        { 
+          error: "Validation failed", 
+          details: validation.error.format() 
+        },
+        { status: 400 }
+      );
+    }
+
     // Check user is owner or admin
     const membership = await prisma.organizationMember.findFirst({
       where: {
@@ -117,10 +135,11 @@ export async function PUT(request: NextRequest, context: RouteContext) {
       );
     }
 
+    // Use validated data
     const organization = await prisma.organization.update({
       where: { id: orgId },
       data: {
-        name: body.name,
+        name: validation.data.name,
       },
     });
 

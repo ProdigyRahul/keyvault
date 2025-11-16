@@ -34,20 +34,33 @@ export default function DashboardLayout({
       const checkOnboarding = async () => {
         try {
           const response = await fetch('/api/user/status');
-          if (response.ok) {
-            const data = await response.json();
-            setHasCompletedOnboarding(data.hasCompletedOnboarding);
-
-            // Redirect to onboarding if not completed
-            if (!data.hasCompletedOnboarding) {
-              router.push('/onboarding/user-type');
-              return;
-            }
+          
+          if (!response.ok) {
+            // Treat API failure as incomplete onboarding
+            console.error('Failed to check onboarding status:', response.status);
+            setHasCompletedOnboarding(false);
+            setOnboardingChecked(true);
+            router.push('/onboarding/user-type');
+            return;
           }
-        } catch (error) {
-          console.error('Failed to check onboarding status:', error);
-        } finally {
+
+          const data = await response.json();
+          setHasCompletedOnboarding(data.hasCompletedOnboarding);
+
+          // Redirect to onboarding if not completed
+          if (!data.hasCompletedOnboarding) {
+            setOnboardingChecked(true);
+            router.push('/onboarding/user-type');
+            return;
+          }
+
           setOnboardingChecked(true);
+        } catch (error) {
+          // Treat network error as incomplete onboarding
+          console.error('Failed to check onboarding status:', error);
+          setHasCompletedOnboarding(false);
+          setOnboardingChecked(true);
+          router.push('/onboarding/user-type');
         }
       };
 

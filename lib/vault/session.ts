@@ -78,13 +78,28 @@ export function isSessionExpired(): boolean {
 }
 
 /**
- * Lock the vault (clear session and vault key)
+ * Lock the vault (clear session and ALL vault-related keys)
  */
 export function lockVault(): void {
   if (typeof window === 'undefined') return;
 
+  // Clear personal vault session
   sessionStorage.removeItem(VAULT_SESSION_KEY);
   sessionStorage.removeItem(VAULT_KEY_STORAGE);
+
+  // Clear ALL derived organization vault keys
+  // Copy keys first to avoid mutation during iteration
+  const keys = Object.keys(sessionStorage);
+  keys.forEach(key => {
+    // Clear org vault keys
+    if (key.startsWith('keyvault-org-vault-key-')) {
+      sessionStorage.removeItem(key);
+    }
+    // Future-proof: clear any other keyvault- prefixed keys except onboarding
+    if (key.startsWith('keyvault-') && !key.startsWith('onboarding-')) {
+      sessionStorage.removeItem(key);
+    }
+  });
 }
 
 /**
