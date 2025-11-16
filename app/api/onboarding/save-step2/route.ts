@@ -56,8 +56,7 @@ export async function POST(request: NextRequest) {
         userRole,
         primaryUseCase,
       },
-      user.userType as 'solo' | 'company',
-      false // isSkip = false (Continue button clicked)
+      user.userType as 'solo' | 'company'
     );
 
     if (!validation.isValid) {

@@ -1,0 +1,193 @@
+import { NextRequest, NextResponse } from "next/server";
+import { auth } from "@/lib/auth";
+import prisma from "@/lib/db";
+
+interface RouteContext {
+  params: Promise<{
+    projectId: string;
+  }>;
+}
+
+/**
+ * GET /api/projects/[projectId]
+ * Get project details including wrapped vault key
+ */
+export async function GET(request: NextRequest, context: RouteContext) {
+  const session = await auth.api.getSession({ headers: request.headers });
+
+  if (!session?.user?.id) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  try {
+    const { projectId } = await context.params;
+
+    const project = await prisma.project.findFirst({
+      where: {
+        id: projectId,
+        organization: {
+          members: {
+            some: { userId: session.user.id },
+          },
+        },
+      },
+      select: {
+        id: true,
+        name: true,
+        description: true,
+        wrappedProjectVaultKey: true,
+        wrappedProjectVaultKeyIV: true,
+        isArchived: true,
+        archivedAt: true,
+        createdAt: true,
+        updatedAt: true,
+        organizationId: true,
+        organization: {
+          select: {
+            id: true,
+            name: true,
+          },
+        },
+        createdBy: {
+          select: {
+            name: true,
+            email: true,
+          },
+        },
+        environments: {
+          select: {
+            id: true,
+            name: true,
+            color: true,
+            _count: {
+              select: {
+                secrets: true,
+              },
+            },
+          },
+        },
+        _count: {
+          select: {
+            secrets: true,
+          },
+        },
+      },
+    });
+
+    if (!project) {
+      return NextResponse.json(
+        { error: "Project not found or access denied" },
+        { status: 404 }
+      );
+    }
+
+    return NextResponse.json(project);
+  } catch (error) {
+    console.error("Get project error:", error);
+    return NextResponse.json(
+      { error: "Failed to fetch project" },
+      { status: 500 }
+    );
+  }
+}
+
+/**
+ * PUT /api/projects/[projectId]
+ * Update project name and description
+ */
+export async function PUT(request: NextRequest, context: RouteContext) {
+  const session = await auth.api.getSession({ headers: request.headers });
+
+  if (!session?.user?.id) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  try {
+    const { projectId } = await context.params;
+    const body = await request.json();
+
+    // Check user has access to project
+    const project = await prisma.project.findFirst({
+      where: {
+        id: projectId,
+        organization: {
+          members: {
+            some: { userId: session.user.id },
+          },
+        },
+      },
+    });
+
+    if (!project) {
+      return NextResponse.json({ error: "Access denied" }, { status: 403 });
+    }
+
+    const updatedProject = await prisma.project.update({
+      where: { id: projectId },
+      data: {
+        name: body.name,
+        description: body.description,
+      },
+    });
+
+    return NextResponse.json({
+      success: true,
+      project: {
+        id: updatedProject.id,
+        name: updatedProject.name,
+        description: updatedProject.description,
+      },
+    });
+  } catch (error) {
+    console.error("Update project error:", error);
+    return NextResponse.json(
+      { error: "Failed to update project" },
+      { status: 500 }
+    );
+  }
+}
+
+/**
+ * DELETE /api/projects/[projectId]
+ * Permanently delete project
+ */
+export async function DELETE(request: NextRequest, context: RouteContext) {
+  const session = await auth.api.getSession({ headers: request.headers });
+
+  if (!session?.user?.id) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  try {
+    const { projectId } = await context.params;
+
+    // Check user has access
+    const project = await prisma.project.findFirst({
+      where: {
+        id: projectId,
+        organization: {
+          members: {
+            some: { userId: session.user.id },
+          },
+        },
+      },
+    });
+
+    if (!project) {
+      return NextResponse.json({ error: "Access denied" }, { status: 403 });
+    }
+
+    // Delete project (cascade will delete environments and secrets)
+    await prisma.project.delete({
+      where: { id: projectId },
+    });
+
+    return NextResponse.json({ success: true });
+  } catch (error) {
+    console.error("Delete project error:", error);
+    return NextResponse.json(
+      { error: "Failed to delete project" },
+      { status: 500 }
+    );
+  }
+}

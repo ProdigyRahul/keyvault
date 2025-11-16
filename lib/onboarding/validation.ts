@@ -36,24 +36,17 @@ export function validateStep1(data: Partial<Step1Data>): {
 
 /**
  * Validate Step 2 (Profile Information)
- * Required on Continue: At least the primary field must be filled
+ * Required: At least the primary field must be filled
  * - Solo: primaryGoal required
  * - Company: primaryUseCase required
- * No validation on Skip
  */
 export function validateStep2(
   data: Partial<Step2Data>,
-  userType: 'solo' | 'company',
-  isSkip: boolean = false
+  userType: 'solo' | 'company'
 ): {
   isValid: boolean;
   errors: { field: string; message: string }[];
 } {
-  // If skipping, no validation required
-  if (isSkip) {
-    return { isValid: true, errors: [] };
-  }
-
   const errors: { field: string; message: string }[] = [];
 
   if (userType === 'solo') {

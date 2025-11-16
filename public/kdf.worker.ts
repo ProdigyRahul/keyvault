@@ -60,6 +60,7 @@ interface KDFUnwrapRequest {
 
 interface KDFWrapResponse {
   type: 'wrapped';
+  vaultKey: string;                  // Base64 plaintext vault key (for immediate use)
   wrappedVaultKey: string;          // Base64
   wrappedKeyIV: string;              // Base64
   kdfSalt: string;                   // Base64
@@ -206,6 +207,7 @@ async function handleDeriveAndWrap(message: KDFWrapRequest) {
     // 8. Send encrypted materials back to main thread
     self.postMessage({
       type: 'wrapped',
+      vaultKey: arrayBufferToBase64(vaultKey.buffer), // Plaintext vault key for immediate use
       wrappedVaultKey: arrayBufferToBase64(wrappedVaultKeyBuffer),
       wrappedKeyIV: arrayBufferToBase64(iv.buffer),
       kdfSalt: arrayBufferToBase64(kdfSalt.buffer),

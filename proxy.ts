@@ -17,7 +17,8 @@ export async function proxy(request: NextRequest) {
   if (
     pathname.startsWith("/api/") ||
     pathname.startsWith("/_next/") ||
-    pathname.startsWith("/favicon.ico")
+    pathname.startsWith("/favicon.ico") ||
+    pathname.startsWith("/kdf.worker.js")
   ) {
     return NextResponse.next();
   }
@@ -29,6 +30,11 @@ export async function proxy(request: NextRequest) {
   // If authenticated and trying to access auth pages, redirect to dashboard
   if (isAuthenticated && authRoutes.includes(pathname)) {
     return NextResponse.redirect(new URL("/dashboard", request.url));
+  }
+
+  // Allow unlock page for authenticated users
+  if (isAuthenticated && pathname.startsWith("/unlock")) {
+    return NextResponse.next();
   }
 
   // Allow onboarding routes for authenticated users

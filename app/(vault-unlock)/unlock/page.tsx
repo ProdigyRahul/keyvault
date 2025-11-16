@@ -1,20 +1,9 @@
-/**
- * Unlock Vault Modal
- * Modal that prompts user to enter master password to unlock vault
- * Handles Web Worker decryption, failed attempts, and account lockout
- */
-
 'use client';
 
-import { useState, useEffect } from 'react';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
+import { useState, useEffect, Suspense } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { useSession } from '@/lib/auth-client';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { PasswordInput } from '@/components/ui/password-input';
@@ -22,33 +11,45 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { setVaultUnlocked } from '@/lib/vault/session';
 import { toast } from 'sonner';
 import { Loader2, Lock, AlertCircle } from 'lucide-react';
-import { useSession } from '@/lib/auth-client';
-
-interface UnlockVaultModalProps {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  onUnlock: () => void;
-}
 
 // Web Worker response type
 type KDFUnwrapResponse = {
   type: 'unwrapped';
-  vaultKey: string; // Base64 vault key
+  vaultKey: string;
   error?: string;
 };
 
-export function UnlockVaultModal({ open, onOpenChange, onUnlock }: UnlockVaultModalProps) {
-  const { data: session } = useSession();
+function UnlockPageContent() {
+  const { data: session, isPending } = useSession();
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  
+  // Sanitize redirectTo to prevent open redirect attacks
+  const redirectToParam = searchParams.get('redirectTo');
+  const redirectTo = 
+    redirectToParam && 
+    redirectToParam.startsWith('/') && 
+    !redirectToParam.startsWith('//') &&
+    !redirectToParam.includes('://') // Block protocol-relative URLs
+      ? redirectToParam
+      : '/dashboard';
+
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [locked, setLocked] = useState(false);
   const [lockoutRemaining, setLockoutRemaining] = useState(0);
 
+  // Redirect if not authenticated
+  useEffect(() => {
+    if (!isPending && !session) {
+      router.push('/sign-in');
+    }
+  }, [session, isPending, router]);
+
   // Countdown timer for lockout
   useEffect(() => {
     if (!locked || lockoutRemaining <= 0) return;
-
     const interval = setInterval(() => {
       setLockoutRemaining((prev) => {
         if (prev <= 1) {
@@ -58,7 +59,6 @@ export function UnlockVaultModal({ open, onOpenChange, onUnlock }: UnlockVaultMo
         return prev - 1;
       });
     }, 1000);
-
     return () => clearInterval(interval);
   }, [locked, lockoutRemaining]);
 
@@ -87,7 +87,6 @@ export function UnlockVaultModal({ open, onOpenChange, onUnlock }: UnlockVaultMo
 
       if (!keyResponse.ok) {
         if (keyResponse.status === 429) {
-          // Account already locked - don't call unlock-failed
           isAlreadyLocked = true;
           setLocked(true);
           setLockoutRemaining(keyData.remainingSeconds || 300);
@@ -126,7 +125,6 @@ export function UnlockVaultModal({ open, onOpenChange, onUnlock }: UnlockVaultMo
           reject(error);
         };
 
-        // Timeout after 30 seconds
         setTimeout(() => {
           worker.terminate();
           reject(new Error('Unlock timeout'));
@@ -143,19 +141,16 @@ export function UnlockVaultModal({ open, onOpenChange, onUnlock }: UnlockVaultMo
       setPassword('');
       toast.success('Vault unlocked successfully');
 
-      // Close modal and notify parent
-      onOpenChange(false);
-      onUnlock();
+      // Redirect to dashboard or original destination
+      router.push(redirectTo);
     } catch (error) {
       console.error('Unlock error:', error);
 
-      // Determine if this is a password error (from worker) vs network/timeout error
       const errorMessage = error instanceof Error ? error.message : '';
       isPasswordError = errorMessage.includes('Incorrect password') ||
                         errorMessage.includes('corrupted') ||
                         errorMessage.includes('decrypt');
 
-      // Only call unlock-failed for actual password failures, not network/timeout errors
       if (isPasswordError && !isAlreadyLocked) {
         try {
           const failResponse = await fetch('/api/vault/unlock-failed', {
@@ -181,7 +176,6 @@ export function UnlockVaultModal({ open, onOpenChange, onUnlock }: UnlockVaultMo
           setError('Incorrect password. Please try again.');
         }
       } else if (!isAlreadyLocked) {
-        // Network error, timeout, or other non-password error
         if (errorMessage.includes('timeout')) {
           setError('Unlock timed out. Please try again.');
         } else {
@@ -199,55 +193,72 @@ export function UnlockVaultModal({ open, onOpenChange, onUnlock }: UnlockVaultMo
     return `${mins}:${secs.toString().padStart(2, '0')}`;
   };
 
+  // Loading state
+  if (isPending) {
+    return (
+      <div className="flex items-center justify-center min-h-screen">
+        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
+
+  // No session (defensive)
+  if (!session?.user) {
+    return null;
+  }
+
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md" onPointerDownOutside={(e) => e.preventDefault()}>
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <Lock className="h-5 w-5" />
-            Unlock Vault
-          </DialogTitle>
-          <DialogDescription>
-            Enter your master password to access your secrets
-          </DialogDescription>
-        </DialogHeader>
-
-        <form onSubmit={handleUnlock} className="space-y-4">
-          {/* Lockout Alert */}
-          {locked && (
-            <Alert variant="destructive">
-              <AlertCircle className="h-4 w-4" />
-              <AlertDescription>
-                Account locked for {formatLockoutTime(lockoutRemaining)}. Please wait before trying
-                again.
-              </AlertDescription>
-            </Alert>
-          )}
-
-          {/* Error Alert */}
-          {error && !locked && (
-            <Alert variant="destructive">
-              <AlertCircle className="h-4 w-4" />
-              <AlertDescription>{error}</AlertDescription>
-            </Alert>
-          )}
-
-          {/* Password Input */}
-          <div className="space-y-2">
-            <Label htmlFor="master-password">Master Password</Label>
-            <PasswordInput
-              id="master-password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="Enter your master password"
-              disabled={loading || locked}
-              autoComplete="current-password"
-              autoFocus
-            />
+    <div className="flex items-center justify-center min-h-screen bg-background px-4">
+      <Card className="w-full max-w-md">
+        <CardHeader className="text-center space-y-2">
+          <div className="mx-auto w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center mb-4">
+            <Lock className="h-6 w-6 text-primary" />
           </div>
+          <CardTitle className="text-2xl">Unlock Your Vault</CardTitle>
+          <CardDescription>
+            Enter your master password to access your secrets
+          </CardDescription>
+        </CardHeader>
 
-          <DialogFooter>
-            <Button type="submit" disabled={loading || locked || !password} className="w-full">
+        <CardContent>
+          <form onSubmit={handleUnlock} className="space-y-4">
+            {/* Lockout Alert */}
+            {locked && (
+              <Alert variant="destructive">
+                <AlertCircle className="h-4 w-4" />
+                <AlertDescription>
+                  Account locked for {formatLockoutTime(lockoutRemaining)}. Please wait before trying again.
+                </AlertDescription>
+              </Alert>
+            )}
+
+            {/* Error Alert */}
+            {error && !locked && (
+              <Alert variant="destructive">
+                <AlertCircle className="h-4 w-4" />
+                <AlertDescription>{error}</AlertDescription>
+              </Alert>
+            )}
+
+            {/* Password Input */}
+            <div className="space-y-2">
+              <Label htmlFor="master-password">Master Password</Label>
+              <PasswordInput
+                id="master-password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Enter your master password"
+                disabled={loading || locked}
+                autoComplete="current-password"
+                autoFocus
+              />
+            </div>
+
+            <Button
+              type="submit"
+              disabled={loading || locked || !password}
+              className="w-full"
+            >
               {loading ? (
                 <>
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
@@ -259,9 +270,23 @@ export function UnlockVaultModal({ open, onOpenChange, onUnlock }: UnlockVaultMo
                 'Unlock Vault'
               )}
             </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+          </form>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
+export default function UnlockPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex items-center justify-center min-h-screen">
+          <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+        </div>
+      }
+    >
+      <UnlockPageContent />
+    </Suspense>
   );
 }

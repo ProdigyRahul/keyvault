@@ -26,6 +26,7 @@ import { useSession } from '@/lib/auth-client';
 // Import Web Worker types
 type KDFWrapResponse = {
   type: 'wrapped';
+  vaultKey: string; // Plaintext vault key for immediate use
   wrappedVaultKey: string;
   wrappedKeyIV: string;
   kdfSalt: string;
@@ -132,6 +133,9 @@ export default function MasterPasswordPage() {
 
       // Store recovery key in sessionStorage to display in next step
       sessionStorage.setItem('onboarding-recovery-key', response.recoveryKey);
+
+      // Store plaintext vault key in sessionStorage for onboarding completion
+      sessionStorage.setItem("keyvault-vault-key", response.vaultKey);
 
       // Navigate to Step 3: Recovery Key Display
       router.push('/onboarding/recovery-key');

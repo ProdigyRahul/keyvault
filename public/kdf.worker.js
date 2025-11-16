@@ -168,6 +168,7 @@ async function handleDeriveAndWrap(message) {
     // 8. Send encrypted materials back to main thread
     self.postMessage({
       type: 'wrapped',
+      vaultKey: arrayBufferToBase64(vaultKey.buffer), // Plaintext vault key for immediate use
       wrappedVaultKey: arrayBufferToBase64(wrappedVaultKeyBuffer),
       wrappedKeyIV: arrayBufferToBase64(iv.buffer),
       kdfSalt: arrayBufferToBase64(kdfSalt.buffer),

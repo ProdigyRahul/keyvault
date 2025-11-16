@@ -60,6 +60,13 @@ model User {
 
   accounts Account[]
   sessions Session[]
+
+  // DAY 5-7: Organization & Secret Management Relations
+  ownedOrganizations      Organization[]       @relation("OwnedOrganizations")
+  organizationMemberships OrganizationMember[]
+  userVaultKeys           UserVaultKey[]
+  createdProjects         Project[]            @relation("CreatedProjects")
+  createdSecrets          Secret[]             @relation("CreatedSecrets")
 }
 
 model Session {
@@ -108,4 +115,147 @@ model Verification {
 
   @@unique([identifier, value])
   @@index([identifier])
+}
+
+// ============================================
+// DAY 5-7: ORGANIZATION & SECRET MANAGEMENT
+// ============================================
+
+model Organization {
+  id        String   @id @default(cuid())
+  name      String   // e.g., "My Company", "John's Workspace"
+  ownerId   String   // FK to User
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  owner         User                 @relation("OwnedOrganizations", fields: [ownerId], references: [id], onDelete: Cascade)
+  members       OrganizationMember[]
+  userVaultKeys UserVaultKey[]
+  projects      Project[]
+
+  @@index([ownerId])
+}
+
+enum OrganizationRole {
+  OWNER
+  ADMIN
+  MEMBER
+}
+
+model OrganizationMember {
+  id             String           @id @default(cuid())
+  organizationId String
+  userId         String
+  role           OrganizationRole @default(MEMBER)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, userId])
+  @@index([userId])
+  @@index([organizationId])
+}
+
+model UserVaultKey {
+  id             String @id @default(cuid())
+  userId         String
+  organizationId String
+
+  // Zero-knowledge: Org vault key wrapped with user's personal vault key
+  wrappedVaultKey String @db.Text // Encrypted with user's personal vault key
+  wrappedKeyIV    String // 12 bytes, base64
+
+  // KDF params (for future migration/re-wrapping)
+  kdfSalt       String
+  kdfAlgorithm  String @default("PBKDF2-HMAC-SHA256")
+  kdfIterations Int    @default(600000)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, organizationId])
+  @@index([userId])
+  @@index([organizationId])
+}
+
+model Project {
+  id             String  @id @default(cuid())
+  name           String  // e.g., "My First Project", "Production API"
+  description    String? @db.Text
+  organizationId String
+
+  // Project-level vault key (best practice isolation)
+  wrappedProjectVaultKey   String @db.Text // Encrypted with org vault key
+  wrappedProjectVaultKeyIV String // 12 bytes, base64
+
+  // Soft delete
+  isArchived Boolean   @default(false)
+  archivedAt DateTime?
+
+  createdById String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  organization Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  createdBy    User          @relation("CreatedProjects", fields: [createdById], references: [id])
+  environments Environment[]
+  secrets      Secret[]
+
+  @@index([organizationId])
+  @@index([createdById])
+  @@index([isArchived])
+}
+
+model Environment {
+  id        String @id @default(cuid())
+  name      String // "Development", "Staging", "Production", "Custom Name"
+  color     String @default("#3b82f6") // Hex color for badge
+  projectId String
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  project Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  secrets Secret[]
+
+  @@unique([projectId, name]) // Prevent duplicate env names per project
+  @@index([projectId])
+}
+
+model Secret {
+  id  String @id @default(cuid())
+  key String // e.g., "STRIPE_API_KEY" (uppercase, A-Z0-9_, max 50 chars)
+
+  // Zero-knowledge encryption
+  encryptedValue   String @db.Text // AES-GCM encrypted with project vault key
+  encryptedValueIV String // 12 bytes, base64 (unique per secret)
+
+  projectId     String
+  environmentId String
+
+  createdById    String
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  lastAccessedAt DateTime? // Track when secret was last revealed
+
+  // Relations
+  project     Project     @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  environment Environment @relation(fields: [environmentId], references: [id], onDelete: Cascade)
+  createdBy   User        @relation("CreatedSecrets", fields: [createdById], references: [id])
+
+  @@unique([projectId, environmentId, key]) // Prevent duplicate keys per project+env
+  @@index([projectId])
+  @@index([environmentId])
+  @@index([createdById])
 }

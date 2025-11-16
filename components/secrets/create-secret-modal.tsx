@@ -1,0 +1,810 @@
+"use client";
+
+import { useState, useEffect, useCallback, useRef } from "react";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import * as z from "zod";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import {
+  Loader2,
+  Plus,
+  X,
+  Eye,
+  EyeOff,
+  AlertCircle,
+  CheckCircle,
+  AlertTriangle,
+} from "lucide-react";
+import { createId } from "@paralleldrive/cuid2";
+
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  Form,
+  FormControl,
+  FormDescription,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from "@/components/ui/form";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { Kbd, KbdGroup } from "@/components/ui/kbd";
+import { cn } from "@/lib/utils";
+import { parseEnvFile } from "@/lib/secrets/env-parser";
+import { unwrapProjectVaultKey } from "@/lib/projects/crypto";
+import { encryptSecret } from "@/lib/secrets/crypto";
+
+const formSchema = z.object({
+  environmentId: z.string().cuid(),
+});
+
+type FormValues = z.infer<typeof formSchema>;
+
+interface Environment {
+  id: string;
+  name: string;
+  color: string;
+}
+
+interface SecretRow {
+  id: string;
+  key: string;
+  value: string;
+}
+
+interface CreateSecretModalProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  projectId: string;
+  organizationId: string;
+  environments: Environment[];
+  defaultEnvironmentId?: string;
+}
+
+export function CreateSecretModal({
+  open,
+  onOpenChange,
+  projectId,
+  organizationId,
+  environments,
+  defaultEnvironmentId,
+}: CreateSecretModalProps) {
+  const queryClient = useQueryClient();
+  const [isProcessing, setIsProcessing] = useState(false);
+  const [secretRows, setSecretRows] = useState<SecretRow[]>([
+    { id: createId(), key: "", value: "" },
+  ]);
+  const [visibleValues, setVisibleValues] = useState<Set<string>>(new Set());
+  const [existingKeys, setExistingKeys] = useState<Set<string>>(new Set());
+  const [isLoadingKeys, setIsLoadingKeys] = useState(false);
+  const [lastAddedRowId, setLastAddedRowId] = useState<string | null>(null);
+  
+  const keyInputRefs = useRef<Map<string, HTMLInputElement>>(new Map());
+  const valueInputRefs = useRef<Map<string, HTMLInputElement>>(new Map());
+
+  const isMac =
+    typeof navigator !== "undefined" &&
+    navigator.platform?.toLowerCase().includes("mac");
+
+  const form = useForm<FormValues>({
+    resolver: zodResolver(formSchema),
+    defaultValues: {
+      environmentId: defaultEnvironmentId || environments[0]?.id || "",
+    },
+  });
+
+  const createSecretsMutation = useMutation({
+    mutationFn: async (data: {
+      projectId: string;
+      environmentId: string;
+      secrets: Array<{
+        id: string;
+        key: string;
+        encryptedValue: string;
+        encryptedValueIV: string;
+      }>;
+    }) => {
+      const res = await fetch("/api/secrets/bulk-import", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+      });
+
+      if (!res.ok) {
+        const error = await res.json();
+        throw new Error(error.error || "Failed to create secrets");
+      }
+
+      return res.json();
+    },
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({
+        queryKey: ["secrets", projectId],
+      });
+      toast.success(
+        `Successfully created ${data.imported} secret${
+          data.imported !== 1 ? "s" : ""
+        }`
+      );
+      handleClose();
+    },
+  });
+
+  // State update functions (using functional updates to avoid stale closures)
+  const addEmptyRow = useCallback(() => {
+    const newRowId = createId();
+    setSecretRows((prev) => [
+      ...prev,
+      { id: newRowId, key: "", value: "" }
+    ]);
+    setLastAddedRowId(newRowId);
+  }, []);
+
+  const removeRow = useCallback((id: string) => {
+    setSecretRows((prev) => {
+      if (prev.length === 1) {
+        // Keep at least one row, just clear it
+        return [{ id: createId(), key: "", value: "" }];
+      }
+      return prev.filter((row) => row.id !== id);
+    });
+  }, []);
+
+  const updateRow = useCallback(
+    (id: string, field: "key" | "value", value: string) => {
+      setSecretRows((prev) =>
+        prev.map((row) => (row.id === id ? { ...row, [field]: value } : row))
+      );
+    },
+    []
+  );
+
+  const clearAllRows = useCallback(() => {
+    setSecretRows([{ id: createId(), key: "", value: "" }]);
+    setVisibleValues(new Set());
+    setLastAddedRowId(null);
+    toast.success("All secrets cleared");
+  }, []);
+
+  const handleClearAll = useCallback(() => {
+    const hasData = secretRows.some((row) => row.key || row.value);
+
+    if (hasData) {
+      const confirmed = window.confirm(
+        "Are you sure you want to clear all secrets? This cannot be undone."
+      );
+      if (confirmed) {
+        clearAllRows();
+      }
+    } else {
+      clearAllRows();
+    }
+  }, [secretRows, clearAllRows]);
+
+  const handleKeyDown = useCallback(
+    (e: React.KeyboardEvent<HTMLInputElement>, rowId: string) => {
+      // Only handle Backspace
+      if (e.key !== "Backspace") return;
+
+      const input = e.currentTarget;
+      const cursorPosition = input.selectionStart;
+
+      // Only trigger if cursor is at position 0 (start of input)
+      if (cursorPosition !== 0) return;
+
+      // Get current row index
+      const currentRowIndex = secretRows.findIndex((r) => r.id === rowId);
+
+      // Must not be first row
+      if (currentRowIndex <= 0) return;
+
+      // Get current row
+      const currentRow = secretRows[currentRowIndex];
+
+      // Current row must be empty
+      if (currentRow.key !== "" || currentRow.value !== "") return;
+
+      // Get row above
+      const rowAbove = secretRows[currentRowIndex - 1];
+
+      // Row above must be empty
+      if (rowAbove.key === "" && rowAbove.value === "") {
+        // Prevent default backspace behavior
+        e.preventDefault();
+
+        // Delete the row above
+        removeRow(rowAbove.id);
+      }
+    },
+    [secretRows, removeRow]
+  );
+
+  const handleValueBackspace = useCallback(
+    (e: React.KeyboardEvent<HTMLInputElement>, rowId: string) => {
+      // Only handle Backspace
+      if (e.key !== "Backspace") return;
+
+      const input = e.currentTarget;
+      const cursorPosition = input.selectionStart;
+
+      // Only trigger if cursor is at position 0 (start of input)
+      if (cursorPosition !== 0) return;
+
+      // Get current row
+      const currentRow = secretRows.find((r) => r.id === rowId);
+      if (!currentRow) return;
+
+      // Value must be empty
+      if (currentRow.value !== "") return;
+
+      // Prevent default backspace behavior
+      e.preventDefault();
+
+      // Focus the Key input of the same row
+      const keyInput = keyInputRefs.current.get(rowId);
+      if (keyInput) {
+        keyInput.focus();
+        // Move cursor to end of Key input (natural editing position)
+        keyInput.setSelectionRange(keyInput.value.length, keyInput.value.length);
+      }
+    },
+    [secretRows]
+  );
+
+  // Auto-focus newly added row
+  useEffect(() => {
+    if (lastAddedRowId) {
+      const timer = setTimeout(() => {
+        const input = keyInputRefs.current.get(lastAddedRowId);
+        if (input) {
+          input.focus();
+          input.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+        setLastAddedRowId(null);
+      }, 0);
+      
+      return () => clearTimeout(timer);
+    }
+  }, [lastAddedRowId]);
+
+  // Fetch existing keys for conflict detection
+  useEffect(() => {
+    // Initial fetch when modal opens
+    if (open) {
+      const envId = form.getValues("environmentId");
+      if (envId) {
+        setIsLoadingKeys(true);
+        fetch(
+          `/api/secrets?projectId=${projectId}&environmentId=${envId}&keysOnly=true`
+        )
+          .then((res) => (res.ok ? res.json() : Promise.reject()))
+          .then((data) => setExistingKeys(new Set(data.keys)))
+          .catch((error) =>
+            console.error("Failed to fetch existing keys:", error)
+          )
+          .finally(() => setIsLoadingKeys(false));
+      }
+    } else {
+      // Clear keys when modal closes
+      setExistingKeys(new Set());
+    }
+
+    // Watch for environment changes while modal is open
+    const subscription = form.watch((value, { name }) => {
+      if (name === "environmentId" && open && value.environmentId) {
+        setIsLoadingKeys(true);
+        fetch(
+          `/api/secrets?projectId=${projectId}&environmentId=${value.environmentId}&keysOnly=true`
+        )
+          .then((res) => (res.ok ? res.json() : Promise.reject()))
+          .then((data) => setExistingKeys(new Set(data.keys)))
+          .catch((error) =>
+            console.error("Failed to fetch existing keys:", error)
+          )
+          .finally(() => setIsLoadingKeys(false));
+      }
+    });
+
+    return () => subscription.unsubscribe();
+  }, [open, form, projectId]);
+
+  // Keyboard shortcut: Cmd+Enter (Add More)
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      // Cmd+Enter (Mac) / Ctrl+Enter (Win/Linux): Add More
+      if ((e.metaKey || e.ctrlKey) && e.key === 'Enter' && !e.shiftKey && !e.altKey) {
+        e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation();
+        addEmptyRow();
+        return;
+      }
+    };
+
+    if (open) {
+      window.addEventListener("keydown", handleKeyDown);
+      return () => window.removeEventListener("keydown", handleKeyDown);
+    }
+  }, [open, addEmptyRow]);
+
+  // Helper to check if key exists
+  const hasConflict = useCallback(
+    (key: string): boolean => {
+      if (!key.trim()) return false;
+      return existingKeys.has(key.trim());
+    },
+    [existingKeys]
+  );
+
+  // Compute valid rows (what will actually be saved)
+  const validRows = secretRows.filter((row) => row.key && row.value);
+
+  // Count conflicts among valid rows only
+  const conflictCount = validRows.filter((row) => 
+    hasConflict(row.key)
+  ).length;
+
+  // Calculate new secrets count
+  const newSecretsCount = validRows.length - conflictCount;
+
+  const toggleValueVisibility = (id: string) => {
+    setVisibleValues((prev) => {
+      const newSet = new Set(prev);
+      if (newSet.has(id)) {
+        newSet.delete(id);
+      } else {
+        newSet.add(id);
+      }
+      return newSet;
+    });
+  };
+
+  const handlePaste = (
+    event: React.ClipboardEvent<HTMLInputElement>,
+    currentRowId: string,
+    field: "key" | "value"
+  ) => {
+    const pastedText = event.clipboardData.getData("text");
+
+    // Check if multi-line paste (contains \n)
+    if (pastedText.includes("\n") || pastedText.includes("=")) {
+      event.preventDefault(); // Prevent default paste behavior
+
+      try {
+        // Parse the pasted content
+        const parsed = parseEnvFile(pastedText);
+
+        if (parsed.length > 0) {
+          // Filter to only valid secrets
+          const validSecrets = parsed.filter((s) => s.isValid);
+          const invalidCount = parsed.length - validSecrets.length;
+
+          if (validSecrets.length === 0) {
+            toast.error("No valid secrets found in pasted content");
+            return;
+          }
+
+          // Find index of current row
+          const currentIndex = secretRows.findIndex(
+            (row) => row.id === currentRowId
+          );
+
+          // Create new rows from valid parsed content
+          const newRows = validSecrets.map((secret) => ({
+            id: createId(),
+            key: secret.key,
+            value: secret.value,
+          }));
+
+          // Replace current row and add new rows
+          const updatedRows = [
+            ...secretRows.slice(0, currentIndex),
+            ...newRows,
+            ...secretRows.slice(currentIndex + 1),
+          ];
+
+          setSecretRows(updatedRows);
+
+          // Show success with count of invalid entries if any
+          const message =
+            `Parsed ${validSecrets.length} secret${
+              validSecrets.length !== 1 ? "s" : ""
+            }` + (invalidCount > 0 ? ` (${invalidCount} invalid skipped)` : "");
+          toast.success(message);
+        }
+      } catch (error) {
+        // If parsing fails, try to handle as single KEY=value
+        if (pastedText.includes("=")) {
+          const [key, ...valueParts] = pastedText.split("=");
+          const value = valueParts.join("="); // In case value contains =
+
+          updateRow(currentRowId, "key", key.trim());
+          updateRow(currentRowId, "value", value.trim());
+        } else {
+          // Just paste as normal if it's not env format
+          toast.error("Invalid format. Use KEY=value format");
+        }
+      }
+    }
+    // For single-line paste without =, allow default behavior
+  };
+
+  const onSubmit = async (values: FormValues) => {
+    // Filter out empty rows
+    const validSecrets = secretRows.filter((row) => row.key && row.value);
+
+    if (validSecrets.length === 0) {
+      toast.error("Please add at least one secret");
+      return;
+    }
+
+    setIsProcessing(true);
+
+    try {
+      // Get org vault key from sessionStorage
+      const orgVaultKey = sessionStorage.getItem(
+        `keyvault-org-vault-key-${organizationId}`
+      );
+
+      if (!orgVaultKey) {
+        toast.error("Organization vault not unlocked");
+        return;
+      }
+
+      // Fetch project to get wrapped vault key
+      const projectRes = await fetch(`/api/projects/${projectId}`);
+      if (!projectRes.ok) {
+        throw new Error("Failed to fetch project");
+      }
+      const project = await projectRes.json();
+
+      // Unwrap project vault key
+      const projectVaultKey = await unwrapProjectVaultKey(
+        project.wrappedProjectVaultKey,
+        project.wrappedProjectVaultKeyIV,
+        orgVaultKey,
+        organizationId,
+        projectId
+      );
+
+      // Encrypt all secrets
+      const encryptedSecrets = await Promise.all(
+        validSecrets.map(async (secret) => {
+          const secretId = createId();
+          const { encryptedValue, encryptedValueIV } = await encryptSecret(
+            secret.value,
+            projectVaultKey,
+            {
+              orgId: organizationId,
+              projectId,
+              envId: values.environmentId,
+              secretId,
+            }
+          );
+
+          return {
+            id: secretId,
+            key: secret.key,
+            encryptedValue,
+            encryptedValueIV,
+          };
+        })
+      );
+
+      // Create secrets
+      await createSecretsMutation.mutateAsync({
+        projectId,
+        environmentId: values.environmentId,
+        secrets: encryptedSecrets,
+      });
+    } catch (error) {
+      console.error("Error creating secrets:", error);
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : "Failed to encrypt and create secrets"
+      );
+    } finally {
+      setIsProcessing(false);
+    }
+  };
+
+  const handleClose = () => {
+    form.reset();
+    setSecretRows([{ id: createId(), key: "", value: "" }]);
+    setVisibleValues(new Set());
+    onOpenChange(false);
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={handleClose}>
+      <DialogContent className="sm:max-w-[700px] max-h-[90vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>Add secrets</DialogTitle>
+          <DialogDescription>
+            Add secrets to your project. Enter KEY=value pairs or paste from
+            your .env file. Values are encrypted client-side.
+          </DialogDescription>
+        </DialogHeader>
+
+        <Form {...form}>
+          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+            {/* Secrets Table */}
+            <div className="space-y-2">
+              <FormLabel>Secrets</FormLabel>
+
+              {/* Table Header */}
+              <div className="grid grid-cols-[1fr_1fr_80px] gap-2 px-3 py-2 text-sm font-medium text-muted-foreground border-b">
+                <div>Key</div>
+                <div>Value</div>
+                <div></div>
+              </div>
+
+              {/* Table Rows */}
+              <div className="space-y-2 max-h-[400px] overflow-y-auto">
+                {secretRows.map((row) => {
+                  const conflict = hasConflict(row.key);
+
+                  return (
+                    <div key={row.id} className="space-y-1">
+                      <div className="grid grid-cols-[1fr_1fr_80px] gap-2 items-center">
+                        <Input
+                          ref={(el) => {
+                            if (el) {
+                              keyInputRefs.current.set(row.id, el);
+                            } else {
+                              keyInputRefs.current.delete(row.id);
+                            }
+                          }}
+                          placeholder="API_KEY"
+                          value={row.key}
+                          onChange={(e) =>
+                            updateRow(row.id, "key", e.target.value)
+                          }
+                          onPaste={(e) => handlePaste(e, row.id, "key")}
+                          onKeyDown={(e) => handleKeyDown(e, row.id)}
+                          className={cn(
+                            "font-mono",
+                            conflict && [
+                              "border-amber-500",
+                              "focus:border-amber-600",
+                              "focus-visible:border-amber-600",
+                              "focus:ring-0",
+                              "focus-visible:ring-0",
+                              "focus:ring-offset-0",
+                            ]
+                          )}
+                          disabled={
+                            isProcessing || createSecretsMutation.isPending
+                          }
+                        />
+                        <Input
+                          ref={(el) => {
+                            if (el) {
+                              valueInputRefs.current.set(row.id, el);
+                            } else {
+                              valueInputRefs.current.delete(row.id);
+                            }
+                          }}
+                          placeholder="your_secret_value"
+                          value={row.value}
+                          onChange={(e) =>
+                            updateRow(row.id, "value", e.target.value)
+                          }
+                          onPaste={(e) => handlePaste(e, row.id, "value")}
+                          onKeyDown={(e) => handleValueBackspace(e, row.id)}
+                          className="font-mono"
+                          type={visibleValues.has(row.id) ? "text" : "password"}
+                          disabled={
+                            isProcessing || createSecretsMutation.isPending
+                          }
+                        />
+                        <div className="flex gap-1">
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => toggleValueVisibility(row.id)}
+                            disabled={
+                              isProcessing || createSecretsMutation.isPending
+                            }
+                            className="h-9 w-9"
+                          >
+                            {visibleValues.has(row.id) ? (
+                              <EyeOff className="h-4 w-4" />
+                            ) : (
+                              <Eye className="h-4 w-4" />
+                            )}
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => removeRow(row.id)}
+                            disabled={
+                              isProcessing || createSecretsMutation.isPending
+                            }
+                            className="h-9 w-9"
+                          >
+                            <X className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      </div>
+
+                      {/* Conflict Warning */}
+                      {conflict && row.key && (
+                        <div className="flex items-center gap-1.5 text-xs text-amber-600 dark:text-amber-500 pl-1">
+                          <AlertCircle className="h-3 w-3" />
+                          <span>Already exists (will be skipped)</span>
+                        </div>
+                      )}
+
+                      {/* Success Indicator */}
+                      {!conflict && row.key && row.value && (
+                        <div className="flex items-center gap-1.5 text-xs text-green-600 dark:text-green-500 pl-1">
+                          <CheckCircle className="h-3 w-3" />
+                          <span>Ready to save</span>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Add More and Clear All Buttons */}
+              <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={addEmptyRow}
+                  disabled={isProcessing || createSecretsMutation.isPending}
+                  className="flex items-center gap-2"
+                >
+                  <Plus className="h-4 w-4" />
+                  Add More
+                  <KbdGroup className="ml-2">
+                    <Kbd>{isMac ? "⌘" : "Ctrl"}</Kbd>
+                    <Kbd>⏎</Kbd>
+                  </KbdGroup>
+                </Button>
+
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={handleClearAll}
+                  disabled={
+                    isProcessing ||
+                    createSecretsMutation.isPending ||
+                    (secretRows.length === 1 &&
+                      !secretRows[0].key &&
+                      !secretRows[0].value)
+                  }
+                  className="flex items-center gap-2"
+                >
+                  <X className="h-4 w-4" />
+                  Clear All
+                </Button>
+              </div>
+
+              <p className="text-xs text-muted-foreground mt-2">
+                Tip: Paste multiple KEY=value lines to auto-populate rows
+              </p>
+
+              {/* Conflict Summary */}
+              {conflictCount > 0 && (
+                <div className="flex items-center gap-2 rounded-md border border-amber-200 bg-amber-50 dark:border-amber-900 dark:bg-amber-950 p-3 text-sm">
+                  <AlertTriangle className="h-4 w-4 text-amber-600 dark:text-amber-500 shrink-0" />
+                  <p className="text-amber-900 dark:text-amber-100">
+                    <strong>{conflictCount}</strong> secret
+                    {conflictCount !== 1 ? "s" : ""} already exist
+                    {conflictCount === validRows.length
+                      ? " - nothing will be saved"
+                      : " and will be skipped"}
+                  </p>
+                </div>
+              )}
+            </div>
+
+            {/* Environment Selection */}
+            <FormField
+              control={form.control}
+              name="environmentId"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Environment</FormLabel>
+                  <Select
+                    onValueChange={field.onChange}
+                    value={field.value}
+                    disabled={isProcessing || createSecretsMutation.isPending}
+                  >
+                    <FormControl>
+                      <SelectTrigger>
+                        <SelectValue placeholder="Select an environment" />
+                      </SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                      {environments.map((env) => (
+                        <SelectItem key={env.id} value={env.id}>
+                          <div className="flex items-center gap-2">
+                            <div
+                              className="h-2 w-2 rounded-full"
+                              style={{ backgroundColor: env.color }}
+                            />
+                            {env.name}
+                          </div>
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <FormDescription>
+                    All secrets will be added to this environment
+                  </FormDescription>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={handleClose}
+                disabled={isProcessing || createSecretsMutation.isPending}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                disabled={
+                  validRows.length === 0 ||
+                  isProcessing ||
+                  createSecretsMutation.isPending ||
+                  (validRows.length > 0 && validRows.every((row) => hasConflict(row.key)))
+                }
+              >
+                {isProcessing || createSecretsMutation.isPending ? (
+                  <>
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    {isProcessing ? "Encrypting..." : "Saving..."}
+                  </>
+                ) : (
+                  (() => {
+                    if (conflictCount > 0 && newSecretsCount > 0) {
+                      return `Save ${newSecretsCount} New Secret${
+                        newSecretsCount !== 1 ? "s" : ""
+                      }`;
+                    } else if (conflictCount > 0 && newSecretsCount === 0) {
+                      return "All Exist - Nothing to Save";
+                    } else {
+                      return `Add ${validRows.length} secret${
+                        validRows.length !== 1 ? "s" : ""
+                      }`;
+                    }
+                  })()
+                )}
+              </Button>
+            </DialogFooter>
+          </form>
+        </Form>
+      </DialogContent>
+    </Dialog>
+  );
+}

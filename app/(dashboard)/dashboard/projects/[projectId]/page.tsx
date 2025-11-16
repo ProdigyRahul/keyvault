@@ -1,0 +1,297 @@
+"use client";
+
+import { useState, useEffect } from "react";
+import { useParams, useRouter } from "next/navigation";
+import { useQuery } from "@tanstack/react-query";
+import { Loader2, Plus, Upload, RefreshCw } from "lucide-react";
+import { useBreadcrumb } from "@/contexts/breadcrumb-context";
+
+import { Button } from "@/components/ui/button";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { SecretsTable } from "@/components/secrets/secrets-table";
+import { CreateSecretModal } from "@/components/secrets/create-secret-modal";
+import { EditSecretModal } from "@/components/secrets/edit-secret-modal";
+import { ImportEnvModal } from "@/components/secrets/import-env-modal";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+
+interface Environment {
+  id: string;
+  name: string;
+  color: string;
+}
+
+interface Project {
+  id: string;
+  name: string;
+  description: string | null;
+  organizationId: string;
+  environments: Environment[];
+}
+
+interface Secret {
+  id: string;
+  key: string;
+  encryptedValue: string;
+  encryptedValueIV: string;
+  projectId: string;
+  environmentId: string;
+}
+
+export default function ProjectDetailPage() {
+  const params = useParams();
+  const router = useRouter();
+  const queryClient = useQueryClient();
+  const { setBreadcrumb } = useBreadcrumb();
+  const projectId = params.projectId as string;
+  const [selectedEnvId, setSelectedEnvId] = useState<string | null>(null);
+  const [showCreateModal, setShowCreateModal] = useState(false);
+  const [showEditModal, setShowEditModal] = useState(false);
+  const [showImportModal, setShowImportModal] = useState(false);
+  const [selectedSecret, setSelectedSecret] = useState<Secret | null>(null);
+  const [showDeleteDialog, setShowDeleteDialog] = useState(false);
+  const [secretToDelete, setSecretToDelete] = useState<{
+    id: string;
+    key: string;
+    environmentId: string;
+  } | null>(null);
+
+  // Fetch project details
+  const { data: project, isLoading, isError, error, refetch } = useQuery<Project>({
+    queryKey: ["project", projectId],
+    queryFn: async () => {
+      const res = await fetch(`/api/projects/${projectId}`);
+      if (!res.ok) throw new Error("Failed to fetch project");
+      return res.json();
+    },
+  });
+
+  // Set breadcrumb label when project loads
+  useEffect(() => {
+    if (project) {
+      setBreadcrumb(projectId, project.name);
+    }
+  }, [project, projectId, setBreadcrumb]);
+
+  const environments = project?.environments || [];
+
+  // Delete secret mutation
+  const deleteSecretMutation = useMutation({
+    mutationFn: async (secretId: string) => {
+      const res = await fetch(`/api/secrets/${secretId}`, {
+        method: "DELETE",
+      });
+
+      if (!res.ok) {
+        const error = await res.json();
+        throw new Error(error.error || "Failed to delete secret");
+      }
+
+      return res.json();
+    },
+    onSuccess: (_, secretId) => {
+      // Invalidate secrets query
+      queryClient.invalidateQueries({
+        queryKey: ["secrets", projectId],
+      });
+      toast.success("Secret deleted successfully");
+      setShowDeleteDialog(false);
+      setSecretToDelete(null);
+    },
+    onError: (error: Error) => {
+      toast.error(error.message);
+    },
+  });
+
+  // Set default environment when project loads
+  useEffect(() => {
+    if (project && !selectedEnvId && environments.length > 0) {
+      setSelectedEnvId(environments[0].id);
+    }
+  }, [project, selectedEnvId, environments]);
+
+  const handleEditSecret = (secret: Secret) => {
+    setSelectedSecret(secret);
+    setShowEditModal(true);
+  };
+
+  const handleDeleteSecret = (secret: Secret) => {
+    setSecretToDelete({
+      id: secret.id,
+      key: secret.key,
+      environmentId: secret.environmentId,
+    });
+    setShowDeleteDialog(true);
+  };
+
+  const confirmDelete = () => {
+    if (secretToDelete) {
+      deleteSecretMutation.mutate(secretToDelete.id);
+    }
+  };
+
+  // Show spinner only during actual loading
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center min-h-[400px]">
+        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
+
+  // Handle error state
+  if (isError) {
+    return (
+      <div className="flex items-center justify-center min-h-[400px]">
+        <div className="text-center space-y-4">
+          <p className="text-destructive font-medium">Failed to load project</p>
+          <p className="text-sm text-muted-foreground">
+            {error instanceof Error ? error.message : 'Unknown error occurred'}
+          </p>
+          <Button onClick={() => refetch()} variant="outline">
+            <RefreshCw className="mr-2 h-4 w-4" />
+            Try Again
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  // Handle empty state (defensive)
+  if (!project) {
+    return (
+      <div className="flex items-center justify-center min-h-[400px]">
+        <p className="text-muted-foreground">Project not found</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      {/* Project Header */}
+      <div className="space-y-3">
+        <h1 className="text-3xl font-bold tracking-tight">{project.name}</h1>
+        {project.description && (
+          <p className="text-muted-foreground text-lg">{project.description}</p>
+        )}
+      </div>
+
+      {/* Action Buttons */}
+      <div className="flex gap-3">
+        <Button onClick={() => setShowCreateModal(true)}>
+          <Plus className="mr-2 h-4 w-4" />
+          Add secrets
+        </Button>
+        <Button variant="outline" onClick={() => setShowImportModal(true)}>
+          <Upload className="mr-2 h-4 w-4" />
+          Import .env
+        </Button>
+      </div>
+
+      {/* Environment Tabs with Secrets */}
+      <Tabs
+        value={selectedEnvId || undefined}
+        onValueChange={setSelectedEnvId}
+        className="w-full"
+      >
+        <TabsList>
+          {environments.map((env) => (
+            <TabsTrigger key={env.id} value={env.id} className="gap-2">
+              <div
+                className="h-2 w-2 rounded-full"
+                style={{ backgroundColor: env.color }}
+              />
+              {env.name}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+
+        {environments.map((env) => (
+          <TabsContent key={env.id} value={env.id} className="mt-6">
+            <SecretsTable
+              projectId={projectId}
+              organizationId={project.organizationId}
+              environmentId={env.id}
+              environmentName={env.name}
+              onEdit={handleEditSecret}
+              onDelete={handleDeleteSecret}
+            />
+          </TabsContent>
+        ))}
+      </Tabs>
+
+      {/* Create Secret Modal */}
+      <CreateSecretModal
+        open={showCreateModal}
+        onOpenChange={setShowCreateModal}
+        projectId={projectId}
+        organizationId={project.organizationId}
+        environments={environments}
+        defaultEnvironmentId={selectedEnvId || undefined}
+      />
+
+      {/* Edit Secret Modal */}
+      <EditSecretModal
+        open={showEditModal}
+        onOpenChange={setShowEditModal}
+        secret={selectedSecret}
+        projectId={projectId}
+        organizationId={project.organizationId}
+        environments={environments}
+      />
+
+      {/* Import .env Modal */}
+      <ImportEnvModal
+        open={showImportModal}
+        onOpenChange={setShowImportModal}
+        projectId={projectId}
+        organizationId={project.organizationId}
+        environments={environments}
+        defaultEnvironmentId={selectedEnvId || undefined}
+      />
+
+      {/* Delete Secret Confirmation Dialog */}
+      <AlertDialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete secret?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to delete{" "}
+              <strong>{secretToDelete?.key}</strong>? This action cannot be
+              undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleteSecretMutation.isPending}>
+              Cancel
+            </AlertDialogCancel>
+            <AlertDialogAction
+              onClick={confirmDelete}
+              disabled={deleteSecretMutation.isPending}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {deleteSecretMutation.isPending ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  Deleting...
+                </>
+              ) : (
+                "Delete"
+              )}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </div>
+  );
+}
