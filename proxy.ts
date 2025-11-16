@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
+import { betterFetch } from "@better-fetch/fetch";
 
 const publicRoutes = [
   "/sign-in",
@@ -9,6 +10,18 @@ const publicRoutes = [
   "/verify-email",
 ];
 const authRoutes = ["/sign-in", "/sign-up"];
+
+type Session = {
+  user: {
+    id: string;
+    email: string;
+    name: string;
+  };
+  session: {
+    token: string;
+    expiresAt: string;
+  };
+} | null;
 
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
@@ -23,9 +36,18 @@ export async function proxy(request: NextRequest) {
     return NextResponse.next();
   }
 
-  // Check if user has session token
-  const sessionToken = request.cookies.get("better-auth.session_token")?.value;
-  const isAuthenticated = !!sessionToken;
+  // Properly validate session using betterFetch (Better Auth best practice)
+  const { data: session } = await betterFetch<Session>(
+    "/api/auth/get-session",
+    {
+      baseURL: request.nextUrl.origin,
+      headers: {
+        cookie: request.headers.get("cookie") || "",
+      },
+    }
+  );
+
+  const isAuthenticated = !!session;
 
   // If authenticated and trying to access auth pages, redirect to dashboard
   if (isAuthenticated && authRoutes.includes(pathname)) {
