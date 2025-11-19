@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import prisma from "@/lib/db";
-import { canAccessProject, getAccessibleEnvironmentIds } from "@/lib/rbac";
+import { canAccessProject, getAccessibleEnvironmentIds, canManageProject } from "@/lib/rbac";
 
 interface RouteContext {
   params: Promise<{
@@ -144,6 +144,15 @@ export async function PUT(request: NextRequest, context: RouteContext) {
       return NextResponse.json({ error: "Access denied" }, { status: 403 });
     }
 
+    // SECURITY FIX: Check if user can manage project (OWNER/ADMIN/PROJECT_ADMIN only)
+    const canManage = await canManageProject(session.user.id, projectId);
+    if (!canManage) {
+      return NextResponse.json(
+        { error: "Forbidden: Only organization OWNER/ADMIN or project ADMIN can update projects" },
+        { status: 403 }
+      );
+    }
+
     const updatedProject = await prisma.project.update({
       where: { id: projectId },
       data: {
@@ -193,10 +202,24 @@ export async function DELETE(request: NextRequest, context: RouteContext) {
           },
         },
       },
+      select: {
+        id: true,
+        name: true,
+        organizationId: true,
+      },
     });
 
     if (!project) {
       return NextResponse.json({ error: "Access denied" }, { status: 403 });
+    }
+
+    // SECURITY FIX: Check if user can manage project (OWNER/ADMIN/PROJECT_ADMIN only)
+    const canManage = await canManageProject(session.user.id, projectId);
+    if (!canManage) {
+      return NextResponse.json(
+        { error: "Forbidden: Only organization OWNER/ADMIN or project ADMIN can delete projects" },
+        { status: 403 }
+      );
     }
 
     // Delete project (cascade will delete environments and secrets)

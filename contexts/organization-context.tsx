@@ -5,11 +5,12 @@ import {
   useContext,
   useState,
   useEffect,
+  useCallback,
   ReactNode,
 } from "react";
 import { useSession } from "@/lib/auth-client";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRouter } from "next/navigation";
+import { useRouter, usePathname } from "next/navigation";
 import { isVaultUnlocked } from "@/lib/vault/session";
 import { toast } from "sonner";
 import { useOrgVaultKeySync, syncOrgVaultKey } from "@/hooks/use-org-vault-key-sync";
@@ -33,6 +34,7 @@ interface OrganizationContextType {
   organizations: Organization[];
   isLoading: boolean;
   switchOrganization: (orgId: string) => Promise<void>;
+  isSwitchingOrg: boolean;
 }
 
 const OrganizationContext = createContext<OrganizationContextType | undefined>(
@@ -43,7 +45,9 @@ export function OrganizationProvider({ children }: { children: ReactNode }) {
   const { data: session } = useSession();
   const queryClient = useQueryClient();
   const router = useRouter();
+  const pathname = usePathname();
   const [currentOrgId, setCurrentOrgId] = useState<string | null>(null);
+  const [isSwitchingOrg, setIsSwitchingOrg] = useState(false);
 
   // Fetch user's organizations
   const { data, isLoading } = useQuery<{ organizations: Organization[] }>({
@@ -80,50 +84,71 @@ export function OrganizationProvider({ children }: { children: ReactNode }) {
   // Note: Org vault removed - now using per-project user vault keys
 
   // Switch organization (update context and refetch queries)
-  const switchOrganization = async (orgId: string): Promise<void> => {
-    // Update active organization immediately so React Query keys react to it
-    setActiveOrg(orgId);
+  const switchOrganization = useCallback(async (orgId: string): Promise<void> => {
+    setIsSwitchingOrg(true);
 
-    // Sync org vault key immediately for better UX
-    // This ensures projects in the new org are accessible right away
-    if (session?.user?.id) {
-      try {
-        await syncOrgVaultKey(orgId, session.user.id);
-      } catch (error) {
-        console.error("[OrganizationContext] Failed to sync org vault key:", {
-          orgId,
-          userId: session.user.id,
-          error: error instanceof Error ? error.message : String(error),
-        });
-        toast.error("Failed to sync organization keys. Some data may be unavailable.");
-        // Don't rethrow - allow org switch to continue
+    try {
+      // Update active organization immediately so React Query keys react to it
+      setActiveOrg(orgId);
+
+      // Sync org vault key immediately for better UX
+      // This ensures projects in the new org are accessible right away
+
+      if (session?.user?.id) {
+        try {
+          await syncOrgVaultKey(orgId, session.user.id);
+        } catch (error) {
+          console.error("[OrganizationContext] Failed to sync org vault key:", {
+            orgId,
+            userId: session.user.id,
+            error: error instanceof Error ? error.message : String(error),
+          });
+          toast.error("Failed to sync organization keys. Some data may be unavailable.");
+          // Don't rethrow - allow org switch to continue
+        }
       }
+
+      // CRITICAL FIX: Refetch organizations BEFORE invalidating other queries
+      // This ensures the sidebar shows the correct org immediately
+      await queryClient.refetchQueries({
+        queryKey: ["organizations"],
+      });
+
+      // Explicitly invalidate all org-scoped queries to prevent stale data
+      // This ensures cached data from the previous org doesn't cause issues
+      await queryClient.invalidateQueries({
+        predicate: (query) => {
+          // Invalidate queries that might be org-scoped
+          const key = query.queryKey[0];
+          return (
+            key === "projects" ||
+            key === "project" ||
+            key === "secrets" ||
+            key === "project-members" ||
+            key === "team-members" ||
+            key === "project-vault-key" ||
+            key === "environment-members" ||
+            key === "invitations"
+          );
+        },
+      });
+
+      // Small delay to ensure queries are invalidated before user interaction
+      await new Promise(resolve => setTimeout(resolve, 100));
+
+      // Navigate away from project page AFTER invalidation (prevents stale data)
+      const isOnProjectPage = pathname.startsWith('/dashboard/projects/');
+
+      if (isOnProjectPage) {
+        router.push('/dashboard');
+      }
+
+      toast.success("Organization switched successfully");
+    } finally {
+      // Always clear loading state, even if error occurs
+      setIsSwitchingOrg(false);
     }
-
-    // Explicitly invalidate all org-scoped queries to prevent stale data
-    // This ensures cached data from the previous org doesn't cause issues
-    await queryClient.invalidateQueries({
-      predicate: (query) => {
-        // Invalidate queries that might be org-scoped
-        const key = query.queryKey[0];
-        return (
-          key === "projects" ||
-          key === "project" ||
-          key === "secrets" ||
-          key === "project-members" ||
-          key === "team-members" ||
-          key === "project-vault-key" ||
-          key === "environment-members" ||
-          key === "invitations"
-        );
-      },
-    });
-
-    // Small delay to ensure queries are invalidated before user interaction
-    await new Promise(resolve => setTimeout(resolve, 100));
-
-    toast.success("Organization switched successfully");
-  };
+  }, [session?.user?.id, queryClient, pathname, router]);
 
   // Set the first/default org on initial load
   useEffect(() => {
@@ -158,6 +183,7 @@ export function OrganizationProvider({ children }: { children: ReactNode }) {
         organizations,
         isLoading,
         switchOrganization,
+        isSwitchingOrg,
       }}
     >
       {children}

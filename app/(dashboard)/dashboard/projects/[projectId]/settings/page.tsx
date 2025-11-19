@@ -1,6 +1,6 @@
 "use client";
 
-import { use, useState, useEffect } from "react";
+import { use, useState, useEffect, useRef } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   Loader2,
@@ -100,7 +100,7 @@ export default function ProjectSettingsPage({
   const { projectId } = use(params);
   const router = useRouter();
   const { data: session } = useSession();
-  const { currentOrganization } = useOrganization();
+  const { currentOrganization, switchOrganization, isSwitchingOrg } = useOrganization();
   const queryClient = useQueryClient();
   const { setBreadcrumb } = useBreadcrumb();
 
@@ -127,6 +127,9 @@ export default function ProjectSettingsPage({
   const [editEnvName, setEditEnvName] = useState("");
   const [editEnvColor, setEditEnvColor] = useState("");
   const [editEnvErrors, setEditEnvErrors] = useState<{ name?: string }>({});
+
+  // Track if project has ever been in a matched state (for history-aware auto-sync)
+  const hasEverMatched = useRef(false);
 
   // Check for pending project key shares and auto-complete
   const { data: pendingShare } = useCheckPendingProjectKeyShare(projectId);
@@ -187,6 +190,41 @@ export default function ProjectSettingsPage({
       setBreadcrumb(projectId, projectData.name);
     }
   }, [projectData, projectId, setBreadcrumb]);
+
+  // Auto-sync org to match project's org (history-aware: only on initial mismatch)
+  useEffect(() => {
+    // Guard: Skip during active org switch
+    if (isSwitchingOrg) {
+      return;
+    }
+
+    if (!projectData?.organizationId || !currentOrganization?.id) {
+      return;
+    }
+
+    const isMatch = projectData.organizationId === currentOrganization.id;
+
+    // Track if we've ever been in a matched state
+    if (isMatch) {
+      if (!hasEverMatched.current) {
+        hasEverMatched.current = true;
+      }
+      return;
+    }
+
+    // Mismatch detected
+    if (!hasEverMatched.current) {
+      // CASE: Never matched before (deep-link/unlock scenario)
+      switchOrganization(projectData.organizationId);
+    }
+    // CASE: Was matched before, now mismatched (user switched away)
+    // Do NOT call switchOrganization here - respect user's manual switch
+  }, [projectData?.organizationId, currentOrganization?.id, switchOrganization, isSwitchingOrg]);
+
+  // Reset hasEverMatched when projectId changes
+  useEffect(() => {
+    hasEverMatched.current = false;
+  }, [projectId]);
 
   // Fetch project members
   const { data: membersData, isLoading: isMembersLoading } =
@@ -580,20 +618,21 @@ export default function ProjectSettingsPage({
                     Basic details about your project
                   </CardDescription>
                 </div>
-                <Dialog
-                  open={isEditDialogOpen}
-                  onOpenChange={setIsEditDialogOpen}
-                >
-                  <DialogTrigger asChild>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={handleOpenEditDialog}
-                    >
-                      <Edit className="mr-2 h-4 w-4" />
-                      Edit
-                    </Button>
-                  </DialogTrigger>
+                {canManageMembers && (
+                  <Dialog
+                    open={isEditDialogOpen}
+                    onOpenChange={setIsEditDialogOpen}
+                  >
+                    <DialogTrigger asChild>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={handleOpenEditDialog}
+                      >
+                        <Edit className="mr-2 h-4 w-4" />
+                        Edit
+                      </Button>
+                    </DialogTrigger>
                   <DialogContent>
                     <DialogHeader>
                       <DialogTitle>Edit Project</DialogTitle>
@@ -668,6 +707,7 @@ export default function ProjectSettingsPage({
                     </DialogFooter>
                   </DialogContent>
                 </Dialog>
+                )}
               </div>
             </CardHeader>
             <CardContent className="space-y-4">
@@ -832,16 +872,17 @@ export default function ProjectSettingsPage({
                 </AlertDescription>
               </Alert>
 
-              <AlertDialog
-                open={isDeleteDialogOpen}
-                onOpenChange={setIsDeleteDialogOpen}
-              >
-                <AlertDialogTrigger asChild>
-                  <Button variant="destructive">
-                    <Trash2 className="mr-2 h-4 w-4" />
-                    Delete Project
-                  </Button>
-                </AlertDialogTrigger>
+              {canManageMembers && (
+                <AlertDialog
+                  open={isDeleteDialogOpen}
+                  onOpenChange={setIsDeleteDialogOpen}
+                >
+                  <AlertDialogTrigger asChild>
+                    <Button variant="destructive">
+                      <Trash2 className="mr-2 h-4 w-4" />
+                      Delete Project
+                    </Button>
+                  </AlertDialogTrigger>
                 <AlertDialogContent>
                   <AlertDialogHeader>
                     <AlertDialogTitle>
@@ -898,6 +939,7 @@ export default function ProjectSettingsPage({
                   </AlertDialogFooter>
                 </AlertDialogContent>
               </AlertDialog>
+              )}
             </CardContent>
           </Card>
         </TabsContent>

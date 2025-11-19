@@ -7,7 +7,7 @@ import { useSession } from "@/lib/auth-client";
 import { useRouter, usePathname } from "next/navigation";
 import { useEffect, useState, useRef } from "react";
 import { isVaultUnlocked } from "@/lib/vault/session";
-import { OrganizationProvider } from "@/contexts/organization-context";
+import { OrganizationProvider, useOrganization } from "@/contexts/organization-context";
 import { BreadcrumbProvider } from "@/contexts/breadcrumb-context";
 import { useRSAKeyPair } from "@/hooks/use-rsa-keypair";
 import { toast } from "sonner";
@@ -137,16 +137,34 @@ export default function DashboardLayout({
   return (
     <BreadcrumbProvider>
       <OrganizationProvider>
-        <SidebarProvider>
-          <AppSidebar />
-          <SidebarInset>
-            <DashboardHeader />
-            <div className="flex flex-1 flex-col">
-              <main className="flex-1 overflow-auto">{children}</main>
-            </div>
-          </SidebarInset>
-        </SidebarProvider>
+        <DashboardLayoutContent>{children}</DashboardLayoutContent>
       </OrganizationProvider>
     </BreadcrumbProvider>
+  );
+}
+
+function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
+  const { isSwitchingOrg } = useOrganization();
+
+  return (
+    <SidebarProvider>
+      <AppSidebar />
+      <SidebarInset>
+        <DashboardHeader />
+        <div className="flex flex-1 flex-col">
+          <main className="flex-1 overflow-auto relative">
+            {isSwitchingOrg && (
+              <div className="absolute inset-0 bg-background/80 backdrop-blur-sm z-50 flex items-center justify-center">
+                <div className="flex flex-col items-center gap-3">
+                  <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
+                  <p className="text-sm text-muted-foreground">Switching organization...</p>
+                </div>
+              </div>
+            )}
+            {children}
+          </main>
+        </div>
+      </SidebarInset>
+    </SidebarProvider>
   );
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { Loader2, Plus, Upload, RefreshCw, ArrowLeft } from "lucide-react";
@@ -63,7 +63,7 @@ export default function ProjectDetailPage() {
   const queryClient = useQueryClient();
   const { setBreadcrumb } = useBreadcrumb();
   const { data: session } = useSession();
-  const { currentOrganization } = useOrganization();
+  const { currentOrganization, switchOrganization, isSwitchingOrg } = useOrganization();
   const projectId = params.projectId as string;
   const [selectedEnvId, setSelectedEnvId] = useState<string | null>(null);
   const [showCreateModal, setShowCreateModal] = useState(false);
@@ -76,6 +76,9 @@ export default function ProjectDetailPage() {
     key: string;
     environmentId: string;
   } | null>(null);
+
+  // Track if project has ever been in a matched state (for history-aware auto-sync)
+  const hasEverMatched = useRef(false);
 
   // Helper to get placeholder project data from cache
   const getPlaceholderProject = (): Project | undefined => {
@@ -131,6 +134,41 @@ export default function ProjectDetailPage() {
       setBreadcrumb(projectId, project.name);
     }
   }, [project, projectId, setBreadcrumb]);
+
+  // Auto-sync org to match project's org (history-aware: only on initial mismatch)
+  useEffect(() => {
+    // Guard: Skip during active org switch
+    if (isSwitchingOrg) {
+      return;
+    }
+
+    if (!project?.organizationId || !currentOrganization?.id) {
+      return;
+    }
+
+    const isMatch = project.organizationId === currentOrganization.id;
+
+    // Track if we've ever been in a matched state
+    if (isMatch) {
+      if (!hasEverMatched.current) {
+        hasEverMatched.current = true;
+      }
+      return;
+    }
+
+    // Mismatch detected
+    if (!hasEverMatched.current) {
+      // CASE: Never matched before (deep-link/unlock scenario)
+      switchOrganization(project.organizationId);
+    }
+    // CASE: Was matched before, now mismatched (user switched away)
+    // Do NOT call switchOrganization here - respect user's manual switch
+  }, [project?.organizationId, currentOrganization?.id, switchOrganization, isSwitchingOrg]);
+
+  // Reset hasEverMatched when projectId changes
+  useEffect(() => {
+    hasEverMatched.current = false;
+  }, [projectId]);
 
   const environments = project?.environments || [];
 
