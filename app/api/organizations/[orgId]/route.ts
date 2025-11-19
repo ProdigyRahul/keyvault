@@ -4,7 +4,11 @@ import prisma from "@/lib/db";
 import { z } from "zod";
 
 const orgNameSchema = z.object({
-  name: z.string().min(3, "Name must be at least 3 characters").max(50, "Name must be at most 50 characters").trim(),
+  name: z
+    .string()
+    .min(3, "Name must be at least 3 characters")
+    .max(50, "Name must be at most 50 characters")
+    .trim(),
 });
 
 interface RouteContext {
@@ -32,7 +36,10 @@ export async function GET(request: NextRequest, context: RouteContext) {
       where: {
         id: orgId,
         members: {
-          some: { userId: session.user.id },
+          some: {
+            userId: session.user.id,
+            deletedAt: null,
+          },
         },
       },
       select: {
@@ -51,7 +58,7 @@ export async function GET(request: NextRequest, context: RouteContext) {
           },
         },
         members: {
-          where: { userId: session.user.id },
+          where: { userId: session.user.id, deletedAt: null },
           select: { role: true },
         },
         projects: {
@@ -60,7 +67,11 @@ export async function GET(request: NextRequest, context: RouteContext) {
         },
         _count: {
           select: {
-            members: true,
+            members: {
+              where: {
+                deletedAt: null,
+              },
+            },
           },
         },
       },
@@ -109,12 +120,12 @@ export async function PUT(request: NextRequest, context: RouteContext) {
 
     // Validate name
     const validation = orgNameSchema.safeParse({ name: body.name });
-    
+
     if (!validation.success) {
       return NextResponse.json(
-        { 
-          error: "Validation failed", 
-          details: validation.error.format() 
+        {
+          error: "Validation failed",
+          details: validation.error.format(),
         },
         { status: 400 }
       );
@@ -125,6 +136,7 @@ export async function PUT(request: NextRequest, context: RouteContext) {
       where: {
         organizationId: orgId,
         userId: session.user.id,
+        deletedAt: null,
         role: {
           in: ["OWNER", "ADMIN"],
         },

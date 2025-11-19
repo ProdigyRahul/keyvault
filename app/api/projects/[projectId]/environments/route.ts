@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import prisma from "@/lib/db";
+import { getOrgRole } from "@/lib/rbac";
 
 interface RouteContext {
   params: Promise<{
@@ -32,14 +33,36 @@ export async function GET(request: NextRequest, context: RouteContext) {
           },
         },
       },
+      select: {
+        id: true,
+        organizationId: true,
+      },
     });
 
     if (!project) {
       return NextResponse.json({ error: "Access denied" }, { status: 403 });
     }
 
+    // Check if user is org OWNER/ADMIN
+    const orgRole = await getOrgRole(session.user.id, project.organizationId);
+    const isOrgAdmin = orgRole === "OWNER" || orgRole === "ADMIN";
+
+    // SECURE BY DEFAULT: Show environments based on explicit grants
+    // Exception: Org OWNER/ADMIN can see all environments for management
     const environments = await prisma.environment.findMany({
-      where: { projectId },
+      where: {
+        projectId,
+        ...(isOrgAdmin
+          ? {} // Show all environments to org admins
+          : {
+              // Show only environments with explicit access
+              environmentMembers: {
+                some: {
+                  userId: session.user.id,
+                },
+              },
+            }),
+      },
       select: {
         id: true,
         name: true,

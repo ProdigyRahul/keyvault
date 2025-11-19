@@ -36,7 +36,7 @@ import {
 } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
 import { parseEnvFile } from "@/lib/secrets/env-parser";
-import { unwrapProjectVaultKey } from "@/lib/projects/crypto";
+import { useProjectVaultKey } from "@/hooks/use-project-vault-key";
 import { encryptSecret } from "@/lib/secrets/crypto";
 import { cn } from "@/lib/utils";
 
@@ -75,6 +75,7 @@ export function ImportEnvModal({
   defaultEnvironmentId,
 }: ImportEnvModalProps) {
   const queryClient = useQueryClient();
+  const { data: projectVaultKey } = useProjectVaultKey(projectId);
   const [isProcessing, setIsProcessing] = useState(false);
   const [parsedSecrets, setParsedSecrets] = useState<ParsedSecret[]>([]);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
@@ -194,31 +195,11 @@ export function ImportEnvModal({
     setIsProcessing(true);
 
     try {
-      // Get org vault key from sessionStorage
-      const orgVaultKey = sessionStorage.getItem(
-        `keyvault-org-vault-key-${organizationId}`,
-      );
-
-      if (!orgVaultKey) {
-        toast.error("Organization vault not unlocked");
+      // Check if project vault key is available
+      if (!projectVaultKey) {
+        toast.error("Project vault key not available");
         return;
       }
-
-      // Fetch project to get wrapped vault key
-      const projectRes = await fetch(`/api/projects/${projectId}`);
-      if (!projectRes.ok) {
-        throw new Error("Failed to fetch project");
-      }
-      const project = await projectRes.json();
-
-      // Unwrap project vault key
-      const projectVaultKey = await unwrapProjectVaultKey(
-        project.wrappedProjectVaultKey,
-        project.wrappedProjectVaultKeyIV,
-        orgVaultKey,
-        organizationId,
-        projectId,
-      );
 
       // Encrypt all secrets
       const encryptedSecrets = await Promise.all(

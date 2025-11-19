@@ -23,19 +23,43 @@ export default function DashboardPage() {
     router.push('/sign-in');
   };
 
+  // Extract first name from full name
+  const getFirstName = (fullName: string | undefined) => {
+    if (!fullName) return null;
+    return fullName.split(' ')[0];
+  };
+
+  // Get display name (first name or email username)
+  const getDisplayName = () => {
+    const firstName = getFirstName(session?.user?.name);
+    if (firstName) return firstName;
+    
+    // Fallback to email username if no name
+    const email = session?.user?.email;
+    if (email) {
+      const username = email.split('@')[0];
+      // Capitalize first letter
+      return username.charAt(0).toUpperCase() + username.slice(1);
+    }
+    
+    return 'there';
+  };
+
   // No session (should not happen due to layout, but defensive)
   if (!session?.user) {
     return null;
   }
 
   return (
-    <div className="container mx-auto py-8 px-4">
+    <div className="flex flex-1 flex-col gap-6 p-4 md:p-6">
       {/* Header */}
-      <div className="mb-8 flex items-center justify-between">
+      <div className="flex items-center justify-between mb-6">
         <div>
-          <h1 className="text-3xl font-bold">Dashboard</h1>
+          <h1 className="text-3xl font-bold">
+            Welcome back, {getDisplayName()}
+          </h1>
           <p className="text-muted-foreground mt-1">
-            Welcome back, {session.user.name || session.user.email}
+            Here's what's happening with your secrets
           </p>
         </div>
         <Button variant="outline" onClick={handleSignOut}>

@@ -2,6 +2,12 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import prisma from "@/lib/db";
 import { z } from "zod";
+import {
+  canAccessProject,
+  canWriteToProject,
+  assertEnvironmentReadPermission,
+  assertEnvironmentWritePermission,
+} from "@/lib/rbac";
 
 const createSecretSchema = z.object({
   id: z.string().min(20).max(32).regex(/^[a-z0-9]+$/), // Client-generated CUID2 for AAD binding
@@ -36,16 +42,32 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    // Check user has access to project
-    const project = await prisma.project.findFirst({
-      where: {
-        id: projectId,
-        organization: {
-          members: {
-            some: { userId: session.user.id },
-          },
+    // Require environmentId for security (prevent listing all secrets across environments)
+    if (!environmentId) {
+      return NextResponse.json(
+        {
+          error: "environmentId is required",
+          hint: "Specify which environment's secrets you want to access",
         },
-      },
+        { status: 400 }
+      );
+    }
+
+    // Check user has access to project (enforces project-level RBAC)
+    const hasAccess = await canAccessProject(session.user.id, projectId);
+
+    if (!hasAccess) {
+      return NextResponse.json(
+        { error: "Access denied: No project access" },
+        { status: 403 }
+      );
+    }
+
+    // Check user has read access to environment (throws 403 if denied)
+    await assertEnvironmentReadPermission(session.user.id, environmentId);
+
+    const project = await prisma.project.findUnique({
+      where: { id: projectId },
       select: {
         id: true,
         wrappedProjectVaultKey: true,
@@ -54,7 +76,7 @@ export async function GET(request: NextRequest) {
     });
 
     if (!project) {
-      return NextResponse.json({ error: "Access denied" }, { status: 403 });
+      return NextResponse.json({ error: "Project not found" }, { status: 404 });
     }
 
     // Lightweight response for conflict detection
@@ -116,7 +138,15 @@ export async function GET(request: NextRequest) {
         wrappedProjectVaultKeyIV: project.wrappedProjectVaultKeyIV,
       },
     });
-  } catch (error) {
+  } catch (error: any) {
+    // Handle permission errors (403) from assertion helpers
+    if (error.status === 403) {
+      return NextResponse.json(
+        { error: error.message, reason: error.reason },
+        { status: 403 }
+      );
+    }
+
     console.error("Get secrets error:", error);
     return NextResponse.json(
       { error: "Failed to fetch secrets" },
@@ -149,23 +179,25 @@ export async function POST(request: NextRequest) {
 
     const data = validation.data;
 
-    // Check user has access to project
-    const project = await prisma.project.findFirst({
-      where: {
-        id: data.projectId,
-        organization: {
-          members: {
-            some: { userId: session.user.id },
-          },
-        },
-      },
+    // Check user has write access to project (enforces project-level RBAC)
+    const canWrite = await canWriteToProject(session.user.id, data.projectId);
+
+    if (!canWrite) {
+      return NextResponse.json(
+        { error: "Access denied: No write access to project" },
+        { status: 403 }
+      );
+    }
+
+    // Check user has write access to environment (throws 403 if denied)
+    await assertEnvironmentWritePermission(session.user.id, data.environmentId);
+
+    const project = await prisma.project.findUnique({
+      where: { id: data.projectId },
     });
 
     if (!project) {
-      return NextResponse.json(
-        { error: "Project not found or access denied" },
-        { status: 403 }
-      );
+      return NextResponse.json({ error: "Project not found" }, { status: 404 });
     }
 
     // Validate environment belongs to this project
@@ -234,7 +266,15 @@ export async function POST(request: NextRequest) {
       // Re-throw other errors to outer catch
       throw createError;
     }
-  } catch (error) {
+  } catch (error: any) {
+    // Handle permission errors (403) from assertion helpers
+    if (error.status === 403) {
+      return NextResponse.json(
+        { error: error.message, reason: error.reason },
+        { status: 403 }
+      );
+    }
+
     console.error("Create secret error:", error);
     return NextResponse.json(
       { error: "Failed to create secret" },

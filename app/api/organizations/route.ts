@@ -27,6 +27,7 @@ export async function GET(request: NextRequest) {
         members: {
           some: {
             userId: session.user.id,
+            deletedAt: null,
           },
         },
       },
@@ -36,7 +37,7 @@ export async function GET(request: NextRequest) {
         ownerId: true,
         createdAt: true,
         members: {
-          where: { userId: session.user.id },
+          where: { userId: session.user.id, deletedAt: null },
           select: { role: true },
         },
         projects: {
@@ -45,7 +46,11 @@ export async function GET(request: NextRequest) {
         },
         _count: {
           select: {
-            members: true,
+            members: {
+              where: {
+                deletedAt: null,
+              },
+            },
           },
         },
       },

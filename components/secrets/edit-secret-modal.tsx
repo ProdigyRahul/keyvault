@@ -35,7 +35,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
-import { unwrapProjectVaultKey } from "@/lib/projects/crypto";
+import { useProjectVaultKey } from "@/hooks/use-project-vault-key";
 import { encryptSecret, decryptSecret } from "@/lib/secrets/crypto";
 
 const formSchema = z.object({
@@ -78,6 +78,7 @@ export function EditSecretModal({
   environments,
 }: EditSecretModalProps) {
   const queryClient = useQueryClient();
+  const { data: projectVaultKey } = useProjectVaultKey(projectId);
   const [isProcessing, setIsProcessing] = useState(false);
   const [isDecrypting, setIsDecrypting] = useState(false);
 
@@ -92,36 +93,11 @@ export function EditSecretModal({
   // Decrypt and populate form when secret changes
   useEffect(() => {
     const decryptAndPopulate = async () => {
-      if (!secret || !open) return;
+      // Early return if key not loaded yet (not an error state)
+      if (!secret || !open || !projectVaultKey) return;
 
       setIsDecrypting(true);
       try {
-        // Get org vault key from sessionStorage
-        const orgVaultKey = sessionStorage.getItem(
-          `keyvault-org-vault-key-${organizationId}`
-        );
-
-        if (!orgVaultKey) {
-          toast.error("Organization vault not unlocked");
-          return;
-        }
-
-        // Fetch project to get wrapped vault key
-        const projectRes = await fetch(`/api/projects/${projectId}`);
-        if (!projectRes.ok) {
-          throw new Error("Failed to fetch project");
-        }
-        const project = await projectRes.json();
-
-        // Unwrap project vault key
-        const projectVaultKey = await unwrapProjectVaultKey(
-          project.wrappedProjectVaultKey,
-          project.wrappedProjectVaultKeyIV,
-          orgVaultKey,
-          organizationId,
-          projectId
-        );
-
         // Decrypt the secret value
         const plaintext = await decryptSecret(
           secret.encryptedValue,
@@ -150,7 +126,7 @@ export function EditSecretModal({
     };
 
     decryptAndPopulate();
-  }, [secret, open, organizationId, projectId, form, onOpenChange]);
+  }, [secret, open, projectVaultKey, organizationId, projectId, form, onOpenChange]);
 
   const updateSecretMutation = useMutation({
     mutationFn: async (data: {
@@ -193,31 +169,11 @@ export function EditSecretModal({
     setIsProcessing(true);
 
     try {
-      // Get org vault key from sessionStorage
-      const orgVaultKey = sessionStorage.getItem(
-        `keyvault-org-vault-key-${organizationId}`
-      );
-
-      if (!orgVaultKey) {
-        toast.error("Organization vault not unlocked");
+      // Check if project vault key is available
+      if (!projectVaultKey) {
+        toast.error("Project vault key not available");
         return;
       }
-
-      // Fetch project to get wrapped vault key
-      const projectRes = await fetch(`/api/projects/${projectId}`);
-      if (!projectRes.ok) {
-        throw new Error("Failed to fetch project");
-      }
-      const project = await projectRes.json();
-
-      // Unwrap project vault key
-      const projectVaultKey = await unwrapProjectVaultKey(
-        project.wrappedProjectVaultKey,
-        project.wrappedProjectVaultKeyIV,
-        orgVaultKey,
-        organizationId,
-        projectId
-      );
 
       // Encrypt the secret value with new environment ID
       const { encryptedValue, encryptedValueIV } = await encryptSecret(

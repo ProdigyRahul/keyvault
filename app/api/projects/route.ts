@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import prisma from "@/lib/db";
 import { z } from "zod";
+import { canAccessProject, getAccessibleEnvironmentIds } from "@/lib/rbac";
 
 const createProjectSchema = z.object({
   id: z.string().min(1), // Client-generated ID for AAD binding (CUID v2)
@@ -10,6 +11,7 @@ const createProjectSchema = z.object({
   description: z.string().max(200).optional(),
   wrappedProjectVaultKey: z.string(),
   wrappedProjectVaultKeyIV: z.string(),
+  kdfSalt: z.string().optional(), // For stale session validation
   environments: z
     .array(
       z.object({
@@ -50,6 +52,7 @@ export async function GET(request: NextRequest) {
           organizationId,
           userId: session.user.id,
         },
+        deletedAt: null,
       },
     });
 
@@ -98,7 +101,41 @@ export async function GET(request: NextRequest) {
       },
     });
 
-    return NextResponse.json({ projects });
+    // Filter projects based on RBAC (project-level + environment-level access control)
+    const accessibleProjects = await Promise.all(
+      projects.map(async (project) => {
+        // Check project-level access first
+        const hasAccess = await canAccessProject(session.user.id, project.id);
+        if (!hasAccess) return null;
+
+        // Get environment IDs this user can access for this project
+        const accessibleEnvIds = await getAccessibleEnvironmentIds(
+          session.user.id,
+          project.id
+        );
+
+        // Filter environments to only those the user can access
+        const filteredEnvs = project.environments.filter((env) =>
+          accessibleEnvIds.includes(env.id)
+        );
+
+        // Return project with filtered environments and updated count
+        return {
+          ...project,
+          environments: filteredEnvs,
+          _count: {
+            ...project._count,
+            environments: filteredEnvs.length, // Update count to match filtered envs
+          },
+        };
+      })
+    );
+
+    const filteredProjects = accessibleProjects.filter(
+      (p): p is NonNullable<typeof p> => p !== null
+    );
+
+    return NextResponse.json({ projects: filteredProjects });
   } catch (error) {
     console.error("Get projects error:", error);
     return NextResponse.json(
@@ -139,6 +176,7 @@ export async function POST(request: NextRequest) {
           organizationId: data.organizationId,
           userId: session.user.id,
         },
+        deletedAt: null,
       },
     });
 
@@ -170,6 +208,17 @@ export async function POST(request: NextRequest) {
           color: env.color,
           projectId: newProject.id,
         })),
+      });
+
+      // Auto-create ProjectMember for creator with ADMIN role
+      // This activates "restriction mode" - only explicit members can access
+      // New team members will see ZERO projects until explicitly added
+      await tx.projectMember.create({
+        data: {
+          projectId: newProject.id,
+          userId: session.user.id,
+          role: "ADMIN",
+        },
       });
 
       return newProject;

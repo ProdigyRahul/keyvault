@@ -18,6 +18,7 @@ import {
 } from '@/components/ui/tooltip';
 import { PasswordInput } from '@/components/ui/password-input';
 import { PasswordStrengthMeter } from '@/components/onboarding/password-strength-meter';
+import { setVaultUnlocked } from '@/lib/vault/session';
 import { validatePassword } from '@/lib/crypto/utils';
 import { toast } from 'sonner';
 import { Info, Loader2 } from 'lucide-react';
@@ -134,8 +135,8 @@ export default function MasterPasswordPage() {
       // Store recovery key in sessionStorage to display in next step
       sessionStorage.setItem('onboarding-recovery-key', response.recoveryKey);
 
-      // Store plaintext vault key in sessionStorage for onboarding completion
-      sessionStorage.setItem("keyvault-vault-key", response.vaultKey);
+      // Store plaintext vault key and salt in sessionStorage for onboarding completion
+      setVaultUnlocked(response.vaultKey, response.kdfSalt);
 
       // Navigate to Step 3: Recovery Key Display
       router.push('/onboarding/recovery-key');

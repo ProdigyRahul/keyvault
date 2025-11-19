@@ -23,12 +23,12 @@ function UnlockPageContent() {
   const { data: session, isPending } = useSession();
   const router = useRouter();
   const searchParams = useSearchParams();
-  
+
   // Sanitize redirectTo to prevent open redirect attacks
   const redirectToParam = searchParams.get('redirectTo');
-  const redirectTo = 
-    redirectToParam && 
-    redirectToParam.startsWith('/') && 
+  const redirectTo =
+    redirectToParam &&
+    redirectToParam.startsWith('/') &&
     !redirectToParam.startsWith('//') &&
     !redirectToParam.includes('://') // Block protocol-relative URLs
       ? redirectToParam
@@ -131,8 +131,42 @@ function UnlockPageContent() {
         }, 30000);
       });
 
-      // Success! Store vault key in SessionStorage
-      setVaultUnlocked(response.vaultKey);
+      // Success! Store vault key and salt in SessionStorage
+      setVaultUnlocked(response.vaultKey, keyData.kdfSalt);
+
+      // Fetch and unwrap all org vault keys
+      try {
+        const orgKeysResponse = await fetch('/api/users/me/crypto');
+        if (orgKeysResponse.ok) {
+          const orgKeysData = await orgKeysResponse.json();
+
+          // Unwrap each org vault key and store in sessionStorage
+          if (orgKeysData.orgKeys && Array.isArray(orgKeysData.orgKeys)) {
+            const { unwrapOrgVaultKey } = await import('@/lib/organizations/crypto');
+
+            for (const orgKey of orgKeysData.orgKeys) {
+              try {
+                const unwrappedOrgKey = await unwrapOrgVaultKey(
+                  orgKey.wrappedVaultKey,
+                  orgKey.wrappedKeyIV,
+                  response.vaultKey,
+                  session.user.id
+                );
+
+                sessionStorage.setItem(
+                  `keyvault-org-vault-key-${orgKey.organizationId}`,
+                  unwrappedOrgKey
+                );
+              } catch (orgError) {
+                console.error(`Failed to unwrap org key for ${orgKey.organizationId}:`, orgError);
+              }
+            }
+          }
+        }
+      } catch (orgKeysError) {
+        console.error('Failed to fetch org keys:', orgKeysError);
+        // Non-fatal - user can still proceed
+      }
 
       // Notify server of successful unlock
       await fetch('/api/vault/unlock-success', { method: 'POST' });

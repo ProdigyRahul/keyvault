@@ -29,7 +29,6 @@ export function OrganizationSwitcher() {
     organizations,
     isLoading,
     switchOrganization,
-    isUnlocking,
   } = useOrganization();
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [showSettingsModal, setShowSettingsModal] = useState(false);
@@ -86,7 +85,6 @@ export function OrganizationSwitcher() {
                 <DropdownMenuItem
                   key={org.id}
                   onClick={() => switchOrganization(org.id)}
-                  disabled={isUnlocking}
                   className="gap-2 p-2"
                 >
                   <div className="flex size-6 items-center justify-center rounded-sm border">

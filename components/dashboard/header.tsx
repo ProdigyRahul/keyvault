@@ -13,10 +13,17 @@ import {
 } from "@/components/ui/breadcrumb";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { useBreadcrumb } from "@/contexts/breadcrumb-context";
+import { InviteNotifications } from "./invite-notifications";
 
 export function DashboardHeader() {
   const pathname = usePathname();
   const { getBreadcrumb } = useBreadcrumb();
+
+  // Helper to detect CUID-like ID segments
+  const isCuidLikeSegment = (segment: string): boolean => {
+    // CUIDs are typically 25 chars, alphanumeric, lowercase-heavy
+    return segment.length > 20 && /^[a-z0-9]+$/i.test(segment);
+  };
 
   // Generate breadcrumb items from pathname
   const generateBreadcrumbs = () => {
@@ -35,7 +42,11 @@ export function DashboardHeader() {
 
       // Check for custom breadcrumb label, otherwise capitalize the path segment
       const customLabel = getBreadcrumb(paths[i]);
-      const label = customLabel || (paths[i].charAt(0).toUpperCase() + paths[i].slice(1));
+      const label = customLabel || (
+        isCuidLikeSegment(paths[i])
+          ? "Loading..."
+          : paths[i].charAt(0).toUpperCase() + paths[i].slice(1)
+      );
 
       // Don't make the last item a link
       if (i === paths.length - 1) {
@@ -52,7 +63,7 @@ export function DashboardHeader() {
 
   return (
     <header className="flex h-16 shrink-0 items-center gap-2 border-b transition-[width,height] ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:h-14">
-      <div className="flex w-full items-center justify-between gap-2 px-6">
+      <div className="flex w-full items-center justify-between gap-2 px-4">
         <div className="flex items-center gap-2">
           <SidebarTrigger className="-ml-1" />
           <Separator
@@ -78,7 +89,10 @@ export function DashboardHeader() {
             </BreadcrumbList>
           </Breadcrumb>
         </div>
-        <ThemeToggle />
+        <div className="flex items-center gap-2">
+          <InviteNotifications />
+          <ThemeToggle />
+        </div>
       </div>
     </header>
   );

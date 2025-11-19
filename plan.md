@@ -361,20 +361,20 @@ PBKDF2 mainly
 
 #### Goals:
 
-- [ ] Create organization flow
-- [ ] Create project + environment
-- [ ] Store first encrypted secret
-- [ ] View secret list
+- [x] Create organization flow
+- [x] Create project + environment
+- [x] Store first encrypted secret
+- [x] View secret list
 
 **Success Criteria:**
 
-- [ ] User can create organization
-- [ ] User can add first encrypted secret
-- [ ] Secret is encrypted client-side before sending
-- [ ] Server never sees plaintext (verify in network tab)
-- [ ] User can view list of secrets (values masked)
-- [ ] User can reveal secret value (decrypts locally)
-- [ ] User can copy secret to clipboard
+- [x] User can create organization
+- [x] User can add first encrypted secret
+- [x] Secret is encrypted client-side before sending
+- [x] Server never sees plaintext (verify in network tab)
+- [x] User can view list of secrets (values masked)
+- [x] User can reveal secret value (decrypts locally)
+- [x] User can copy secret to clipboard
 
 ---
 

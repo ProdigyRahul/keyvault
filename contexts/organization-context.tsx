@@ -1,11 +1,19 @@
 "use client";
 
-import { createContext, useContext, useState, useEffect, ReactNode } from "react";
+import {
+  createContext,
+  useContext,
+  useState,
+  useEffect,
+  useCallback,
+  ReactNode,
+} from "react";
 import { useSession } from "@/lib/auth-client";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useRouter, usePathname } from "next/navigation";
 import { isVaultUnlocked } from "@/lib/vault/session";
-import { unwrapOrgVaultKey } from "@/lib/organizations/crypto";
 import { toast } from "sonner";
+import { useOrgVaultKeySync, syncOrgVaultKey } from "@/hooks/use-org-vault-key-sync";
 
 interface Organization {
   id: string;
@@ -22,10 +30,11 @@ interface Organization {
 
 interface OrganizationContextType {
   currentOrganization: Organization | null;
+  currentOrgId: string | null;
   organizations: Organization[];
   isLoading: boolean;
   switchOrganization: (orgId: string) => Promise<void>;
-  isUnlocking: boolean;
+  isSwitchingOrg: boolean;
 }
 
 const OrganizationContext = createContext<OrganizationContextType | undefined>(
@@ -34,8 +43,11 @@ const OrganizationContext = createContext<OrganizationContextType | undefined>(
 
 export function OrganizationProvider({ children }: { children: ReactNode }) {
   const { data: session } = useSession();
+  const queryClient = useQueryClient();
+  const router = useRouter();
+  const pathname = usePathname();
   const [currentOrgId, setCurrentOrgId] = useState<string | null>(null);
-  const [isUnlocking, setIsUnlocking] = useState(false);
+  const [isSwitchingOrg, setIsSwitchingOrg] = useState(false);
 
   // Fetch user's organizations
   const { data, isLoading } = useQuery<{ organizations: Organization[] }>({
@@ -51,84 +63,127 @@ export function OrganizationProvider({ children }: { children: ReactNode }) {
   const currentOrganization =
     organizations.find((org) => org.id === currentOrgId) || organizations[0] || null;
 
-  // Unlock org vault key by unwrapping it
-  const unlockOrgVaultKey = async (orgId: string): Promise<void> => {
-    if (!session?.user?.id) {
-      toast.error("User session not found");
-      throw new Error("User session not found");
-    }
+  // Automatically sync missing org vault keys into sessionStorage
+  // This ensures that if a user joins a new org mid-session, they can access projects immediately
+  const orgIds = organizations.map(org => org.id);
+  useOrgVaultKeySync(orgIds, session?.user?.id);
 
-    // Check if vault is unlocked first - don't show error if not
-    // The unlock modal will handle prompting the user
-    if (!isVaultUnlocked()) {
-      return;
-    }
+  const setActiveOrg = (orgId: string | null) => {
+    setCurrentOrgId(orgId);
 
-    setIsUnlocking(true);
+    if (typeof window === "undefined") return;
+
+    const storageKey = "keyvault-current-org-id";
+    if (orgId) {
+      sessionStorage.setItem(storageKey, orgId);
+    } else {
+      sessionStorage.removeItem(storageKey);
+    }
+  };
+
+  // Note: Org vault removed - now using per-project user vault keys
+
+  // Switch organization (update context and refetch queries)
+  const switchOrganization = useCallback(async (orgId: string): Promise<void> => {
+    setIsSwitchingOrg(true);
+
     try {
-      // Get personal vault key from sessionStorage
-      const personalVaultKey = sessionStorage.getItem("keyvault-vault-key");
+      // Update active organization immediately so React Query keys react to it
+      setActiveOrg(orgId);
 
-      if (!personalVaultKey) {
-        // Silently return - user will unlock vault on first login
-        return;
+      // Sync org vault key immediately for better UX
+      // This ensures projects in the new org are accessible right away
+
+      if (session?.user?.id) {
+        try {
+          await syncOrgVaultKey(orgId, session.user.id);
+        } catch (error) {
+          console.error("[OrganizationContext] Failed to sync org vault key:", {
+            orgId,
+            userId: session.user.id,
+            error: error instanceof Error ? error.message : String(error),
+          });
+          toast.error("Failed to sync organization keys. Some data may be unavailable.");
+          // Don't rethrow - allow org switch to continue
+        }
       }
 
-      // Fetch organization with wrapped vault key
-      const orgRes = await fetch(`/api/organizations/${orgId}`);
-      if (!orgRes.ok) {
-        throw new Error("Failed to fetch organization vault key");
+      // CRITICAL FIX: Refetch organizations BEFORE invalidating other queries
+      // This ensures the sidebar shows the correct org immediately
+      await queryClient.refetchQueries({
+        queryKey: ["organizations"],
+      });
+
+      // Explicitly invalidate all org-scoped queries to prevent stale data
+      // This ensures cached data from the previous org doesn't cause issues
+      await queryClient.invalidateQueries({
+        predicate: (query) => {
+          // Invalidate queries that might be org-scoped
+          const key = query.queryKey[0];
+          return (
+            key === "projects" ||
+            key === "project" ||
+            key === "secrets" ||
+            key === "project-members" ||
+            key === "team-members" ||
+            key === "project-vault-key" ||
+            key === "environment-members" ||
+            key === "invitations"
+          );
+        },
+      });
+
+      // Small delay to ensure queries are invalidated before user interaction
+      await new Promise(resolve => setTimeout(resolve, 100));
+
+      // Navigate away from project page AFTER invalidation (prevents stale data)
+      const isOnProjectPage = pathname.startsWith('/dashboard/projects/');
+
+      if (isOnProjectPage) {
+        router.push('/dashboard');
       }
-      const orgData = await orgRes.json();
 
-      // Unwrap org vault key
-      const orgVaultKey = await unwrapOrgVaultKey(
-        orgData.vaultKey.wrappedVaultKey,
-        orgData.vaultKey.wrappedKeyIV,
-        personalVaultKey,
-        session.user.id
-      );
-
-      // Store org vault key in sessionStorage
-      sessionStorage.setItem(`keyvault-org-vault-key-${orgId}`, orgVaultKey);
-
-      // Update current org
-      setCurrentOrgId(orgId);
-    } catch (error) {
-      console.error("Error unlocking org vault:", error);
-      toast.error("Failed to unlock organization vault");
-      throw error;
+      toast.success("Organization switched successfully");
     } finally {
-      setIsUnlocking(false);
+      // Always clear loading state, even if error occurs
+      setIsSwitchingOrg(false);
     }
-  };
+  }, [session?.user?.id, queryClient, pathname, router]);
 
-  // Switch organization (unlock new org vault)
-  const switchOrganization = async (orgId: string): Promise<void> => {
-    await unlockOrgVaultKey(orgId);
-  };
-
-  // Unlock the first/default org on initial load
+  // Set the first/default org on initial load
   useEffect(() => {
-    if (organizations.length > 0 && !currentOrgId && session?.user?.id) {
-      // Only unlock if vault is already unlocked
-      if (isVaultUnlocked()) {
-        const firstOrg = organizations[0];
-        unlockOrgVaultKey(firstOrg.id).catch((error) => {
-          console.error("Failed to unlock default organization:", error);
-        });
+    if (!session?.user?.id) return;
+    if (organizations.length === 0) return;
+    if (currentOrgId) return;
+
+    // Prefer previously selected org from sessionStorage when available
+    let initialOrgId: string | null = null;
+
+    if (typeof window !== "undefined") {
+      const storedOrgId = sessionStorage.getItem("keyvault-current-org-id");
+      if (storedOrgId && organizations.some((org) => org.id === storedOrgId)) {
+        initialOrgId = storedOrgId;
       }
     }
+
+    if (!initialOrgId) {
+      initialOrgId = organizations[0]?.id ?? null;
+    }
+
+    if (!initialOrgId) return;
+
+    setActiveOrg(initialOrgId);
   }, [organizations, currentOrgId, session?.user?.id]);
 
   return (
     <OrganizationContext.Provider
       value={{
         currentOrganization,
+        currentOrgId,
         organizations,
         isLoading,
         switchOrganization,
-        isUnlocking,
+        isSwitchingOrg,
       }}
     >
       {children}

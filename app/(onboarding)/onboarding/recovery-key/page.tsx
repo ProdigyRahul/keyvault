@@ -14,7 +14,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { downloadRecoveryKey } from '@/lib/crypto/utils';
 import { clearAllOnboardingData } from '@/lib/onboarding/storage';
-import { lockVault } from '@/lib/vault/session';
+import { lockVault, getVaultSalt } from '@/lib/vault/session';
 import { toast } from 'sonner';
 import { Copy, Download, AlertTriangle, Loader2, Check } from 'lucide-react';
 import { generateOrgVaultKey } from '@/lib/organizations/crypto';
@@ -156,10 +156,14 @@ export default function RecoveryKeyPage() {
         // Create "My First Project" with Development environment
         try {
           const projectId = createId();
+          // Use personal vault key (modern 2-layer architecture)
+          if (!personalVaultKey) {
+            throw new Error("Personal vault key not found in session");
+          }
           const { wrappedProjectVaultKey, wrappedProjectVaultKeyIV } =
             await generateProjectVaultKey(
-              orgVaultKey,
-              orgData.organization.id,
+              personalVaultKey,
+              session.user.id,
               projectId
             );
 
@@ -174,6 +178,7 @@ export default function RecoveryKeyPage() {
               environments: [{ name: 'Development', color: '#3b82f6' }],
               wrappedProjectVaultKey,
               wrappedProjectVaultKeyIV,
+              kdfSalt: getVaultSalt(), // Add for server validation
             }),
           });
 
