@@ -303,18 +303,7 @@ export async function getEnvironmentRole(
   projectRole: ProjectRole | null;
   orgRole: OrganizationRole | null;
 }> {
-  // Check if user is an environment member
-  const envMember = await prisma.environmentMember.findUnique({
-    where: {
-      environmentId_userId: {
-        environmentId,
-        userId,
-      },
-    },
-    select: { role: true },
-  });
-
-  // Get environment's project
+  // Get environment's project first
   const environment = await prisma.environment.findUnique({
     where: { id: environmentId },
     select: { projectId: true },
@@ -329,39 +318,38 @@ export async function getEnvironmentRole(
     environment.projectId
   );
 
-  // If user has environment-specific role, use that
-  if (envMember) {
-    return { role: envMember.role as EnvironmentRole, projectRole, orgRole };
-  }
-
-  // Org OWNER/ADMIN always have implicit access, even to restricted environments
-  // This check must happen BEFORE checking environment membership restrictions
+  // Org OWNER/ADMIN always have full access (bypass all restrictions)
   if (orgRole === "OWNER" || orgRole === "ADMIN") {
     return {
-      role: "MEMBER" as EnvironmentRole, // Full access for org admins
+      role: "MEMBER" as EnvironmentRole,
       projectRole,
       orgRole,
     };
   }
 
-  // Check if there are ANY environment members (env-level restriction enabled)
-  const hasEnvMembers = await prisma.environmentMember.count({
-    where: { environmentId },
+  // Check if user has an environment member record
+  const envMember = await prisma.environmentMember.findUnique({
+    where: {
+      environmentId_userId: {
+        environmentId,
+        userId,
+      },
+    },
+    select: { role: true, isDenied: true },
   });
 
-  // If environment has specific members, user must be in that list
-  // Regular members don't get implicit access to restricted environments
-  if (hasEnvMembers > 0) {
+  // If explicit deny record exists, deny access
+  if (envMember?.isDenied) {
     return { role: null, projectRole, orgRole };
   }
 
-  // No environment-level restriction and no explicit membership
-  // Allow project members to access (backward compatibility)
-  if (projectRole !== null) {
-    return { role: "MEMBER" as EnvironmentRole, projectRole, orgRole };
+  // If user has environment access grant, allow access
+  if (envMember && !envMember.isDenied) {
+    return { role: envMember.role as EnvironmentRole, projectRole, orgRole };
   }
 
-  // No access
+  // Secure by default: No EnvironmentMember record = no access
+  // This ensures environments are private unless explicitly granted
   return { role: null, projectRole, orgRole };
 }
 
@@ -559,4 +547,42 @@ export async function assertProjectWritePermission(
   if (!canWrite) {
     throw new Error("No write access to this project");
   }
+}
+
+/**
+ * Get all environment IDs the user can access in a project
+ * Returns environment IDs based on:
+ * - Org OWNER/ADMIN: All environments (bypass restrictions)
+ * - Regular members: Only environments they have explicit access to
+ * - Unrestricted environments: All project members can access
+ */
+export async function getAccessibleEnvironmentIds(
+  userId: string,
+  projectId: string
+): Promise<string[]> {
+  // Get user's org role and project role
+  const { orgRole } = await getProjectRole(userId, projectId);
+
+  // Get all environments in the project
+  const allEnvs = await prisma.environment.findMany({
+    where: { projectId },
+    select: { id: true },
+  });
+
+  // Org OWNER/ADMIN can see all environments (bypass environment restrictions)
+  if (orgRole === "OWNER" || orgRole === "ADMIN") {
+    return allEnvs.map(e => e.id);
+  }
+
+  // For regular members, check access to each environment
+  const accessible: string[] = [];
+
+  for (const env of allEnvs) {
+    const canAccess = await canAccessEnvironment(userId, env.id);
+    if (canAccess) {
+      accessible.push(env.id);
+    }
+  }
+
+  return accessible;
 }

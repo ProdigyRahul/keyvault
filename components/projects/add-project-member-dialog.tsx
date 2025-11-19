@@ -94,7 +94,16 @@ export function AddProjectMemberDialog({
   });
 
   const handleSubmit = async () => {
-    if (!selectedUserId) return;
+    if (!selectedUserId) {
+      toast.error("Please select a member");
+      return;
+    }
+
+    // Validate: At least one environment must be selected
+    if (selectedEnvironments.length === 0) {
+      toast.error("Please select at least one environment");
+      return;
+    }
 
     setIsWrappingKey(true);
 
@@ -134,38 +143,36 @@ export function AddProjectMemberDialog({
         },
         {
           onSuccess: async () => {
-            // Step 2: Grant environment access if selected
-            if (selectedEnvironments.length > 0) {
-              try {
-                const grantRes = await fetch(
-                  `/api/projects/${projectId}/members/grant-environments`,
-                  {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({
-                      userId: selectedUserId,
-                      environmentIds: selectedEnvironments,
-                      role: effectiveEnvironmentRole,
-                    }),
-                  }
-                );
-
-                if (!grantRes.ok) {
-                  const error = await grantRes.json();
-                  toast.error(
-                    `Member added but environment access failed: ${error.error}`
-                  );
-                } else {
-                  const data = await grantRes.json();
-                  toast.success(
-                    `Member added with access to ${data.granted} environment(s)`
-                  );
+            // Step 2: Set environment access (grants selected, denies others)
+            try {
+              const grantRes = await fetch(
+                `/api/projects/${projectId}/members/grant-environments`,
+                {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({
+                    userId: selectedUserId,
+                    environmentIds: selectedEnvironments,
+                    role: effectiveEnvironmentRole,
+                  }),
                 }
-              } catch (error) {
-                toast.error("Member added but environment access failed");
+              );
+
+              if (!grantRes.ok) {
+                const error = await grantRes.json();
+                toast.error(
+                  `Member added but environment access failed: ${error.error}`
+                );
+              } else {
+                const data = await grantRes.json();
+                const message =
+                  data.granted > 0
+                    ? `Member added with access to ${data.granted} environment(s), denied ${data.denied}`
+                    : "Member added with no environment access";
+                toast.success(message);
               }
-            } else {
-              toast.success("Member added to project successfully");
+            } catch (error) {
+              toast.error("Member added but environment access failed");
             }
 
             // Reset form
@@ -313,10 +320,13 @@ export function AddProjectMemberDialog({
 
           {/* Environment Access Section */}
           <div className="space-y-2">
-            <Label>Environment Access (Optional)</Label>
+            <Label>
+              Environment Access <span className="text-destructive">*</span>
+            </Label>
             <div className="text-xs text-muted-foreground mb-2">
-              Grant access to specific environments. Members have no environment
-              access by default.
+              Select which environments this member can access. Unselected
+              environments will be explicitly denied (member cannot view or
+              access them).
             </div>
 
             {environments.length === 0 ? (

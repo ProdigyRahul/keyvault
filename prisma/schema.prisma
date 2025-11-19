@@ -489,6 +489,7 @@ model EnvironmentMember {
   environmentId String
   userId        String
   role          EnvironmentRole @default(MEMBER)
+  isDenied      Boolean         @default(false) // Explicit deny flag for access control
 
   addedById     String? // Who added this member to environment
 

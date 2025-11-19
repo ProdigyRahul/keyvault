@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import prisma from "@/lib/db";
-import { canAccessProject } from "@/lib/rbac";
+import { canAccessProject, getAccessibleEnvironmentIds } from "@/lib/rbac";
 
 interface RouteContext {
   params: Promise<{
@@ -33,6 +33,12 @@ export async function GET(request: NextRequest, context: RouteContext) {
         { status: 404 }
       );
     }
+
+    // Get accessible environment IDs for environment filtering
+    const accessibleEnvIds = await getAccessibleEnvironmentIds(
+      session.user.id,
+      projectId
+    );
 
     // Only fetch project data if user has access
     const project = await prisma.project.findFirst({
@@ -68,6 +74,9 @@ export async function GET(request: NextRequest, context: RouteContext) {
           },
         },
         environments: {
+          where: {
+            id: { in: accessibleEnvIds }, // Filter to only accessible environments
+          },
           select: {
             id: true,
             name: true,

@@ -109,33 +109,50 @@ export async function POST(
       );
     }
 
-    // Grant access in transaction (upsert to handle duplicates)
+    // Get ALL environments in the project
+    const allEnvironments = await prisma.environment.findMany({
+      where: { projectId },
+      select: { id: true },
+    });
+
+    // Grant/deny access in transaction
+    // For selected environments: grant access (isDenied = false)
+    // For non-selected environments: deny access (isDenied = true)
     const results = await prisma.$transaction(async (tx) => {
       const granted = [];
+      const denied = [];
 
-      for (const envId of environmentIds) {
+      for (const env of allEnvironments) {
+        const isGranted = environmentIds.includes(env.id);
+
         const envMember = await tx.environmentMember.upsert({
           where: {
             environmentId_userId: {
-              environmentId: envId,
+              environmentId: env.id,
               userId,
             },
           },
           update: {
-            role, // Update role if already exists
+            role: isGranted ? role : "VIEWER", // Update role for granted envs
+            isDenied: !isGranted, // Explicit deny for non-selected
           },
           create: {
-            environmentId: envId,
+            environmentId: env.id,
             userId,
-            role,
+            role: isGranted ? role : "VIEWER",
+            isDenied: !isGranted,
             addedById: session.user.id,
           },
         });
 
-        granted.push(envMember);
+        if (isGranted) {
+          granted.push(envMember);
+        } else {
+          denied.push(envMember);
+        }
       }
 
-      return granted;
+      return { granted, denied };
     });
 
     // Create audit log
@@ -151,10 +168,11 @@ export async function POST(
         targetUserId: userId,
         targetUserName:
           targetProjectMember.user.name || targetProjectMember.user.email,
-        environmentIds,
-        environmentNames: environments.map((e) => e.name),
+        grantedEnvironmentIds: environmentIds,
+        grantedEnvironmentNames: environments.map((e) => e.name),
+        deniedCount: results.denied.length,
         role,
-        count: results.length,
+        count: results.granted.length,
       },
       ipAddress:
         request.headers.get("x-forwarded-for") ||
@@ -165,8 +183,9 @@ export async function POST(
 
     return NextResponse.json({
       success: true,
-      granted: results.length,
-      environmentIds,
+      granted: results.granted.length,
+      denied: results.denied.length,
+      grantedEnvironmentIds: environmentIds,
     });
   } catch (error) {
     console.error("Grant environment access error:", error);
