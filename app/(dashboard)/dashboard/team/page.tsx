@@ -39,7 +39,7 @@ export default function TeamPage() {
     }
   }, [isLoadingKeypair, hasKeypair, currentOrgId, generateKeypair]);
 
-  const isLoading = isOrgLoading || isLoadingMembers;
+  const isLoading = isOrgLoading || isLoadingMembers || isLoadingInvitations;
   const pendingInvites = invitations.filter((inv) => inv.status === "PENDING");
 
   const canInvite = currentUserRole === "OWNER" || currentUserRole === "ADMIN";
