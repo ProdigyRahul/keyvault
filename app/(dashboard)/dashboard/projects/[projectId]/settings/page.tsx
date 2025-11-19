@@ -133,6 +133,10 @@ export default function ProjectSettingsPage({
   // Auto-complete pending key shares
   useEffect(() => {
     if (pendingShare && !completeShare.isPending) {
+      console.log("[ProjectSettingsPage] Auto-completing pending key share:", {
+        projectId,
+        shareId: pendingShare.id,
+      });
       completeShare.mutate({
         projectId,
         shareId: pendingShare.id,

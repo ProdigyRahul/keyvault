@@ -85,14 +85,6 @@ export async function unwrapProjectVaultKey(
 ): Promise<string> {
   const enc = new TextEncoder();
 
-  console.log("[unwrapProjectVaultKey] Starting unwrap:", {
-    userId,
-    projectId,
-    wrappedKeyLength: wrappedProjectKey?.length,
-    ivLength: wrappedKeyIV?.length,
-    personalKeyLength: personalVaultKeyB64?.length,
-  });
-
   try {
     const personalKey = await crypto.subtle.importKey(
       "raw",
@@ -102,14 +94,7 @@ export async function unwrapProjectVaultKey(
       ["decrypt"]
     );
 
-    console.log("[unwrapProjectVaultKey] Personal key imported successfully");
-
     const aad = enc.encode(`user:${userId}|project:${projectId}`);
-
-    console.log("[unwrapProjectVaultKey] Attempting decryption with AAD:", {
-      aadString: `user:${userId}|project:${projectId}`,
-      aadLength: aad.length,
-    });
 
     const unwrappedBuffer = await crypto.subtle.decrypt(
       {
@@ -121,21 +106,11 @@ export async function unwrapProjectVaultKey(
       base64ToArrayBuffer(wrappedProjectKey)
     );
 
-    const result = arrayBufferToBase64(unwrappedBuffer);
-    console.log("[unwrapProjectVaultKey] Decryption successful, result length:", result.length);
-
-    return result;
+    return arrayBufferToBase64(unwrappedBuffer);
   } catch (error) {
-    console.error("[unwrapProjectVaultKey] Decryption failed:", error);
-    console.error("[unwrapProjectVaultKey] Error details:", {
-      errorName: error instanceof Error ? error.name : typeof error,
-      errorMessage: error instanceof Error ? error.message : String(error),
-      userId,
-      projectId,
-    });
-    throw new Error(
-      `Failed to unwrap project vault key: ${error instanceof Error ? error.message : "Invalid personal vault key or tampered data"}`
-    );
+    // Re-throw the original error to preserve error.name === "OperationError"
+    // This allows the hook to detect decryption failures and try legacy fallback
+    throw error;
   }
 }
 
@@ -188,3 +163,4 @@ export async function unwrapUserProjectKey(
     );
   }
 }
+

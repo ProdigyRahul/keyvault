@@ -156,14 +156,14 @@ export default function RecoveryKeyPage() {
         // Create "My First Project" with Development environment
         try {
           const projectId = createId();
-          // Use org vault key (consistent with manual project creation)
-          if (!orgVaultKey) {
-            throw new Error("Org vault key not found in session");
+          // Use personal vault key (modern 2-layer architecture)
+          if (!personalVaultKey) {
+            throw new Error("Personal vault key not found in session");
           }
           const { wrappedProjectVaultKey, wrappedProjectVaultKeyIV } =
             await generateProjectVaultKey(
-              orgVaultKey,
-              orgData.organization.id,
+              personalVaultKey,
+              session.user.id,
               projectId
             );
 

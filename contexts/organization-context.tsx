@@ -90,9 +90,27 @@ export function OrganizationProvider({ children }: { children: ReactNode }) {
       await syncOrgVaultKey(orgId, session.user.id);
     }
 
-    // Rely on orgId in query keys (e.g. ["projects", currentOrgId]) to refetch.
-    // If additional org-scoped queries are introduced, they should also
-    // include orgId in their queryKey.
+    // Explicitly invalidate all org-scoped queries to prevent stale data
+    // This ensures cached data from the previous org doesn't cause issues
+    await queryClient.invalidateQueries({
+      predicate: (query) => {
+        // Invalidate queries that might be org-scoped
+        const key = query.queryKey[0];
+        return (
+          key === "projects" ||
+          key === "project" ||
+          key === "secrets" ||
+          key === "project-members" ||
+          key === "team-members" ||
+          key === "project-vault-key" ||
+          key === "environment-members" ||
+          key === "invitations"
+        );
+      },
+    });
+
+    // Small delay to ensure queries are invalidated before user interaction
+    await new Promise(resolve => setTimeout(resolve, 100));
 
     toast.success("Organization switched successfully");
   };
@@ -121,18 +139,6 @@ export function OrganizationProvider({ children }: { children: ReactNode }) {
 
     setActiveOrg(initialOrgId);
   }, [organizations, currentOrgId, session?.user?.id]);
-
-  // Dev-only diagnostics to help debug org switching behaviour
-  useEffect(() => {
-    if (process.env.NODE_ENV === "production") return;
-
-    console.log("[OrganizationProvider] currentOrgId:", currentOrgId);
-    console.log(
-      "[OrganizationProvider] currentOrganization:",
-      currentOrganization?.id,
-      currentOrganization?.name
-    );
-  }, [currentOrgId, currentOrganization]);
 
   return (
     <OrganizationContext.Provider

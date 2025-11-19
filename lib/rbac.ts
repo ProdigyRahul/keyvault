@@ -334,18 +334,8 @@ export async function getEnvironmentRole(
     return { role: envMember.role as EnvironmentRole, projectRole, orgRole };
   }
 
-  // Check if there are ANY environment members (env-level restriction enabled)
-  const hasEnvMembers = await prisma.environmentMember.count({
-    where: { environmentId },
-  });
-
-  // If environment has specific members, user must be in that list
-  if (hasEnvMembers > 0) {
-    return { role: null, projectRole, orgRole };
-  }
-
-  // SECURE BY DEFAULT: Only org OWNER/ADMIN have implicit environment access
-  // Regular project members must be explicitly granted environment access
+  // Org OWNER/ADMIN always have implicit access, even to restricted environments
+  // This check must happen BEFORE checking environment membership restrictions
   if (orgRole === "OWNER" || orgRole === "ADMIN") {
     return {
       role: "MEMBER" as EnvironmentRole, // Full access for org admins
@@ -354,7 +344,24 @@ export async function getEnvironmentRole(
     };
   }
 
-  // No implicit access for regular project members
+  // Check if there are ANY environment members (env-level restriction enabled)
+  const hasEnvMembers = await prisma.environmentMember.count({
+    where: { environmentId },
+  });
+
+  // If environment has specific members, user must be in that list
+  // Regular members don't get implicit access to restricted environments
+  if (hasEnvMembers > 0) {
+    return { role: null, projectRole, orgRole };
+  }
+
+  // No environment-level restriction and no explicit membership
+  // Allow project members to access (backward compatibility)
+  if (projectRole !== null) {
+    return { role: "MEMBER" as EnvironmentRole, projectRole, orgRole };
+  }
+
+  // No access
   return { role: null, projectRole, orgRole };
 }
 

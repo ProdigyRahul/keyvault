@@ -89,17 +89,6 @@ export function CreateSecretModal({
   const { data: projectVaultKey, isLoading: isLoadingVaultKey } =
     useProjectVaultKey(projectId);
 
-  // DEBUG: Log vault key status
-  useEffect(() => {
-    console.log("[CreateSecretModal] Vault Key Status:", {
-      projectId,
-      hasVaultKey: !!projectVaultKey,
-      vaultKeyLength: projectVaultKey?.length,
-      isLoading: isLoadingVaultKey,
-      timestamp: new Date().toISOString(),
-    });
-  }, [projectId, projectVaultKey, isLoadingVaultKey]);
-
   const [isProcessing, setIsProcessing] = useState(false);
   const [secretRows, setSecretRows] = useState<SecretRow[]>([
     { id: createId(), key: "", value: "" },

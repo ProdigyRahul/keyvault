@@ -68,13 +68,18 @@ export async function GET(
     });
 
     if (project) {
-      // Creator/owner flow: org-wrapped key (wrapped with org vault key)
+      // Creator/owner flow: project key wrapped with creator's personal vault key (NEW)
+      // or organization vault key (LEGACY - before Nov 19, 2025)
+      //
+      // Note: "org" keyType indicates this is the project's primary key (vs. user-shared)
+      // The unwrapping hook tries personal vault key first, then falls back to org vault key
+      // for backward compatibility with projects created before the architecture change
       return NextResponse.json({
         hasKey: true,
         keyType: "org",
         wrappedProjectKey: project.wrappedProjectVaultKey,
         wrappedKeyIV: project.wrappedProjectVaultKeyIV,
-        organizationId: project.organizationId,
+        organizationId: project.organizationId, // Required for legacy fallback
       });
     }
 
