@@ -55,8 +55,8 @@ interface TeamMember {
   image?: string;
   role: string;
   joinedAt?: string;
-  hasVaultKey: boolean;
-  hasPendingKeyShare: boolean;
+  hasPendingProjectKeyShare: boolean;
+  hasProjectAccess: boolean;
   hasKeypair: boolean;
 }
 
@@ -213,14 +213,14 @@ export function MembersTable({
                     </span>
                   </TableCell>
                   <TableCell>
-                    {member.hasVaultKey ? (
+                    {member.hasProjectAccess ? (
                       <Badge
                         variant="secondary"
                         className="bg-green-500/10 text-green-700 border-green-500/20"
                       >
-                        Full Access
+                        Project Access
                       </Badge>
-                    ) : member.hasPendingKeyShare ? (
+                    ) : member.hasPendingProjectKeyShare ? (
                       <Badge
                         variant="secondary"
                         className="bg-blue-500/10 text-blue-700 border-blue-500/20"
@@ -232,7 +232,7 @@ export function MembersTable({
                         variant="secondary"
                         className="bg-gray-500/10 text-gray-700 border-gray-500/20"
                       >
-                        Waiting for admin
+                        Ready
                       </Badge>
                     ) : (
                       <Badge

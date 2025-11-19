@@ -7,6 +7,7 @@ import { z } from "zod";
 const addMemberSchema = z.object({
   userId: z.string().min(1),
   role: z.enum(["ADMIN", "MEMBER", "VIEWER"]),
+  rsaWrappedProjectKeyB64: z.string().min(1), // Project key wrapped with recipient's RSA public key
 });
 
 /**
@@ -36,7 +37,7 @@ export async function POST(
       );
     }
 
-    const { userId, role } = validation.data;
+    const { userId, role, rsaWrappedProjectKeyB64 } = validation.data;
 
     // Fetch project with organization
     const project = await prisma.project.findUnique({
@@ -88,6 +89,23 @@ export async function POST(
       );
     }
 
+    // CRITICAL: Verify recipient has RSA keypair (server-side validation)
+    // This prevents 404 errors when trying to create key shares
+    const recipientKeyPair = await prisma.userKeyPair.findUnique({
+      where: { userId },
+      select: { publicKeySpkiB64: true },
+    });
+
+    if (!recipientKeyPair) {
+      return NextResponse.json(
+        {
+          error: "Recipient must log in first to generate encryption keys",
+          hint: "Ask the user to log in and unlock their vault. Encryption keys will be generated automatically.",
+        },
+        { status: 400 }
+      );
+    }
+
     // Check if already a project member (idempotent)
     const existingMember = await prisma.projectMember.findUnique({
       where: {
@@ -108,17 +126,32 @@ export async function POST(
       );
     }
 
-    // Create project member
-    const projectMember = await prisma.projectMember.create({
-      data: {
-        projectId,
-        userId,
-        role,
-        addedById: session.user.id,
-      },
-      include: {
-        project: true,
-      },
+    // Create project member and key share in transaction
+    const projectMember = await prisma.$transaction(async (tx) => {
+      const member = await tx.projectMember.create({
+        data: {
+          projectId,
+          userId,
+          role,
+          addedById: session.user.id,
+        },
+        include: {
+          project: true,
+        },
+      });
+
+      // Create ProjectKeyShare for new member (expires in 7 days)
+      await tx.projectKeyShare.create({
+        data: {
+          projectId,
+          recipientUserId: userId,
+          rsaWrappedProjectKeyB64,
+          createdByUserId: session.user.id,
+          expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000), // 7 days
+        },
+      });
+
+      return member;
     });
 
     // Audit log
@@ -204,43 +237,26 @@ export async function GET(
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
-    // Fetch project members
-    const members = await prisma.projectMember.findMany({
+    // Fetch project members with user relation (no N+1)
+    const membersWithUsers = await prisma.projectMember.findMany({
       where: { projectId },
       include: {
-        project: {
-          select: {
-            id: true,
-            name: true,
-          },
-        },
-      },
-      orderBy: { createdAt: "asc" },
-    });
-
-    // Fetch user details for each member
-    const membersWithUsers = await Promise.all(
-      members.map(async (member) => {
-        const user = await prisma.user.findUnique({
-          where: { id: member.userId },
+        user: {
           select: {
             id: true,
             name: true,
             email: true,
             image: true,
           },
-        });
-
-        return {
-          ...member,
-          user,
-        };
-      })
-    );
+        },
+      },
+      orderBy: { createdAt: "asc" },
+    });
 
     return NextResponse.json({
       members: membersWithUsers,
-      total: membersWithUsers.length,
+      projectId: project.id,
+      projectName: project.name,
     });
   } catch (error) {
     console.error("List project members error:", error);

@@ -47,7 +47,7 @@ import { Button } from "@/components/ui/button";
 import { Kbd, KbdGroup } from "@/components/ui/kbd";
 import { cn } from "@/lib/utils";
 import { parseEnvFile } from "@/lib/secrets/env-parser";
-import { unwrapProjectVaultKey } from "@/lib/projects/crypto";
+import { useProjectVaultKey } from "@/hooks/use-project-vault-key";
 import { encryptSecret } from "@/lib/secrets/crypto";
 
 const formSchema = z.object({
@@ -86,6 +86,20 @@ export function CreateSecretModal({
   defaultEnvironmentId,
 }: CreateSecretModalProps) {
   const queryClient = useQueryClient();
+  const { data: projectVaultKey, isLoading: isLoadingVaultKey } =
+    useProjectVaultKey(projectId);
+
+  // DEBUG: Log vault key status
+  useEffect(() => {
+    console.log("[CreateSecretModal] Vault Key Status:", {
+      projectId,
+      hasVaultKey: !!projectVaultKey,
+      vaultKeyLength: projectVaultKey?.length,
+      isLoading: isLoadingVaultKey,
+      timestamp: new Date().toISOString(),
+    });
+  }, [projectId, projectVaultKey, isLoadingVaultKey]);
+
   const [isProcessing, setIsProcessing] = useState(false);
   const [secretRows, setSecretRows] = useState<SecretRow[]>([
     { id: createId(), key: "", value: "" },
@@ -457,31 +471,11 @@ export function CreateSecretModal({
     setIsProcessing(true);
 
     try {
-      // Get org vault key from sessionStorage
-      const orgVaultKey = sessionStorage.getItem(
-        `keyvault-org-vault-key-${organizationId}`
-      );
-
-      if (!orgVaultKey) {
-        toast.error("Organization vault not unlocked");
+      // Check if project vault key is available
+      if (!projectVaultKey) {
+        toast.error("Project vault key not available");
         return;
       }
-
-      // Fetch project to get wrapped vault key
-      const projectRes = await fetch(`/api/projects/${projectId}`);
-      if (!projectRes.ok) {
-        throw new Error("Failed to fetch project");
-      }
-      const project = await projectRes.json();
-
-      // Unwrap project vault key
-      const projectVaultKey = await unwrapProjectVaultKey(
-        project.wrappedProjectVaultKey,
-        project.wrappedProjectVaultKeyIV,
-        orgVaultKey,
-        organizationId,
-        projectId
-      );
 
       // Encrypt all secrets
       const encryptedSecrets = await Promise.all(

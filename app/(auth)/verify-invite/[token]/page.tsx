@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { Loader2, Mail, CheckCircle2, XCircle, AlertCircle } from "lucide-react";
 import { useSession } from "@/lib/auth-client";
+import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
@@ -62,7 +63,11 @@ export default function VerifyInvitePage() {
     if (!token) return;
 
     acceptInvitation(token, {
-      onSuccess: () => {
+      onSuccess: (data) => {
+        // Show success toast with message from API
+        if (data.message) {
+          toast.success(data.message);
+        }
         setSuccess(true);
         setTimeout(() => {
           router.push("/dashboard/team");

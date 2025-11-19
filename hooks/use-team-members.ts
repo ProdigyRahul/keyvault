@@ -17,10 +17,10 @@ interface TeamMember {
   invitedById?: string;
   invitedAt?: string;
   joinedAt?: string;
-  hasVaultKey: boolean;
-  createdAt: string;
-  hasPendingKeyShare: boolean;
+  hasPendingProjectKeyShare: boolean;
+  hasProjectAccess: boolean;
   hasKeypair: boolean;
+  createdAt: string;
 }
 
 export function useTeamMembers(orgId?: string) {
@@ -41,6 +41,14 @@ export function useTeamMembers(orgId?: string) {
       return res.json();
     },
     enabled: !!orgId && !!session?.user,
+    refetchOnWindowFocus: true,
+    refetchInterval: (query) => {
+      // Poll every 3 seconds while any members are processing
+      const hasPendingMembers = query.state.data?.members?.some(
+        (m) => m.hasPendingProjectKeyShare
+      );
+      return hasPendingMembers ? 3000 : false;
+    },
   });
 
   // Change role mutation

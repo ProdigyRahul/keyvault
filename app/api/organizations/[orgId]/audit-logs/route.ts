@@ -19,7 +19,8 @@ export async function GET(
   const { orgId } = await params;
   const { searchParams } = new URL(request.url);
   const action = searchParams.get("action");
-  const limit = parseInt(searchParams.get("limit") || "20", 10);
+  const rawLimit = parseInt(searchParams.get("limit") || "20", 10);
+  const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(rawLimit, 100) : 20;
 
   try {
     // Check membership
@@ -47,7 +48,7 @@ export async function GET(
     const logs = await prisma.auditLog.findMany({
       where,
       orderBy: { createdAt: "desc" },
-      take: Math.min(limit, 100), // Max 100 logs per request
+      take: limit, // Already validated and clamped to [1, 100]
     });
 
     // Fetch user details for each log (batch query)

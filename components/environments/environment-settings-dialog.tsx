@@ -467,12 +467,15 @@ export function EnvironmentSettingsDialog({
                   • Environment access is restricted by project access first
                 </p>
                 <p>
-                  • If no environment members are set, all project members can
+                  • If no environment members are set, only org owners/admins can
                   access
                 </p>
                 <p>
-                  • Once you add specific members, only those members (and org
-                  admins) can access
+                  • Project members must be explicitly granted environment access
+                </p>
+                <p>
+                  • Org owners and admins always have full access to all
+                  environments
                 </p>
               </CardContent>
             </Card>

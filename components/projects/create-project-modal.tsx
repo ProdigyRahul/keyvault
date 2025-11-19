@@ -7,6 +7,8 @@ import * as z from "zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Loader2, Plus, X } from "lucide-react";
+import { useSession } from "@/lib/auth-client";
+import { getVaultSalt } from "@/lib/vault/session";
 
 import {
   Dialog,
@@ -78,6 +80,7 @@ export function CreateProjectModal({
   organizationId,
 }: CreateProjectModalProps) {
   const queryClient = useQueryClient();
+  const { data: session } = useSession();
   const [isGeneratingKeys, setIsGeneratingKeys] = useState(false);
   const [selectedEnvs, setSelectedEnvs] = useState<Set<string>>(new Set());
   const [customEnvironments, setCustomEnvironments] = useState<
@@ -117,6 +120,7 @@ export function CreateProjectModal({
         organizationId: string;
         wrappedProjectVaultKey: string;
         wrappedProjectVaultKeyIV: string;
+        kdfSalt: string | null;
       }
     ) => {
       const res = await fetch("/api/projects", {
@@ -223,22 +227,25 @@ export function CreateProjectModal({
     setIsGeneratingKeys(true);
 
     try {
-      // Get org vault key from sessionStorage
-      const orgVaultKey = sessionStorage.getItem(
-        `keyvault-org-vault-key-${organizationId}`
-      );
+      // CRITICAL: Use personal vault key (not org vault) for 2-layer architecture
+      const personalVaultKey = sessionStorage.getItem("keyvault-vault-key");
 
-      if (!orgVaultKey) {
-        toast.error("Organization vault not unlocked");
+      if (!personalVaultKey) {
+        toast.error("Vault not unlocked. Please unlock your vault first.");
+        return;
+      }
+
+      if (!session?.user?.id) {
+        toast.error("User session not found. Please sign in again.");
         return;
       }
 
       // Generate client-side project ID for AAD binding
       const projectId = createId();
 
-      // Generate project vault key
+      // Wrap project key with PERSONAL vault key (matches decrypt path)
       const { wrappedProjectVaultKey, wrappedProjectVaultKeyIV } =
-        await generateProjectVaultKey(orgVaultKey, organizationId, projectId);
+        await generateProjectVaultKey(personalVaultKey, session.user.id, projectId);
 
       // Create project - values.environments already has correct data from form
       await createProjectMutation.mutateAsync({
@@ -247,6 +254,7 @@ export function CreateProjectModal({
         organizationId,
         wrappedProjectVaultKey,
         wrappedProjectVaultKeyIV,
+        kdfSalt: getVaultSalt(), // Add for server validation
       });
     } catch (error) {
       console.error("Error creating project:", error);

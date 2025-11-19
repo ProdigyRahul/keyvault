@@ -224,10 +224,19 @@ export async function GET(
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
-    // Fetch all invitations for this org
+    // Fetch all invitations for this org (exclude sensitive token/code)
     const invitations = await prisma.invitation.findMany({
       where: { organizationId: orgId },
-      include: {
+      select: {
+        id: true,
+        inviteeEmail: true,
+        role: true,
+        status: true,
+        createdAt: true,
+        expiresAt: true,
+        acceptedAt: true,
+        declinedAt: true,
+        cancelledAt: true,
         invitedBy: {
           select: {
             id: true,

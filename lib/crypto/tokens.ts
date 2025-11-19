@@ -28,15 +28,25 @@ export function generateInviteCode(): string {
 /**
  * Convert ArrayBuffer to Base64URL string (URL-safe, no padding)
  * Used for secure tokens in URLs
+ * Works in both Node.js and browser environments
  */
 function arrayBufferToBase64URL(buffer: ArrayBuffer): string {
   const bytes = new Uint8Array(buffer);
-  let binary = '';
-  for (let i = 0; i < bytes.length; i++) {
-    binary += String.fromCharCode(bytes[i]);
+
+  // Use Buffer in Node.js, btoa in browser
+  let base64: string;
+  if (typeof Buffer !== 'undefined') {
+    // Node.js environment
+    base64 = Buffer.from(bytes).toString('base64');
+  } else {
+    // Browser environment
+    let binary = '';
+    for (let i = 0; i < bytes.length; i++) {
+      binary += String.fromCharCode(bytes[i]);
+    }
+    base64 = btoa(binary);
   }
-  const base64 = btoa(binary);
-  
+
   // Convert to Base64URL: Replace +/= with -_
   return base64
     .replace(/\+/g, '-')

@@ -217,6 +217,12 @@ export async function getProjectRole(
     return { role: projectMember.role as ProjectRole, orgRole };
   }
 
+  // CRITICAL FIX: Org owners and admins always have project admin access
+  // This prevents owners from losing access when first member is added
+  if (orgRole === "OWNER" || orgRole === "ADMIN") {
+    return { role: "ADMIN" as ProjectRole, orgRole };
+  }
+
   // Check if there are ANY project members (project-level restriction enabled)
   const hasProjectMembers = await prisma.projectMember.count({
     where: { projectId },
@@ -229,9 +235,7 @@ export async function getProjectRole(
 
   // No project-level restriction: use org role
   // Map org role to project role
-  if (orgRole === "OWNER" || orgRole === "ADMIN") {
-    return { role: "ADMIN" as ProjectRole, orgRole };
-  }
+  // NOTE: OWNER/ADMIN already handled above, so only MEMBER/VIEWER reach here
   if (orgRole === "MEMBER") {
     return { role: "MEMBER" as ProjectRole, orgRole };
   }
@@ -340,24 +344,18 @@ export async function getEnvironmentRole(
     return { role: null, projectRole, orgRole };
   }
 
-  // No environment-level restriction: use project role
-  // Map project role to environment role
-  if (projectRole === "ADMIN" || projectRole === "MEMBER") {
+  // SECURE BY DEFAULT: Only org OWNER/ADMIN have implicit environment access
+  // Regular project members must be explicitly granted environment access
+  if (orgRole === "OWNER" || orgRole === "ADMIN") {
     return {
-      role: "MEMBER" as EnvironmentRole,
-      projectRole,
-      orgRole,
-    };
-  }
-  if (projectRole === "VIEWER") {
-    return {
-      role: "VIEWER" as EnvironmentRole,
+      role: "MEMBER" as EnvironmentRole, // Full access for org admins
       projectRole,
       orgRole,
     };
   }
 
-  return { role: null, projectRole: null, orgRole: null };
+  // No implicit access for regular project members
+  return { role: null, projectRole, orgRole };
 }
 
 /**
@@ -455,6 +453,70 @@ export async function getSecretPermissions(
 }
 
 /**
+ * Assert user has read access to environment (throws 403 if denied)
+ * Returns the environment role, project role, and org role if access is granted
+ */
+export async function assertEnvironmentReadPermission(
+  userId: string,
+  environmentId: string
+): Promise<{
+  role: EnvironmentRole;
+  projectRole: ProjectRole | null;
+  orgRole: OrganizationRole | null;
+}> {
+  const { role, projectRole, orgRole } = await getEnvironmentRole(
+    userId,
+    environmentId
+  );
+
+  if (role === null) {
+    // Fetch environment name for better error message
+    const environment = await prisma.environment.findUnique({
+      where: { id: environmentId },
+      select: { name: true },
+    });
+
+    const error: any = new Error(
+      `Access denied: You don't have access to the ${
+        environment?.name || "this"
+      } environment. Ask a project admin to grant you access.`
+    );
+    error.status = 403;
+    error.reason = "environment_access_denied";
+    throw error;
+  }
+
+  return { role, projectRole, orgRole };
+}
+
+/**
+ * Assert user has write access to environment (throws 403 if denied)
+ * Checks both read access AND that the role is MEMBER (not VIEWER)
+ */
+export async function assertEnvironmentWritePermission(
+  userId: string,
+  environmentId: string
+): Promise<void> {
+  const { role } = await assertEnvironmentReadPermission(userId, environmentId);
+
+  if (role !== "MEMBER") {
+    const environment = await prisma.environment.findUnique({
+      where: { id: environmentId },
+      select: { name: true },
+    });
+
+    const error: any = new Error(
+      `Access denied: You have read-only access to the ${
+        environment?.name || "this"
+      } environment.`
+    );
+    error.status = 403;
+    error.reason = "environment_write_denied";
+    throw error;
+  }
+}
+
+/**
  * Assert user has permission, throw error if not
  */
 export async function assertOrgPermission(
@@ -489,18 +551,5 @@ export async function assertProjectWritePermission(
   const canWrite = await canWriteToProject(userId, projectId);
   if (!canWrite) {
     throw new Error("No write access to this project");
-  }
-}
-
-/**
- * Assert user can write to environment
- */
-export async function assertEnvironmentWritePermission(
-  userId: string,
-  environmentId: string
-) {
-  const canWrite = await canWriteToEnvironment(userId, environmentId);
-  if (!canWrite) {
-    throw new Error("No write access to this environment");
   }
 }

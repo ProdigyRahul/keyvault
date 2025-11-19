@@ -2,6 +2,10 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import prisma from "@/lib/db";
 import { z } from "zod";
+import {
+  canWriteToProject,
+  assertEnvironmentWritePermission,
+} from "@/lib/rbac";
 
 const bulkImportSchema = z.object({
   projectId: z.string().min(20).max(32).regex(/^[a-z0-9]+$/),
@@ -44,20 +48,36 @@ export async function POST(request: NextRequest) {
 
     const data = validation.data;
 
-    // Check access
-    const project = await prisma.project.findFirst({
-      where: {
-        id: data.projectId,
-        organization: {
-          members: {
-            some: { userId: session.user.id },
-          },
-        },
+    // Step 1: Check project-level write access
+    const canWrite = await canWriteToProject(session.user.id, data.projectId);
+
+    if (!canWrite) {
+      return NextResponse.json(
+        { error: "Access denied: No write access to project" },
+        { status: 403 }
+      );
+    }
+
+    // Step 2: Check environment-level write access (throws 403 if denied)
+    await assertEnvironmentWritePermission(
+      session.user.id,
+      data.environmentId
+    );
+
+    // Fetch project for organizationId (needed for audit log and other operations)
+    const project = await prisma.project.findUnique({
+      where: { id: data.projectId },
+      select: {
+        id: true,
+        organizationId: true,
       },
     });
 
     if (!project) {
-      return NextResponse.json({ error: "Access denied" }, { status: 403 });
+      return NextResponse.json(
+        { error: "Project not found" },
+        { status: 404 }
+      );
     }
 
     // Validate environment belongs to this project
@@ -131,7 +151,15 @@ export async function POST(request: NextRequest) {
       skippedKeys: Array.from(existingKeys),
       duplicatesInRequest: duplicatesInPayload.length,
     });
-  } catch (error) {
+  } catch (error: any) {
+    // Handle permission errors (403) from assertion helpers
+    if (error.status === 403) {
+      return NextResponse.json(
+        { error: error.message, reason: error.reason },
+        { status: 403 }
+      );
+    }
+
     console.error("Bulk import error:", error);
     return NextResponse.json(
       { error: "Failed to import secrets" },

@@ -161,7 +161,7 @@ export function useInvitations(orgId?: string) {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["my-invitations"] });
       queryClient.invalidateQueries({ queryKey: ["organizations"] });
-      toast.success("Invitation accepted! An admin will complete key sharing shortly.");
+      // Don't show toast here - let the calling component show the API message
     },
     onError: (error: Error) => {
       toast.error(error.message);

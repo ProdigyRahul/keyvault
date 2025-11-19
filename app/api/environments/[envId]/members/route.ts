@@ -252,43 +252,26 @@ export async function GET(
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
-    // Fetch environment members
-    const members = await prisma.environmentMember.findMany({
+    // Fetch environment members with user relation (no N+1)
+    const membersWithUsers = await prisma.environmentMember.findMany({
       where: { environmentId: envId },
       include: {
-        environment: {
-          select: {
-            id: true,
-            name: true,
-          },
-        },
-      },
-      orderBy: { createdAt: "asc" },
-    });
-
-    // Fetch user details for each member
-    const membersWithUsers = await Promise.all(
-      members.map(async (member) => {
-        const user = await prisma.user.findUnique({
-          where: { id: member.userId },
+        user: {
           select: {
             id: true,
             name: true,
             email: true,
             image: true,
           },
-        });
-
-        return {
-          ...member,
-          user,
-        };
-      })
-    );
+        },
+      },
+      orderBy: { createdAt: "asc" },
+    });
 
     return NextResponse.json({
       members: membersWithUsers,
-      total: membersWithUsers.length,
+      environmentId: environment.id,
+      environmentName: environment.name,
     });
   } catch (error) {
     console.error("List environment members error:", error);

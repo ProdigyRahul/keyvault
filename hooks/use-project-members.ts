@@ -46,14 +46,16 @@ export function useAddProjectMember(projectId: string) {
     mutationFn: async ({
       userId,
       role,
+      rsaWrappedProjectKeyB64,
     }: {
       userId: string;
       role: ProjectRole;
+      rsaWrappedProjectKeyB64: string;
     }) => {
       const res = await fetch(`/api/projects/${projectId}/members`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ userId, role }),
+        body: JSON.stringify({ userId, role, rsaWrappedProjectKeyB64 }),
       });
 
       if (!res.ok) {
@@ -65,10 +67,6 @@ export function useAddProjectMember(projectId: string) {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["project-members", projectId] });
-      toast.success("Member added to project successfully");
-    },
-    onError: (error: Error) => {
-      toast.error(error.message);
     },
   });
 }

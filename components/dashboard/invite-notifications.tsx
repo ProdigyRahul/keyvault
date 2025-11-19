@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Mail, Check, X } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
+import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -24,7 +25,7 @@ export function InviteNotifications() {
     useInvitations();
   const [open, setOpen] = useState(false);
 
-  const pendingInvites = myInvitations.filter((inv) => {
+  const pendingInvites = (myInvitations ?? []).filter((inv) => {
     const isExpired = new Date(inv.expiresAt) < new Date();
     return !isExpired;
   });
@@ -33,7 +34,11 @@ export function InviteNotifications() {
 
   const handleAccept = (token: string) => {
     acceptInvitation(token, {
-      onSuccess: () => {
+      onSuccess: (data) => {
+        // Show success toast with message from API
+        if (data.message) {
+          toast.success(data.message);
+        }
         setOpen(false);
       },
     });

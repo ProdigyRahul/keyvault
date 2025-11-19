@@ -59,18 +59,15 @@ export async function GET(
     const activeMemberUserIds = members.map((member) => member.userId);
 
     // Fetch related crypto state in parallel for performance
-    const [membersWithVaultKeys, pendingKeyShares, usersWithKeypairs] =
-      await Promise.all([
-        prisma.userVaultKey.findMany({
+    const [
+      pendingProjectKeyShares,
+      membersWithProjectKeys,
+      usersWithKeypairs,
+    ] = await Promise.all([
+        // Pending project key shares (for projects in this org)
+        prisma.projectKeyShare.findMany({
           where: {
-            organizationId: orgId,
-            deletedAt: null,
-          },
-          select: { userId: true },
-        }),
-        prisma.orgKeyShare.findMany({
-          where: {
-            organizationId: orgId,
+            project: { organizationId: orgId },
             claimedAt: null,
             expiresAt: { gt: new Date() },
           },
@@ -78,6 +75,15 @@ export async function GET(
             recipientUserId: true,
           },
         }),
+        // Users with project access (for projects in this org)
+        prisma.userProjectKey.findMany({
+          where: {
+            project: { organizationId: orgId },
+          },
+          select: { userId: true },
+          distinct: ["userId"],
+        }),
+        // User keypairs
         prisma.userKeyPair.findMany({
           where: {
             userId: {
@@ -88,16 +94,17 @@ export async function GET(
         }),
       ]);
 
-    const userIdsWithKeys = new Set(
-      membersWithVaultKeys.map((uvk) => uvk.userId)
-    );
-
     // Only consider pending key shares for active members (exclude removed users)
     const activeMemberUserIdSet = new Set(activeMemberUserIds);
-    const userIdsWithPendingShare = new Set(
-      pendingKeyShares
+
+    const userIdsWithPendingProjectShare = new Set(
+      pendingProjectKeyShares
         .filter((share) => activeMemberUserIdSet.has(share.recipientUserId))
         .map((share) => share.recipientUserId)
+    );
+
+    const userIdsWithProjectAccess = new Set(
+      membersWithProjectKeys.map((upk) => upk.userId)
     );
 
     // Users who have generated an RSA keypair (indicates they have logged in)
@@ -116,8 +123,10 @@ export async function GET(
       invitedById: member.invitedById,
       invitedAt: member.invitedAt,
       joinedAt: member.joinedAt,
-      hasVaultKey: userIdsWithKeys.has(member.user.id),
-      hasPendingKeyShare: userIdsWithPendingShare.has(member.user.id),
+      hasPendingProjectKeyShare: userIdsWithPendingProjectShare.has(
+        member.user.id
+      ),
+      hasProjectAccess: userIdsWithProjectAccess.has(member.user.id),
       hasKeypair: userIdsWithKeypair.has(member.user.id),
       createdAt: member.createdAt,
     }));

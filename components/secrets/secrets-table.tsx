@@ -33,7 +33,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Kbd, KbdGroup } from "@/components/ui/kbd";
-import { unwrapProjectVaultKey } from "@/lib/projects/crypto";
+import { useProjectVaultKey } from "@/hooks/use-project-vault-key";
 import { decryptSecret } from "@/lib/secrets/crypto";
 
 interface Secret {
@@ -64,15 +64,13 @@ export function SecretsTable({
   onEdit,
   onDelete,
 }: SecretsTableProps) {
+  const { data: unwrappedProjectKey } = useProjectVaultKey(projectId);
   const [searchQuery, setSearchQuery] = useState("");
   const [revealedSecrets, setRevealedSecrets] = useState<Map<string, string>>(
     new Map()
   );
   const [decryptedCache, setDecryptedCache] = useState<Map<string, string>>(
     new Map()
-  );
-  const [unwrappedProjectKey, setUnwrappedProjectKey] = useState<string | null>(
-    null
   );
 
   const searchInputRef = useRef<HTMLInputElement>(null);
@@ -146,37 +144,7 @@ export function SecretsTable({
     secret.key.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
-  // Unwrap project vault key once when project data loads
-  React.useEffect(() => {
-    const unwrapKey = async () => {
-      if (!projectData || unwrappedProjectKey) return;
-
-      try {
-        const orgVaultKey = sessionStorage.getItem(
-          `keyvault-org-vault-key-${organizationId}`
-        );
-        if (!orgVaultKey) {
-          console.warn("Organization vault not unlocked");
-          return;
-        }
-
-        const projectVaultKey = await unwrapProjectVaultKey(
-          projectData.wrappedProjectVaultKey,
-          projectData.wrappedProjectVaultKeyIV,
-          orgVaultKey,
-          organizationId,
-          projectId
-        );
-
-        setUnwrappedProjectKey(projectVaultKey);
-      } catch (error) {
-        console.error("Failed to unwrap project vault key:", error);
-        toast.error("Failed to unlock project vault");
-      }
-    };
-
-    unwrapKey();
-  }, [projectData, unwrappedProjectKey, organizationId, projectId]);
+  // Project vault key is now fetched via useProjectVaultKey hook
 
   // Decrypt secret using cached data (no API calls!)
   const decryptSecretFromCache = async (secret: Secret): Promise<string | null> => {

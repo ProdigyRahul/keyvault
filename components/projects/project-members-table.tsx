@@ -50,12 +50,6 @@ const roleColors: Record<ProjectRole, string> = {
   VIEWER: "bg-gray-100 text-gray-800 dark:bg-gray-800 dark:text-gray-200",
 };
 
-const roleDescriptions: Record<ProjectRole, string> = {
-  ADMIN: "Full project access + member management",
-  MEMBER: "Can read and write secrets",
-  VIEWER: "Can only view secrets",
-};
-
 export function ProjectMembersTable({
   members,
   projectId,
@@ -92,6 +86,15 @@ export function ProjectMembersTable({
         .slice(0, 2);
     }
     return email[0].toUpperCase();
+  };
+
+  const getRoleLabel = (role: ProjectRole) => {
+    const roleLabels: Record<ProjectRole, string> = {
+      ADMIN: "Admin",
+      MEMBER: "Member",
+      VIEWER: "Viewer",
+    };
+    return roleLabels[role];
   };
 
   if (members.length === 0) {
@@ -154,32 +157,17 @@ export function ProjectMembersTable({
                         disabled={updateRoleMutation.isPending}
                       >
                         <SelectTrigger className="w-[180px]">
-                          <SelectValue />
+                          <span className="text-left">{getRoleLabel(member.role)}</span>
                         </SelectTrigger>
                         <SelectContent>
                           <SelectItem value="ADMIN">
-                            <div>
-                              <div className="font-medium">Admin</div>
-                              <div className="text-xs text-muted-foreground">
-                                {roleDescriptions.ADMIN}
-                              </div>
-                            </div>
+                            Admin
                           </SelectItem>
                           <SelectItem value="MEMBER">
-                            <div>
-                              <div className="font-medium">Member</div>
-                              <div className="text-xs text-muted-foreground">
-                                {roleDescriptions.MEMBER}
-                              </div>
-                            </div>
+                            Member
                           </SelectItem>
                           <SelectItem value="VIEWER">
-                            <div>
-                              <div className="font-medium">Viewer</div>
-                              <div className="text-xs text-muted-foreground">
-                                {roleDescriptions.VIEWER}
-                              </div>
-                            </div>
+                            Viewer
                           </SelectItem>
                         </SelectContent>
                       </Select>

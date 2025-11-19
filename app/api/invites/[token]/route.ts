@@ -163,59 +163,123 @@ export async function POST(
       );
     }
 
-    // Check if already a member (idempotent)
-    const existingMember = await prisma.organizationMember.findUnique({
-      where: {
-        organizationId_userId: {
-          organizationId: invitation.organizationId,
-          userId: session.user.id,
-        },
-      },
-    });
+    // Transaction: Create or reactivate membership + update invitation
+    // Moving membership check INSIDE transaction to prevent race condition
+    let result;
+    let alreadyMember = false;
 
-    if (existingMember && !existingMember.deletedAt) {
-      // Already a member, just mark invitation as accepted (idempotent)
-      await prisma.invitation.update({
-        where: { id: invitation.id },
-        data: { status: "ACCEPTED", acceptedAt: new Date() },
+    try {
+      result = await prisma.$transaction(async (tx) => {
+        // Check if already a member (inside transaction to prevent race condition)
+        const existingMember = await tx.organizationMember.findUnique({
+          where: {
+            organizationId_userId: {
+              organizationId: invitation.organizationId,
+              userId: session.user.id,
+            },
+          },
+        });
+
+        let member;
+
+        if (existingMember && !existingMember.deletedAt) {
+          // Already a member, just mark invitation as accepted (idempotent)
+          await tx.invitation.update({
+            where: { id: invitation.id },
+            data: { status: "ACCEPTED", acceptedAt: new Date() },
+          });
+          alreadyMember = true;
+          return existingMember;
+        } else if (existingMember && existingMember.deletedAt) {
+          // Reactivate soft-deleted membership
+          member = await tx.organizationMember.update({
+            where: {
+              organizationId_userId: {
+                organizationId: invitation.organizationId,
+                userId: session.user.id,
+              },
+            },
+            data: {
+              deletedAt: null,
+              deletedById: null,
+              role: invitation.role,
+              invitedById: invitation.inviterUserId,
+              invitedAt: invitation.createdAt,
+              joinedAt: new Date(),
+            },
+          });
+        } else {
+          // Create new OrganizationMember
+          member = await tx.organizationMember.create({
+            data: {
+              organizationId: invitation.organizationId,
+              userId: session.user.id,
+              role: invitation.role,
+              invitedById: invitation.inviterUserId,
+              invitedAt: invitation.createdAt,
+              joinedAt: new Date(),
+            },
+          });
+        }
+
+        // Update invitation status
+        await tx.invitation.update({
+          where: { id: invitation.id },
+          data: {
+            status: "ACCEPTED",
+            acceptedAt: new Date(),
+          },
+        });
+
+        return member;
       });
+    } catch (error: any) {
+      // Handle unique constraint violation (race condition - concurrent requests)
+      if (error.code === "P2002") {
+        // Member was created by concurrent request, fetch it and return success
+        result = await prisma.organizationMember.findUnique({
+          where: {
+            organizationId_userId: {
+              organizationId: invitation.organizationId,
+              userId: session.user.id,
+            },
+          },
+        });
 
+        // Update invitation status (may already be updated, but safe to retry)
+        await prisma.invitation.update({
+          where: { id: invitation.id },
+          data: { status: "ACCEPTED", acceptedAt: new Date() },
+        });
+
+        alreadyMember = true;
+      } else {
+        // Re-throw non-P2002 errors
+        throw error;
+      }
+    }
+
+    // If already a member, return early with specific message
+    if (alreadyMember && result) {
       return NextResponse.json({
         success: true,
         alreadyMember: true,
-        message: "You are already a member of this organization",
+        message: `You're already a member of ${invitation.organization.name}!`,
         organization: {
           id: invitation.organizationId,
           name: invitation.organization.name,
         },
+        member: {
+          id: result.id,
+          role: result.role,
+        },
       });
     }
 
-    // Transaction: Create membership + update invitation
-    const result = await prisma.$transaction(async (tx) => {
-      // Create OrganizationMember
-      const member = await tx.organizationMember.create({
-        data: {
-          organizationId: invitation.organizationId,
-          userId: session.user.id,
-          role: invitation.role,
-          invitedById: invitation.inviterUserId,
-          invitedAt: invitation.createdAt,
-          joinedAt: new Date(),
-        },
-      });
-
-      // Update invitation status
-      await tx.invitation.update({
-        where: { id: invitation.id },
-        data: {
-          status: "ACCEPTED",
-          acceptedAt: new Date(),
-        },
-      });
-
-      return member;
-    });
+    // Safety check: result should never be null at this point
+    if (!result) {
+      throw new Error("Failed to create or retrieve organization member");
+    }
 
     // Audit log
     await createAuditLog({
@@ -237,8 +301,7 @@ export async function POST(
 
     return NextResponse.json({
       success: true,
-      message:
-        "Invitation accepted! An admin will complete key sharing shortly.",
+      message: `Successfully joined ${invitation.organization.name}! Welcome to the team.`,
       organization: {
         id: invitation.organizationId,
         name: invitation.organization.name,

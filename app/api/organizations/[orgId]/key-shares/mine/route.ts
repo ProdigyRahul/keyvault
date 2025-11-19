@@ -19,6 +19,22 @@ export async function GET(
   const { orgId } = await params;
 
   try {
+    // Verify user is still an active org member
+    const membership = await prisma.organizationMember.findFirst({
+      where: {
+        organizationId: orgId,
+        userId: session.user.id,
+        deletedAt: null,
+      },
+    });
+
+    if (!membership) {
+      return NextResponse.json(
+        { error: "You are not a member of this organization" },
+        { status: 403 }
+      );
+    }
+
     // Find pending key share
     const keyShare = await prisma.orgKeyShare.findFirst({
       where: {

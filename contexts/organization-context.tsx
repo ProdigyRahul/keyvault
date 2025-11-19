@@ -11,8 +11,8 @@ import { useSession } from "@/lib/auth-client";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { isVaultUnlocked } from "@/lib/vault/session";
-import { unwrapOrgVaultKey } from "@/lib/organizations/crypto";
 import { toast } from "sonner";
+import { useOrgVaultKeySync, syncOrgVaultKey } from "@/hooks/use-org-vault-key-sync";
 
 interface Organization {
   id: string;
@@ -33,7 +33,6 @@ interface OrganizationContextType {
   organizations: Organization[];
   isLoading: boolean;
   switchOrganization: (orgId: string) => Promise<void>;
-  isUnlocking: boolean;
 }
 
 const OrganizationContext = createContext<OrganizationContextType | undefined>(
@@ -45,7 +44,6 @@ export function OrganizationProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
   const router = useRouter();
   const [currentOrgId, setCurrentOrgId] = useState<string | null>(null);
-  const [isUnlocking, setIsUnlocking] = useState(false);
 
   // Fetch user's organizations
   const { data, isLoading } = useQuery<{ organizations: Organization[] }>({
@@ -61,6 +59,11 @@ export function OrganizationProvider({ children }: { children: ReactNode }) {
   const currentOrganization =
     organizations.find((org) => org.id === currentOrgId) || organizations[0] || null;
 
+  // Automatically sync missing org vault keys into sessionStorage
+  // This ensures that if a user joins a new org mid-session, they can access projects immediately
+  const orgIds = organizations.map(org => org.id);
+  useOrgVaultKeySync(orgIds, session?.user?.id);
+
   const setActiveOrg = (orgId: string | null) => {
     setCurrentOrgId(orgId);
 
@@ -74,76 +77,17 @@ export function OrganizationProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  // Unlock org vault key by unwrapping it
-  const unlockOrgVaultKey = async (orgId: string): Promise<void> => {
-    if (!session?.user?.id) {
-      toast.error("User session not found");
-      throw new Error("User session not found");
-    }
+  // Note: Org vault removed - now using per-project user vault keys
 
-    // Check if vault is unlocked first - don't show error if not
-    // The unlock modal will handle prompting the user
-    if (!isVaultUnlocked()) {
-      return;
-    }
-
-    setIsUnlocking(true);
-    try {
-      // Get personal vault key from sessionStorage
-      const personalVaultKey = sessionStorage.getItem("keyvault-vault-key");
-
-      if (!personalVaultKey) {
-        // Silently return - user will unlock vault on first login
-        return;
-      }
-
-      // Fetch organization with wrapped vault key
-      const orgRes = await fetch(`/api/organizations/${orgId}`);
-      if (!orgRes.ok) {
-        throw new Error("Failed to fetch organization vault key");
-      }
-      const orgData = await orgRes.json();
-
-      // Check if vault key is available (may be null for newly invited users)
-      if (!orgData.vaultKey || !orgData.vaultKey.wrappedVaultKey) {
-        console.log("Organization vault key not yet available, skipping unlock");
-        return;
-      }
-
-      // Unwrap org vault key
-      const orgVaultKey = await unwrapOrgVaultKey(
-        orgData.vaultKey.wrappedVaultKey,
-        orgData.vaultKey.wrappedKeyIV,
-        personalVaultKey,
-        session.user.id
-      );
-
-      // Store org vault key in sessionStorage
-      sessionStorage.setItem(`keyvault-org-vault-key-${orgId}`, orgVaultKey);
-    } catch (error) {
-      console.error("Error unlocking org vault:", error);
-      toast.error("Failed to unlock organization vault");
-      throw error;
-    } finally {
-      setIsUnlocking(false);
-    }
-  };
-
-  // Switch organization (unlock new org vault and invalidate caches)
+  // Switch organization (update context and refetch queries)
   const switchOrganization = async (orgId: string): Promise<void> => {
-    const previousOrgId = currentOrgId;
-
     // Update active organization immediately so React Query keys react to it
     setActiveOrg(orgId);
 
-    try {
-      await unlockOrgVaultKey(orgId);
-    } catch (error) {
-      console.error("Failed to switch organization:", error);
-
-      // Revert org selection if unlock fails
-      setActiveOrg(previousOrgId ?? null);
-      return;
+    // Sync org vault key immediately for better UX
+    // This ensures projects in the new org are accessible right away
+    if (session?.user?.id) {
+      await syncOrgVaultKey(orgId, session.user.id);
     }
 
     // Rely on orgId in query keys (e.g. ["projects", currentOrgId]) to refetch.
@@ -153,7 +97,7 @@ export function OrganizationProvider({ children }: { children: ReactNode }) {
     toast.success("Organization switched successfully");
   };
 
-  // Unlock the first/default org on initial load
+  // Set the first/default org on initial load
   useEffect(() => {
     if (!session?.user?.id) return;
     if (organizations.length === 0) return;
@@ -176,13 +120,6 @@ export function OrganizationProvider({ children }: { children: ReactNode }) {
     if (!initialOrgId) return;
 
     setActiveOrg(initialOrgId);
-
-    // Only attempt to unlock if the personal vault is already unlocked
-    if (isVaultUnlocked()) {
-      unlockOrgVaultKey(initialOrgId).catch((error) => {
-        console.error("Failed to unlock default organization:", error);
-      });
-    }
   }, [organizations, currentOrgId, session?.user?.id]);
 
   // Dev-only diagnostics to help debug org switching behaviour
@@ -205,7 +142,6 @@ export function OrganizationProvider({ children }: { children: ReactNode }) {
         organizations,
         isLoading,
         switchOrganization,
-        isUnlocking,
       }}
     >
       {children}

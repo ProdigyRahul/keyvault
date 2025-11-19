@@ -12,6 +12,7 @@
 
 const VAULT_SESSION_KEY = 'keyvault-session';
 const VAULT_KEY_STORAGE = 'keyvault-vault-key';
+const VAULT_SALT_STORAGE = 'keyvault-vault-salt';
 
 interface VaultSession {
   isUnlocked: boolean;
@@ -34,11 +35,12 @@ export function getVaultSession(): VaultSession | null {
 }
 
 /**
- * Mark vault as unlocked and store vault key in SessionStorage
+ * Mark vault as unlocked and store vault key and salt in SessionStorage
  *
  * @param vaultKey - Base64-encoded vault key (unwrapped from Web Worker)
+ * @param kdfSalt - Base64-encoded KDF salt (for validation)
  */
-export function setVaultUnlocked(vaultKey: string): void {
+export function setVaultUnlocked(vaultKey: string, kdfSalt?: string): void {
   if (typeof window === 'undefined') return;
 
   const session: VaultSession = {
@@ -48,6 +50,10 @@ export function setVaultUnlocked(vaultKey: string): void {
 
   sessionStorage.setItem(VAULT_SESSION_KEY, JSON.stringify(session));
   sessionStorage.setItem(VAULT_KEY_STORAGE, vaultKey);
+
+  if (kdfSalt) {
+    sessionStorage.setItem(VAULT_SALT_STORAGE, kdfSalt);
+  }
 }
 
 /**
@@ -59,6 +65,15 @@ export function getVaultKey(): string | null {
   if (!isVaultUnlocked()) return null;
 
   return sessionStorage.getItem(VAULT_KEY_STORAGE);
+}
+
+/**
+ * Get the KDF salt from SessionStorage
+ * Used to verify if the local key matches the server's expected salt
+ */
+export function getVaultSalt(): string | null {
+  if (typeof window === 'undefined') return null;
+  return sessionStorage.getItem(VAULT_SALT_STORAGE);
 }
 
 /**
@@ -86,6 +101,7 @@ export function lockVault(): void {
   // Clear personal vault session
   sessionStorage.removeItem(VAULT_SESSION_KEY);
   sessionStorage.removeItem(VAULT_KEY_STORAGE);
+  sessionStorage.removeItem(VAULT_SALT_STORAGE);
 
   // Clear ALL derived organization vault keys
   // Copy keys first to avoid mutation during iteration

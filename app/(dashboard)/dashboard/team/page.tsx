@@ -1,21 +1,19 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Loader2, UserPlus, Users, Mail, Key, Activity } from "lucide-react";
+import { Loader2, UserPlus, Users, Mail, Activity } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { InviteMemberDialog } from "@/components/team/invite-member-dialog";
 import { PendingInvitesTable } from "@/components/team/pending-invites-table";
-import { PendingKeySharesTable } from "@/components/team/pending-key-shares-table";
 import { MembersTable } from "@/components/team/members-table";
 import { AuditLogList } from "@/components/team/audit-log-list";
 import { useOrganization } from "@/contexts/organization-context";
 import { useTeamMembers } from "@/hooks/use-team-members";
 import { useInvitations } from "@/hooks/use-invitations";
 import { useRSAKeyPair } from "@/hooks/use-rsa-keypair";
-import { useKeyShare } from "@/hooks/use-key-share";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { toast } from "sonner";
 
@@ -29,13 +27,6 @@ export default function TeamPage() {
   const { invitations, isLoading: isLoadingInvitations } = useInvitations(currentOrgId);
   const { hasKeypair, isLoading: isLoadingKeypair, generateKeypair, isGenerating } =
     useRSAKeyPair();
-  const {
-    hasPendingShare,
-    pendingShare,
-    isLoadingPendingShare,
-    completeKeyShare,
-    isCompletingShare,
-  } = useKeyShare(currentOrgId);
 
   // Auto-generate keypair if missing
   useEffect(() => {
@@ -48,19 +39,8 @@ export default function TeamPage() {
     }
   }, [isLoadingKeypair, hasKeypair, currentOrgId, generateKeypair]);
 
-  // Auto-complete pending key share
-  useEffect(() => {
-    if (hasPendingShare && pendingShare && !isCompletingShare && currentOrgId) {
-      toast.info("Finalizing access to organization...");
-      completeKeyShare({ orgId: currentOrgId, shareId: pendingShare.id });
-    }
-  }, [hasPendingShare, pendingShare, isCompletingShare, currentOrgId, completeKeyShare]);
-
   const isLoading = isOrgLoading || isLoadingMembers;
   const pendingInvites = invitations.filter((inv) => inv.status === "PENDING");
-  const pendingKeyShares = members.filter(
-    (m) => !m.hasVaultKey && !m.hasPendingKeyShare
-  );
 
   const canInvite = currentUserRole === "OWNER" || currentUserRole === "ADMIN";
 
@@ -114,18 +94,8 @@ export default function TeamPage() {
         </Alert>
       )}
 
-      {/* Key Share Completion Alert */}
-      {isCompletingShare && (
-        <Alert>
-          <Loader2 className="h-4 w-4 animate-spin" />
-          <AlertDescription>
-            Finalizing your access to this organization...
-          </AlertDescription>
-        </Alert>
-      )}
-
       {/* Stats Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">Total Members</CardTitle>
@@ -148,24 +118,12 @@ export default function TeamPage() {
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Pending Key Shares</CardTitle>
-            <Key className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{pendingKeyShares.length}</div>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">Active Members</CardTitle>
             <Activity className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">
-              {members.filter((m) => m.hasVaultKey).length}
-            </div>
-            <p className="text-xs text-muted-foreground">With full access</p>
+            <div className="text-2xl font-bold">{members.length}</div>
+            <p className="text-xs text-muted-foreground">Total members</p>
           </CardContent>
         </Card>
       </div>
@@ -179,11 +137,6 @@ export default function TeamPage() {
           <TabsTrigger value="invites">
             Pending Invites ({pendingInvites.length})
           </TabsTrigger>
-          {canInvite && (
-            <TabsTrigger value="key-shares">
-              Pending Key Shares ({pendingKeyShares.length})
-            </TabsTrigger>
-          )}
           <TabsTrigger value="activity">
             Activity
           </TabsTrigger>
@@ -233,25 +186,6 @@ export default function TeamPage() {
             </CardContent>
           </Card>
         </TabsContent>
-
-        {canInvite && (
-          <TabsContent value="key-shares">
-            <Card>
-              <CardHeader>
-                <CardTitle>Pending Key Shares</CardTitle>
-                <CardDescription>
-                  Complete key sharing for members who have accepted invitations
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <PendingKeySharesTable
-                  members={members}
-                  organizationId={currentOrgId}
-                />
-              </CardContent>
-            </Card>
-          </TabsContent>
-        )}
 
         <TabsContent value="activity">
           <AuditLogList />

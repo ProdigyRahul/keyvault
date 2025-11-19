@@ -11,6 +11,7 @@ const createProjectSchema = z.object({
   description: z.string().max(200).optional(),
   wrappedProjectVaultKey: z.string(),
   wrappedProjectVaultKeyIV: z.string(),
+  kdfSalt: z.string().optional(), // For stale session validation
   environments: z
     .array(
       z.object({

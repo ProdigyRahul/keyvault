@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import { Loader2, Plus, Upload, RefreshCw, Settings, ArrowLeft } from "lucide-react";
+import { Loader2, Plus, Upload, RefreshCw, ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { useBreadcrumb } from "@/contexts/breadcrumb-context";
 
@@ -29,6 +29,10 @@ import { EnvironmentSettingsDialog } from "@/components/environments/environment
 import { useProjectMembers } from "@/hooks/use-project-members";
 import { useSession } from "@/lib/auth-client";
 import { useOrganization } from "@/contexts/organization-context";
+import {
+  useCheckPendingProjectKeyShare,
+  useCompleteProjectKeyShare,
+} from "@/hooks/use-project-key-share";
 
 interface Environment {
   id: string;
@@ -91,6 +95,22 @@ export default function ProjectDetailPage() {
   // Fetch project members (for environment settings)
   const { data: projectMembersData } = useProjectMembers(projectId);
 
+  // Check for pending project key shares and auto-complete
+  const { data: pendingShare } = useCheckPendingProjectKeyShare(projectId);
+  const completeShare = useCompleteProjectKeyShare();
+
+  // Auto-complete pending key shares
+  useEffect(() => {
+    if (pendingShare && !completeShare.isPending) {
+      completeShare.mutate({
+        projectId,
+        shareId: pendingShare.id,
+        rsaWrappedProjectKeyB64: pendingShare.rsaWrappedProjectKeyB64,
+      });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pendingShare?.id, projectId]);
+
   // Set breadcrumb label when project loads
   useEffect(() => {
     if (project) {
@@ -99,7 +119,7 @@ export default function ProjectDetailPage() {
   }, [project, projectId, setBreadcrumb]);
 
   const environments = project?.environments || [];
-  
+
   // Check if current user can manage environment access
   const orgRole = currentOrganization?.role;
   const isOrgOwnerOrAdmin = orgRole === "OWNER" || orgRole === "ADMIN";
@@ -177,7 +197,7 @@ export default function ProjectDetailPage() {
   if (isError) {
     const errorStatus = (error as any)?.status;
     const is404 = errorStatus === 404;
-    
+
     return (
       <div className="flex items-center justify-center min-h-[400px]">
         <div className="text-center space-y-4">
@@ -193,7 +213,7 @@ export default function ProjectDetailPage() {
                 : "An unexpected error occurred. Please try again."}
             </p>
           </div>
-          
+
           {is404 ? (
             <Button onClick={() => router.push("/dashboard/projects")} variant="outline">
               <ArrowLeft className="mr-2 h-4 w-4" />
@@ -242,7 +262,6 @@ export default function ProjectDetailPage() {
           </Button>
           <Button variant="outline" asChild>
             <Link href={`/dashboard/projects/${projectId}/settings`}>
-              <Settings className="mr-2 h-4 w-4" />
               Manage Access
             </Link>
           </Button>

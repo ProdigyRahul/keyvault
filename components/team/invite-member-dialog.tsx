@@ -119,8 +119,8 @@ export function InviteMemberDialog({
                 <FormItem>
                   <FormLabel>Role</FormLabel>
                   <Select
+                    value={field.value}
                     onValueChange={field.onChange}
-                    defaultValue={field.value}
                     disabled={isCreating}
                   >
                     <FormControl>
