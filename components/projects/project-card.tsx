@@ -20,6 +20,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { useBreadcrumb } from "@/contexts/breadcrumb-context";
 
 interface Environment {
   id: string;
@@ -54,6 +55,7 @@ export function ProjectCard({
   onDelete,
   onRestore,
 }: ProjectCardProps) {
+  const { setBreadcrumb } = useBreadcrumb();
   const secretCount = project._count?.secrets || 0;
   const environmentCount = project.environments.length;
 
@@ -64,6 +66,7 @@ export function ProjectCard({
           <Link
             href={`/dashboard/projects/${project.id}`}
             className="flex-1 space-y-1"
+            onClick={() => setBreadcrumb(project.id, project.name)}
           >
             <div className="flex items-center gap-2">
               <div className="flex h-8 w-8 items-center justify-center rounded-md bg-primary/10">

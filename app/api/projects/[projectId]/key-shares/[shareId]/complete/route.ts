@@ -70,18 +70,40 @@ export async function POST(
 
     // Complete share in transaction
     await prisma.$transaction(async (tx) => {
-      // Create UserProjectKey (stores project key wrapped with user's personal vault)
-      await tx.userProjectKey.create({
-        data: {
-          userId: session.user.id,
-          projectId,
-          wrappedProjectKey,
-          wrappedKeyIV,
-          kdfSalt: user.kdfSalt!, // Already checked above
+      // Check if UserProjectKey already exists (idempotency)
+      const existing = await tx.userProjectKey.findUnique({
+        where: {
+          userId_projectId: {
+            userId: session.user.id,
+            projectId,
+          },
         },
       });
 
-      // Mark share as claimed
+      if (!existing) {
+        // Create UserProjectKey only if it doesn't exist
+        await tx.userProjectKey.create({
+          data: {
+            userId: session.user.id,
+            projectId,
+            wrappedProjectKey,
+            wrappedKeyIV,
+            kdfSalt: user.kdfSalt!, // Already checked above
+          },
+        });
+
+        console.log("[CompleteShare] Created new UserProjectKey", {
+          userId: session.user.id,
+          projectId,
+        });
+      } else {
+        console.log("[CompleteShare] UserProjectKey already exists (idempotent)", {
+          userId: session.user.id,
+          projectId,
+        });
+      }
+
+      // Always mark share as claimed
       await tx.projectKeyShare.update({
         where: { id: shareId },
         data: { claimedAt: new Date() },

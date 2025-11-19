@@ -64,6 +64,7 @@ import { AddProjectMemberDialog } from "@/components/projects/add-project-member
 import { useProjectMembers } from "@/hooks/use-project-members";
 import { useTeamMembers } from "@/hooks/use-team-members";
 import { useOrganization } from "@/contexts/organization-context";
+import { useBreadcrumb } from "@/contexts/breadcrumb-context";
 
 interface Project {
   id: string;
@@ -101,6 +102,7 @@ export default function ProjectSettingsPage({
   const { data: session } = useSession();
   const { currentOrganization } = useOrganization();
   const queryClient = useQueryClient();
+  const { setBreadcrumb } = useBreadcrumb();
 
   // State for edit dialog
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
@@ -146,6 +148,15 @@ export default function ProjectSettingsPage({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pendingShare?.id, projectId]);
 
+  // Helper to get placeholder project data from cache
+  const getPlaceholderProject = (): Project | undefined => {
+    const projectsData = queryClient.getQueryData<{ projects: Project[] }>([
+      "projects",
+      currentOrganization?.id,
+    ]);
+    return projectsData?.projects.find((p) => p.id === projectId);
+  };
+
   // Fetch project details
   const {
     data: projectData,
@@ -167,7 +178,15 @@ export default function ProjectSettingsPage({
       }
       return res.json();
     },
+    placeholderData: getPlaceholderProject,
   });
+
+  // Set breadcrumb label when project loads
+  useEffect(() => {
+    if (projectData) {
+      setBreadcrumb(projectId, projectData.name);
+    }
+  }, [projectData, projectId, setBreadcrumb]);
 
   // Fetch project members
   const { data: membersData, isLoading: isMembersLoading } =

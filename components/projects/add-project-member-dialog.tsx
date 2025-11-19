@@ -72,10 +72,15 @@ export function AddProjectMemberDialog({
   const [environmentRole, setEnvironmentRole] = useState<"MEMBER" | "VIEWER">("MEMBER");
 
   // Auto-update environment role based on project role
-  // ADMIN → MEMBER (full access), VIEWER → VIEWER (read-only)
-  // MEMBER → User's choice (defaults to MEMBER)
+  // ADMIN → MEMBER (full access, forced)
+  // VIEWER → VIEWER (read-only, forced)
+  // MEMBER → user's choice (defaults to MEMBER)
   const effectiveEnvironmentRole: "MEMBER" | "VIEWER" =
-    selectedRole === "VIEWER" ? "VIEWER" : environmentRole;
+    selectedRole === "VIEWER"
+      ? "VIEWER"
+      : selectedRole === "ADMIN"
+      ? "MEMBER"
+      : environmentRole;
 
   const addMemberMutation = useAddProjectMember(projectId);
   const { data: projectVaultKey } = useProjectVaultKey(projectId);

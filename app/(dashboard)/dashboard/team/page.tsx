@@ -31,8 +31,8 @@ export default function TeamPage() {
   // Auto-generate keypair if missing
   useEffect(() => {
     if (!isLoadingKeypair && !hasKeypair && currentOrgId) {
-      const shouldGenerate = sessionStorage.getItem("keyvault-vault-key");
-      if (shouldGenerate) {
+      const personalVaultKey = sessionStorage.getItem("keyvault-vault-key");
+      if (personalVaultKey) {
         toast.info("Generating encryption keys...");
         generateKeypair();
       }

@@ -87,7 +87,17 @@ export function OrganizationProvider({ children }: { children: ReactNode }) {
     // Sync org vault key immediately for better UX
     // This ensures projects in the new org are accessible right away
     if (session?.user?.id) {
-      await syncOrgVaultKey(orgId, session.user.id);
+      try {
+        await syncOrgVaultKey(orgId, session.user.id);
+      } catch (error) {
+        console.error("[OrganizationContext] Failed to sync org vault key:", {
+          orgId,
+          userId: session.user.id,
+          error: error instanceof Error ? error.message : String(error),
+        });
+        toast.error("Failed to sync organization keys. Some data may be unavailable.");
+        // Don't rethrow - allow org switch to continue
+      }
     }
 
     // Explicitly invalidate all org-scoped queries to prevent stale data

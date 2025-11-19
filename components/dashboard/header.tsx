@@ -19,6 +19,12 @@ export function DashboardHeader() {
   const pathname = usePathname();
   const { getBreadcrumb } = useBreadcrumb();
 
+  // Helper to detect CUID-like ID segments
+  const isCuidLikeSegment = (segment: string): boolean => {
+    // CUIDs are typically 25 chars, alphanumeric, lowercase-heavy
+    return segment.length > 20 && /^[a-z0-9]+$/i.test(segment);
+  };
+
   // Generate breadcrumb items from pathname
   const generateBreadcrumbs = () => {
     const paths = pathname.split("/").filter(Boolean);
@@ -36,7 +42,11 @@ export function DashboardHeader() {
 
       // Check for custom breadcrumb label, otherwise capitalize the path segment
       const customLabel = getBreadcrumb(paths[i]);
-      const label = customLabel || (paths[i].charAt(0).toUpperCase() + paths[i].slice(1));
+      const label = customLabel || (
+        isCuidLikeSegment(paths[i])
+          ? "Loading..."
+          : paths[i].charAt(0).toUpperCase() + paths[i].slice(1)
+      );
 
       // Don't make the last item a link
       if (i === paths.length - 1) {

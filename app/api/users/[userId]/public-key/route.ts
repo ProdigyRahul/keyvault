@@ -35,12 +35,6 @@ export async function GET(
       select: {
         userId: true,
         publicKeySpkiB64: true,
-        user: {
-          select: {
-            id: true,
-            email: true,
-          },
-        },
       },
     });
 
@@ -53,7 +47,6 @@ export async function GET(
 
     return NextResponse.json({
       userId: keypair.userId,
-      email: keypair.user.email,
       rsaPublicKeySpki: keypair.publicKeySpkiB64,
     });
   } catch (error) {

@@ -77,6 +77,15 @@ export default function ProjectDetailPage() {
     environmentId: string;
   } | null>(null);
 
+  // Helper to get placeholder project data from cache
+  const getPlaceholderProject = (): Project | undefined => {
+    const projectsData = queryClient.getQueryData<{ projects: Project[] }>([
+      "projects",
+      currentOrganization?.id,
+    ]);
+    return projectsData?.projects.find((p) => p.id === projectId);
+  };
+
   // Fetch project details
   const { data: project, isLoading, isError, error, refetch } = useQuery<Project>({
     queryKey: ["project", projectId],
@@ -90,6 +99,7 @@ export default function ProjectDetailPage() {
       }
       return res.json();
     },
+    placeholderData: getPlaceholderProject,
   });
 
   // Fetch project members (for environment settings)

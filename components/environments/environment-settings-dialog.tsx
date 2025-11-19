@@ -193,7 +193,7 @@ export function EnvironmentSettingsDialog({
                     </CardTitle>
                     <CardDescription>
                       {membersData?.members.length === 0
-                        ? "All project members can access this environment"
+                        ? "No specific members. Only org owners/admins can access by default."
                         : `${membersData?.members.length || 0} members with specific access`}
                     </CardDescription>
                   </div>

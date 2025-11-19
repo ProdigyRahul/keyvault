@@ -89,6 +89,7 @@ export default function ProjectsPage() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["projects", currentOrgId] });
+      queryClient.invalidateQueries({ queryKey: ["organizations"] });
       toast.success("Project archived successfully");
       setArchiveDialogOpen(false);
       setSelectedProjectId(null);
@@ -112,6 +113,7 @@ export default function ProjectsPage() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["projects", currentOrgId] });
+      queryClient.invalidateQueries({ queryKey: ["organizations"] });
       toast.success("Project deleted permanently");
       setDeleteDialogOpen(false);
       setSelectedProjectId(null);
@@ -137,6 +139,7 @@ export default function ProjectsPage() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["projects", currentOrgId] });
+      queryClient.invalidateQueries({ queryKey: ["organizations"] });
       toast.success("Project restored successfully");
     },
     onError: (error: Error) => {

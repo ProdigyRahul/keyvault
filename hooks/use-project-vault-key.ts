@@ -122,9 +122,13 @@ export function useProjectVaultKey(projectId: string | null | undefined) {
         const localSalt = getVaultSalt();
 
         if (!localSalt) {
-          console.warn("[useProjectVaultKey] KDF salt not found in localStorage (might be race condition)");
-          // Don't throw error, just log warning and try to decrypt anyway
-        } else if (data.kdfSalt && localSalt !== data.kdfSalt) {
+          console.error("[useProjectVaultKey] KDF salt not found in localStorage");
+          throw new Error(
+            "Your local vault configuration is incomplete. Please sign out and sign back in to fix this."
+          );
+        }
+
+        if (data.kdfSalt && localSalt !== data.kdfSalt) {
           console.error("[useProjectVaultKey] KDF salt mismatch:", {
             local: localSalt,
             server: data.kdfSalt
@@ -133,9 +137,9 @@ export function useProjectVaultKey(projectId: string | null | undefined) {
             "Your local vault is out of sync with the server. This usually happens after a database reset. " +
             "Please sign out and sign back in to fix this."
           );
-        } else {
-          console.log("[useProjectVaultKey] KDF salt validation passed");
         }
+
+        console.log("[useProjectVaultKey] KDF salt validation passed");
 
         try {
           const projectVaultKeyB64 = await unwrapUserProjectKey(

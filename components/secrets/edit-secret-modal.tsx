@@ -93,16 +93,11 @@ export function EditSecretModal({
   // Decrypt and populate form when secret changes
   useEffect(() => {
     const decryptAndPopulate = async () => {
-      if (!secret || !open) return;
+      // Early return if key not loaded yet (not an error state)
+      if (!secret || !open || !projectVaultKey) return;
 
       setIsDecrypting(true);
       try {
-        // Check if project vault key is available
-        if (!projectVaultKey) {
-          toast.error("Project vault key not available");
-          return;
-        }
-
         // Decrypt the secret value
         const plaintext = await decryptSecret(
           secret.encryptedValue,
@@ -131,7 +126,7 @@ export function EditSecretModal({
     };
 
     decryptAndPopulate();
-  }, [secret, open, organizationId, projectId, form, onOpenChange]);
+  }, [secret, open, projectVaultKey, organizationId, projectId, form, onOpenChange]);
 
   const updateSecretMutation = useMutation({
     mutationFn: async (data: {

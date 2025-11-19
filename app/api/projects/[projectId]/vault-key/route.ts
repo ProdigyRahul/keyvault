@@ -31,12 +31,10 @@ export async function GET(
     }
 
     // Try UserProjectKey first (for shared members)
-    const userProjectKey = await prisma.userProjectKey.findUnique({
+    const userProjectKey = await prisma.userProjectKey.findFirst({
       where: {
-        userId_projectId: {
-          userId: session.user.id,
-          projectId,
-        },
+        userId: session.user.id,
+        projectId,
         deletedAt: null,
       },
       select: {

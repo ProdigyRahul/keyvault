@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import prisma from "@/lib/db";
 import { z } from "zod";
-import { canAccessProject } from "@/lib/rbac";
+import { canAccessProject, getAccessibleEnvironmentIds } from "@/lib/rbac";
 
 const createProjectSchema = z.object({
   id: z.string().min(1), // Client-generated ID for AAD binding (CUID v2)
@@ -101,11 +101,33 @@ export async function GET(request: NextRequest) {
       },
     });
 
-    // Filter projects based on RBAC (project-level access control)
+    // Filter projects based on RBAC (project-level + environment-level access control)
     const accessibleProjects = await Promise.all(
       projects.map(async (project) => {
+        // Check project-level access first
         const hasAccess = await canAccessProject(session.user.id, project.id);
-        return hasAccess ? project : null;
+        if (!hasAccess) return null;
+
+        // Get environment IDs this user can access for this project
+        const accessibleEnvIds = await getAccessibleEnvironmentIds(
+          session.user.id,
+          project.id
+        );
+
+        // Filter environments to only those the user can access
+        const filteredEnvs = project.environments.filter((env) =>
+          accessibleEnvIds.includes(env.id)
+        );
+
+        // Return project with filtered environments and updated count
+        return {
+          ...project,
+          environments: filteredEnvs,
+          _count: {
+            ...project._count,
+            environments: filteredEnvs.length, // Update count to match filtered envs
+          },
+        };
       })
     );
 

@@ -138,6 +138,7 @@ export function CreateProjectModal({
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["projects", organizationId] });
+      queryClient.invalidateQueries({ queryKey: ["organizations"] });
       toast.success("Project created successfully");
       form.reset();
       setSelectedEnvs(new Set());
