@@ -10,7 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Separator } from "@/components/ui/separator";
-import { signUp, signIn, useSession } from "@/lib/auth-client";
+import { signUp, signIn, useSession, emailOtp } from "@/lib/auth-client";
 import { EmailOTPModal } from "@/components/auth/email-otp-modal";
 
 function SignUpForm() {
@@ -64,6 +64,17 @@ function SignUpForm() {
         email,
         password,
       });
+
+      // Send sign-in type OTP (creates session when verified)
+      const { error: otpError } = await emailOtp.sendVerificationOtp({
+        email,
+        type: "sign-in",
+      });
+
+      if (otpError) {
+        throw new Error(otpError.message || "Failed to send verification code");
+      }
+
       // Redirect to verify-email page after successful signup
       router.push(`/verify-email?email=${encodeURIComponent(email)}`);
     } catch (err: any) {

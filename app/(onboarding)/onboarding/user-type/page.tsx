@@ -19,7 +19,7 @@ import { Loader2, User, Users } from 'lucide-react';
 import type { Step1Data } from '@/lib/onboarding/storage';
 
 export default function UserTypePage() {
-  const { data: session } = useSession();
+  const { data: session, isPending } = useSession();
   const router = useRouter();
   const [userType, setUserType] = useState<'solo' | 'company' | ''>('');
   const [loading, setLoading] = useState(false);
@@ -34,8 +34,36 @@ export default function UserTypePage() {
     }
   }, [session]);
 
+  // Show loading state while session is hydrating
+  if (isPending) {
+    return (
+      <Card className="max-w-2xl mx-auto">
+        <CardContent className="flex items-center justify-center p-8">
+          <div className="flex flex-col items-center gap-2">
+            <Loader2 className="h-8 w-8 animate-spin text-primary" />
+            <p className="text-sm text-muted-foreground">Loading...</p>
+          </div>
+        </CardContent>
+      </Card>
+    );
+  }
+
   const handleContinue = async () => {
-    if (!session?.user?.id || !userType) {
+    // Guard against still-loading session
+    if (isPending) {
+      toast.info('Loading your session...');
+      return;
+    }
+
+    // Guard against no session (shouldn't happen due to early return above, but defensive)
+    if (!session?.user?.id) {
+      toast.error('Session expired. Please sign in again.');
+      router.push('/sign-in');
+      return;
+    }
+
+    // Guard against no selection
+    if (!userType) {
       toast.error('Please select an option to continue');
       return;
     }
@@ -139,7 +167,7 @@ export default function UserTypePage() {
       </CardContent>
 
       <CardFooter className="flex justify-end">
-        <Button onClick={handleContinue} disabled={loading || !userType}>
+        <Button onClick={handleContinue} disabled={loading || !userType || isPending}>
           {loading ? (
             <>
               <Loader2 className="mr-2 h-4 w-4 animate-spin" />

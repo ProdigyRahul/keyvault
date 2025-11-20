@@ -18,10 +18,6 @@ export const auth = betterAuth({
     provider: "postgresql",
   }),
 
-  emailVerification: {
-    autoSignInAfterVerification: true,
-  },
-
   emailAndPassword: {
     enabled: true,
     requireEmailVerification: true,
@@ -67,7 +63,7 @@ export const auth = betterAuth({
       otpLength: 6,
       expiresIn: 600, // 10 minutes
       allowedAttempts: 3,
-      sendVerificationOnSignUp: true, // Send OTP email automatically on signup
+      sendVerificationOnSignUp: false, // We manually send sign-in type OTP
     }),
   ],
 
