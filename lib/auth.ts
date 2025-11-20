@@ -18,6 +18,10 @@ export const auth = betterAuth({
     provider: "postgresql",
   }),
 
+  emailVerification: {
+    autoSignInAfterVerification: true,
+  },
+
   emailAndPassword: {
     enabled: true,
     requireEmailVerification: true,

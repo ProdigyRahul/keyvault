@@ -382,18 +382,18 @@ PBKDF2 mainly
 
 #### Goals:
 
-- [ ] Invite team members via email
-- [ ] Accept invitation flow
-- [ ] Team zero-knowledge sharing (wrapped keys)
-- [ ] Role-based access control
+- [x] Invite team members via email
+- [x] Accept invitation flow
+- [x] Team zero-knowledge sharing (wrapped keys)
+- [x] Role-based access control
 
 **Success Criteria:**
 
-- [ ] Owner/admin can invite members via email
-- [ ] Invite email sent with secure token
-- [ ] Invited user can accept and join org
-- [ ] Org vault key wrapped for new member
-- [ ] New member can decrypt org secrets
+- [x] Owner/admin can invite members via email
+- [x] Invite email sent with secure token
+- [x] Invited user can accept and join org
+- [x] Org vault key wrapped for new member
+- [x] New member can decrypt org secrets
 
 ---
 
@@ -401,11 +401,11 @@ PBKDF2 mainly
 
 #### Goals:
 
-- [ ] Log all secret access events
-- [ ] Audit log viewer UI
+- [x] Log all secret access events
+- [x] Audit log viewer UI
 - [ ] CSV export
-- [ ] Role-based permission checks
-- [ ] Project-level access control
+- [x] Role-based permission checks
+- [x] Project-level access control
 
 **Success Criteria:**
 

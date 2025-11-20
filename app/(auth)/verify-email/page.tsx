@@ -9,11 +9,12 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Label } from "@/components/ui/label";
 import { Mail, CheckCircle } from "lucide-react";
 import { OTPInput } from "@/components/auth/otp-input";
-import { emailOtp } from "@/lib/auth-client";
+import { emailOtp, useSession } from "@/lib/auth-client";
 
 function VerifyEmailContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const { data: session } = useSession();
   const email = searchParams.get("email");
 
   const [otp, setOtp] = useState("");
@@ -64,9 +65,19 @@ function VerifyEmailContent() {
 
       setSuccess(true);
 
-      // Redirect to dashboard after 1.5 seconds
+      // Check if session was created (autoSignInAfterVerification should include token)
+      const hasSession = !!data?.token || !!session?.user;
+
+      // Redirect after 1.5 seconds
       setTimeout(() => {
-        router.push("/dashboard");
+        // If user has session (either from response or existing), go to onboarding
+        if (hasSession) {
+          router.push("/onboarding/user-type");
+        } else {
+          // Fallback: no session created (e.g., verified from different device)
+          // redirect to sign-in with helpful message
+          router.push(`/sign-in?verified=true&email=${encodeURIComponent(email || '')}`);
+        }
         router.refresh();
       }, 1500);
     } catch (err: any) {
@@ -120,7 +131,7 @@ function VerifyEmailContent() {
         </CardHeader>
         <CardContent className="text-center">
           <p className="text-sm text-muted-foreground">
-            Redirecting to dashboard...
+            Setting up your account...
           </p>
         </CardContent>
       </Card>
