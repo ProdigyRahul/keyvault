@@ -9,11 +9,12 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Label } from "@/components/ui/label";
 import { Mail, CheckCircle } from "lucide-react";
 import { OTPInput } from "@/components/auth/otp-input";
-import { emailOtp } from "@/lib/auth-client";
+import { emailOtp, useSession, authClient, signIn } from "@/lib/auth-client";
 
 function VerifyEmailContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const { data: session } = useSession();
   const email = searchParams.get("email");
 
   const [otp, setOtp] = useState("");
@@ -52,8 +53,8 @@ function VerifyEmailContent() {
     setLoading(true);
 
     try {
-      // Use Better Auth emailOtp.verifyEmail to verify the OTP
-      const { data, error: verifyError } = await emailOtp.verifyEmail({
+      // Use signIn.emailOtp to verify OTP and create session (same as EmailOTPModal)
+      const { data, error: verifyError } = await signIn.emailOtp({
         email,
         otp,
       });
@@ -64,9 +65,27 @@ function VerifyEmailContent() {
 
       setSuccess(true);
 
-      // Redirect to dashboard after 1.5 seconds
-      setTimeout(() => {
-        router.push("/dashboard");
+      // Check if session was created (signIn.emailOtp returns token on success)
+      const hasSession = !!data?.token || !!session?.user;
+
+      // Redirect after 1.5 seconds, with session refresh
+      setTimeout(async () => {
+        // Force session refresh to ensure it's available in React Query cache
+        try {
+          await authClient.$fetch('/api/auth/get-session');
+        } catch (error) {
+          // Session refresh failed, but continue anyway (fallback to sign-in)
+          console.error('Session refresh failed:', error);
+        }
+
+        // Redirect based on session availability
+        if (hasSession) {
+          router.push("/onboarding/user-type");
+        } else {
+          // Fallback: no session created (e.g., verified from different device)
+          router.push(`/sign-in?verified=true&email=${encodeURIComponent(email || '')}`);
+        }
+
         router.refresh();
       }, 1500);
     } catch (err: any) {
@@ -120,7 +139,7 @@ function VerifyEmailContent() {
         </CardHeader>
         <CardContent className="text-center">
           <p className="text-sm text-muted-foreground">
-            Redirecting to dashboard...
+            Setting up your account...
           </p>
         </CardContent>
       </Card>

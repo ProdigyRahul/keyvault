@@ -17,7 +17,12 @@ function SignInForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { data: session, isPending } = useSession();
-  const [email, setEmail] = useState("");
+
+  // Check for verification success and email from URL params
+  const isVerified = searchParams.get("verified") === "true";
+  const emailParam = searchParams.get("email");
+
+  const [email, setEmail] = useState(emailParam || "");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -74,6 +79,14 @@ function SignInForm() {
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
+        {isVerified && (
+          <Alert className="bg-green-50 dark:bg-green-950 border-green-200 dark:border-green-800">
+            <AlertDescription className="text-green-800 dark:text-green-200">
+              ✓ Email verified successfully! Please sign in to continue.
+            </AlertDescription>
+          </Alert>
+        )}
+
         {error && (
           <Alert variant="destructive">
             <AlertDescription>{error}</AlertDescription>
