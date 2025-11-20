@@ -64,8 +64,39 @@ export function parseEnvFile(content: string): ParsedSecret[] {
     // Keep original case
     const key = rawKey;
 
+    // Strip inline comments from unquoted values
+    // Standard dotenv behavior: treat ' #' or '\t#' as comment delimiter
+    let valueBeforeQuoteProcessing = rawValue.trim();
+
+    // Check if value is quoted (starts with ' or ")
+    const isQuoted =
+      (valueBeforeQuoteProcessing.startsWith('"') && valueBeforeQuoteProcessing.includes('"', 1)) ||
+      (valueBeforeQuoteProcessing.startsWith("'") && valueBeforeQuoteProcessing.includes("'", 1));
+
+    // For unquoted values, strip inline comments
+    if (!isQuoted) {
+      // Find ' #' or '\t#' pattern (# preceded by whitespace)
+      const spaceHashIndex = valueBeforeQuoteProcessing.indexOf(' #');
+      const tabHashIndex = valueBeforeQuoteProcessing.indexOf('\t#');
+
+      let commentStartIndex = -1;
+      if (spaceHashIndex !== -1 && tabHashIndex !== -1) {
+        // Both found, use the earlier one
+        commentStartIndex = Math.min(spaceHashIndex, tabHashIndex);
+      } else if (spaceHashIndex !== -1) {
+        commentStartIndex = spaceHashIndex;
+      } else if (tabHashIndex !== -1) {
+        commentStartIndex = tabHashIndex;
+      }
+
+      if (commentStartIndex !== -1) {
+        // Strip the comment and trailing whitespace
+        valueBeforeQuoteProcessing = valueBeforeQuoteProcessing.slice(0, commentStartIndex).trimEnd();
+      }
+    }
+
     // Remove surrounding quotes from value if present
-    let value = rawValue.trim();
+    let value = valueBeforeQuoteProcessing;
     if (
       (value.startsWith('"') && value.endsWith('"')) ||
       (value.startsWith("'") && value.endsWith("'"))

@@ -346,7 +346,7 @@ export function CreateSecretModal({
     }
   }, [open, addEmptyRow]);
 
-  // Helper to check if key exists
+  // Helper to check if key exists in environment
   const hasConflict = useCallback(
     (key: string): boolean => {
       if (!key.trim()) return false;
@@ -355,16 +355,47 @@ export function CreateSecretModal({
     [existingKeys]
   );
 
+  // Helper to check if key is duplicated within the form
+  const hasDuplicateInForm = useCallback(
+    (key: string, currentRowId: string): boolean => {
+      if (!key.trim()) return false;
+      const trimmedKey = key.trim();
+
+      // Check if any OTHER row has the same key
+      return secretRows.some(
+        (row) => row.id !== currentRowId && row.key.trim() === trimmedKey
+      );
+    },
+    [secretRows]
+  );
+
   // Compute valid rows (what will actually be saved)
   const validRows = secretRows.filter((row) => row.key && row.value);
 
   // Count conflicts among valid rows only
-  const conflictCount = validRows.filter((row) => 
+  const conflictCount = validRows.filter((row) =>
     hasConflict(row.key)
   ).length;
 
   // Calculate new secrets count
   const newSecretsCount = validRows.length - conflictCount;
+
+  // Count unique duplicate keys in form
+  const formDuplicateKeys = new Set<string>();
+  const keyOccurrences = new Map<string, number>();
+
+  validRows.forEach((row) => {
+    const trimmedKey = row.key.trim();
+    keyOccurrences.set(trimmedKey, (keyOccurrences.get(trimmedKey) || 0) + 1);
+  });
+
+  keyOccurrences.forEach((count, key) => {
+    if (count > 1) {
+      formDuplicateKeys.add(key);
+    }
+  });
+
+  const formDuplicatesCount = formDuplicateKeys.size;
 
   const toggleValueVisibility = (id: string) => {
     setVisibleValues((prev) => {
@@ -543,6 +574,7 @@ export function CreateSecretModal({
               <div className="space-y-2 max-h-[400px] overflow-y-auto px-1 py-1">
                 {secretRows.map((row) => {
                   const conflict = hasConflict(row.key);
+                  const duplicateInForm = hasDuplicateInForm(row.key, row.id);
 
                   return (
                     <div key={row.id} className="space-y-1">
@@ -564,7 +596,15 @@ export function CreateSecretModal({
                           onKeyDown={(e) => handleKeyDown(e, row.id)}
                           className={cn(
                             "font-mono",
-                            conflict && [
+                            duplicateInForm && [
+                              "border-red-500",
+                              "focus:border-red-600",
+                              "focus-visible:border-red-600",
+                              "focus:ring-0",
+                              "focus-visible:ring-0",
+                              "focus:ring-offset-0",
+                            ],
+                            !duplicateInForm && conflict && [
                               "border-amber-500",
                               "focus:border-amber-600",
                               "focus-visible:border-amber-600",
@@ -630,19 +670,19 @@ export function CreateSecretModal({
                         </div>
                       </div>
 
-                      {/* Conflict Warning */}
-                      {conflict && row.key && (
-                        <div className="flex items-center gap-1.5 text-xs text-amber-600 dark:text-amber-500 pl-1">
+                      {/* Duplicate Error - RED (highest priority) */}
+                      {duplicateInForm && row.key && (
+                        <div className="flex items-center gap-1.5 text-xs text-red-600 dark:text-red-500 pl-1">
                           <AlertCircle className="h-3 w-3" />
-                          <span>Already exists (will be skipped)</span>
+                          <span>Duplicate key</span>
                         </div>
                       )}
 
-                      {/* Success Indicator */}
-                      {!conflict && row.key && row.value && (
-                        <div className="flex items-center gap-1.5 text-xs text-green-600 dark:text-green-500 pl-1">
-                          <CheckCircle className="h-3 w-3" />
-                          <span>Ready to save</span>
+                      {/* Backend Conflict Warning - AMBER (only if no form duplicate) */}
+                      {!duplicateInForm && conflict && row.key && (
+                        <div className="flex items-center gap-1.5 text-xs text-amber-600 dark:text-amber-500 pl-1">
+                          <AlertCircle className="h-3 w-3" />
+                          <span>Already exists</span>
                         </div>
                       )}
                     </div>
@@ -691,16 +731,13 @@ export function CreateSecretModal({
                 Tip: Paste multiple KEY=value lines to auto-populate rows
               </p>
 
-              {/* Conflict Summary */}
-              {conflictCount > 0 && (
-                <div className="flex items-center gap-2 rounded-md border border-amber-200 bg-amber-50 dark:border-amber-900 dark:bg-amber-950 p-3 text-sm">
-                  <AlertTriangle className="h-4 w-4 text-amber-600 dark:text-amber-500 shrink-0" />
-                  <p className="text-amber-900 dark:text-amber-100">
-                    <strong>{conflictCount}</strong> secret
-                    {conflictCount !== 1 ? "s" : ""} already exist
-                    {conflictCount === validRows.length
-                      ? " - nothing will be saved"
-                      : " and will be skipped"}
+              {/* Form Duplicates Summary - RED (highest priority) */}
+              {formDuplicatesCount > 0 && (
+                <div className="flex items-center gap-2 rounded-md border border-red-200 bg-red-50 dark:border-red-900 dark:bg-red-950 p-3 text-sm">
+                  <AlertCircle className="h-4 w-4 text-red-600 dark:text-red-500 shrink-0" />
+                  <p className="text-red-900 dark:text-red-100">
+                    <strong>{formDuplicatesCount}</strong> duplicate key
+                    {formDuplicatesCount !== 1 ? "s" : ""} detected - please use unique keys
                   </p>
                 </div>
               )}
@@ -760,7 +797,8 @@ export function CreateSecretModal({
                   validRows.length === 0 ||
                   isProcessing ||
                   createSecretsMutation.isPending ||
-                  (validRows.length > 0 && validRows.every((row) => hasConflict(row.key)))
+                  formDuplicatesCount > 0 ||
+                  conflictCount > 0
                 }
               >
                 {isProcessing || createSecretsMutation.isPending ? (

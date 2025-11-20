@@ -156,13 +156,38 @@ export function ImportEnvModal({
 
   const onDrop = (acceptedFiles: File[]) => {
     const file = acceptedFiles[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onload = (e) => {
-        const content = e.target?.result as string;
-        handleFileParse(content, file);
-      };
-      reader.readAsText(file);
+    if (!file) {
+      toast.error("No file selected");
+      return;
+    }
+
+    // Defensive: Validate filename pattern for .env files
+    const envFilePattern = /^\.env(\.[a-z0-9_-]+)?$/i;
+    if (!envFilePattern.test(file.name) && !file.name.endsWith('.txt')) {
+      toast.error("Invalid file. Please select a .env or .env.* file");
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const content = e.target?.result as string;
+      handleFileParse(content, file);
+    };
+    reader.onerror = () => {
+      toast.error("Failed to read file. Please try again.");
+      setSelectedFile(null);
+      setParsedSecrets([]);
+    };
+    reader.readAsText(file);
+  };
+
+  const onDropRejected = (fileRejections: any[]) => {
+    const rejection = fileRejections[0];
+    if (rejection) {
+      const fileName = rejection.file?.name || "Selected file";
+      toast.error(
+        `${fileName} cannot be imported. Please select a .env file (e.g., .env, .env.local, .env.development)`
+      );
     }
   };
 
@@ -173,10 +198,11 @@ export function ImportEnvModal({
     open: openFileDialog,
   } = useDropzone({
     onDrop,
-    accept: {
-      "text/plain": [".env", ".txt"],
-    },
+    onDropRejected,
+    // No accept prop - allows file picker to show ALL files
+    // Validation happens at parse time via parseEnvFile()
     maxFiles: 1,
+    maxSize: 100 * 1024, // 100KB limit for safety
     noClick: true,
     noKeyboard: true,
   });
@@ -297,7 +323,7 @@ export function ImportEnvModal({
                     </p>
                   </div>
                   <p className="mt-2 text-xs text-muted-foreground">
-                    Supports .env and .txt files
+                    Select any file containing environment variables (max 100KB)
                   </p>
                 </div>
               ) : (

@@ -421,20 +421,17 @@ PBKDF2 mainly
 
 #### Goals:
 
-- [ ] Bulk import from .env files
-- [ ] Export to .env format
-- [ ] Search & filter (Cmd/Ctrl+K)
-- [ ] Tags & favorites
-- [ ] Settings page
+- [ ] Bulk import from .env files (not working)
+- [ ] Export to .env format (not needed ig)
+- [x] Search & filter (Cmd/Ctrl+K)
+- [x] Settings page
 
 **Success Criteria:**
 
-- [ ] User can import .env file (parse and preview)
-- [ ] User can select which secrets to import
+- [ ] User can import .env file (parse and preview) have to fix this
+- [x] User can select which secrets to import
 - [ ] Imported secrets are encrypted before upload
-- [ ] User can export secrets to .env format (requires re-auth)
-- [ ] Cmd/Ctrl+K opens global search
-- [ ] Search works across secrets, projects, members
+- [x] Cmd/Ctrl+K opens global search
 
 ---
 
