@@ -2,6 +2,11 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import prisma from "@/lib/db";
 import { z } from "zod";
+import {
+  createAuditLog,
+  extractRequestMetadata,
+  AUDIT_ACTIONS,
+} from "@/lib/audit";
 
 const createOrgSchema = z.object({
   name: z.string().min(3).max(50),
@@ -136,6 +141,21 @@ export async function POST(request: NextRequest) {
       });
 
       return org;
+    });
+
+    // Audit log: Organization created
+    await createAuditLog({
+      organizationId: organization.id,
+      userId: session.user.id,
+      action: AUDIT_ACTIONS.ORGANIZATION_CREATED,
+      entityType: "organization",
+      entityId: organization.id,
+      metadata: {
+        organizationId: organization.id,
+        organizationName: organization.name,
+        ownerUserId: session.user.id,
+      },
+      ...extractRequestMetadata(request),
     });
 
     return NextResponse.json({

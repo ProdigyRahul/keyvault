@@ -2,6 +2,12 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import prisma from "@/lib/db";
 import { getSecretPermissions } from "@/lib/rbac";
+import {
+  createAuditLog,
+  extractRequestMetadata,
+  shouldAuditSecretReads,
+  AUDIT_ACTIONS,
+} from "@/lib/audit";
 
 interface RouteContext {
   params: Promise<{
@@ -47,6 +53,12 @@ export async function GET(request: NextRequest, context: RouteContext) {
         project: {
           select: {
             organizationId: true,
+            name: true,
+          },
+        },
+        environment: {
+          select: {
+            name: true,
           },
         },
       },
@@ -54,6 +66,34 @@ export async function GET(request: NextRequest, context: RouteContext) {
 
     if (!secret) {
       return NextResponse.json({ error: "Secret not found" }, { status: 404 });
+    }
+
+    // Update lastAccessedAt timestamp (lightweight tracking)
+    await prisma.secret.update({
+      where: { id: secretId },
+      data: { lastAccessedAt: new Date() },
+    });
+
+    // Optional: Audit secret reads if enabled for this organization
+    const shouldAudit = await shouldAuditSecretReads(
+      secret.project.organizationId
+    );
+    if (shouldAudit) {
+      await createAuditLog({
+        organizationId: secret.project.organizationId,
+        userId: session.user.id,
+        action: AUDIT_ACTIONS.SECRET_ACCESSED,
+        entityType: "secret",
+        entityId: secret.id,
+        metadata: {
+          key: secret.key,
+          projectId: secret.projectId,
+          projectName: secret.project.name,
+          environmentId: secret.environmentId,
+          environmentName: secret.environment.name,
+        },
+        ...extractRequestMetadata(request),
+      });
     }
 
     return NextResponse.json({
@@ -112,6 +152,32 @@ export async function PUT(request: NextRequest, context: RouteContext) {
       );
     }
 
+    // Fetch secret details for audit logging
+    const secret = await prisma.secret.findUnique({
+      where: { id: secretId },
+      select: {
+        id: true,
+        key: true,
+        projectId: true,
+        environmentId: true,
+        project: {
+          select: {
+            organizationId: true,
+            name: true,
+          },
+        },
+        environment: {
+          select: {
+            name: true,
+          },
+        },
+      },
+    });
+
+    if (!secret) {
+      return NextResponse.json({ error: "Secret not found" }, { status: 404 });
+    }
+
     // Atomic operation: Authorization + update in single query (prevents TOCTOU)
     const result = await prisma.secret.updateMany({
       where: {
@@ -135,6 +201,24 @@ export async function PUT(request: NextRequest, context: RouteContext) {
     if (result.count === 0) {
       return NextResponse.json({ error: "Access denied" }, { status: 403 });
     }
+
+    // Audit log: Secret updated
+    await createAuditLog({
+      organizationId: secret.project.organizationId,
+      userId: session.user.id,
+      action: AUDIT_ACTIONS.SECRET_UPDATED,
+      entityType: "secret",
+      entityId: secret.id,
+      metadata: {
+        key: secret.key,
+        projectId: secret.projectId,
+        projectName: secret.project.name,
+        environmentId: secret.environmentId,
+        environmentName: secret.environment.name,
+        changeType: "value_updated",
+      },
+      ...extractRequestMetadata(request),
+    });
 
     return NextResponse.json({ success: true });
   } catch (error) {
@@ -172,9 +256,52 @@ export async function DELETE(request: NextRequest, context: RouteContext) {
       );
     }
 
+    // Fetch secret details for audit logging (before deletion)
+    const secret = await prisma.secret.findUnique({
+      where: { id: secretId },
+      select: {
+        id: true,
+        key: true,
+        projectId: true,
+        environmentId: true,
+        project: {
+          select: {
+            organizationId: true,
+            name: true,
+          },
+        },
+        environment: {
+          select: {
+            name: true,
+          },
+        },
+      },
+    });
+
+    if (!secret) {
+      return NextResponse.json({ error: "Secret not found" }, { status: 404 });
+    }
+
     // Delete the secret
     await prisma.secret.delete({
       where: { id: secretId },
+    });
+
+    // Audit log: Secret deleted
+    await createAuditLog({
+      organizationId: secret.project.organizationId,
+      userId: session.user.id,
+      action: AUDIT_ACTIONS.SECRET_DELETED,
+      entityType: "secret",
+      entityId: secret.id,
+      metadata: {
+        key: secret.key,
+        projectId: secret.projectId,
+        projectName: secret.project.name,
+        environmentId: secret.environmentId,
+        environmentName: secret.environment.name,
+      },
+      ...extractRequestMetadata(request),
     });
 
     return NextResponse.json({ success: true });

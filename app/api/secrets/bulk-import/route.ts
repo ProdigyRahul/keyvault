@@ -6,6 +6,11 @@ import {
   canWriteToProject,
   assertEnvironmentWritePermission,
 } from "@/lib/rbac";
+import {
+  createAuditLog,
+  extractRequestMetadata,
+  AUDIT_ACTIONS,
+} from "@/lib/audit";
 
 const bulkImportSchema = z.object({
   projectId: z.string().min(20).max(32).regex(/^[a-z0-9]+$/),
@@ -69,6 +74,7 @@ export async function POST(request: NextRequest) {
       where: { id: data.projectId },
       select: {
         id: true,
+        name: true,
         organizationId: true,
       },
     });
@@ -85,6 +91,10 @@ export async function POST(request: NextRequest) {
       where: {
         id: data.environmentId,
         projectId: data.projectId,
+      },
+      select: {
+        id: true,
+        name: true,
       },
     });
 
@@ -144,11 +154,34 @@ export async function POST(request: NextRequest) {
       skipDuplicates: true, // Handle race conditions gracefully (PostgreSQL ON CONFLICT DO NOTHING)
     });
 
+    const skippedKeys = Array.from(existingKeys);
+
+    // Audit log: Secrets bulk imported
+    await createAuditLog({
+      organizationId: project.organizationId,
+      userId: session.user.id,
+      action: AUDIT_ACTIONS.SECRETS_BULK_IMPORTED,
+      entityType: "secret",
+      entityId: null, // Multiple secrets, no single ID
+      metadata: {
+        projectId: project.id,
+        projectName: project.name,
+        environmentId: environment.id,
+        environmentName: environment.name,
+        importedCount: result.count,
+        skippedCount: data.secrets.length - result.count,
+        skippedKeys: skippedKeys.slice(0, 10), // First 10 skipped keys only
+        duplicatesInRequestCount: duplicatesInPayload.length,
+        importSource: "env_file",
+      },
+      ...extractRequestMetadata(request),
+    });
+
     return NextResponse.json({
       success: true,
       imported: result.count,
       skipped: data.secrets.length - result.count,
-      skippedKeys: Array.from(existingKeys),
+      skippedKeys,
       duplicatesInRequest: duplicatesInPayload.length,
     });
   } catch (error: any) {

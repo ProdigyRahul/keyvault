@@ -37,9 +37,11 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { Switch } from "@/components/ui/switch";
 
 const formSchema = z.object({
   name: z.string().min(3, "Name must be at least 3 characters").max(50),
+  auditSecretReads: z.boolean().optional(),
 });
 
 type FormValues = z.infer<typeof formSchema>;
@@ -48,6 +50,7 @@ interface Organization {
   id: string;
   name: string;
   ownerId: string;
+  auditSecretReads?: boolean;
   _count?: {
     projects: number;
     members: number;
@@ -72,6 +75,7 @@ export function OrganizationSettingsModal({
     resolver: zodResolver(formSchema),
     values: {
       name: organization?.name || "",
+      auditSecretReads: organization?.auditSecretReads || false,
     },
   });
 
@@ -170,6 +174,30 @@ export function OrganizationSettingsModal({
                       A descriptive name for your organization
                     </FormDescription>
                     <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
+                name="auditSecretReads"
+                render={({ field }) => (
+                  <FormItem className="flex flex-row items-center justify-between rounded-lg border p-4">
+                    <div className="space-y-0.5">
+                      <FormLabel className="text-base">
+                        Audit secret reads
+                      </FormLabel>
+                      <FormDescription>
+                        Log every time a secret is accessed (read). This creates more audit log entries but provides complete access tracking.
+                      </FormDescription>
+                    </div>
+                    <FormControl>
+                      <Switch
+                        checked={field.value}
+                        onCheckedChange={field.onChange}
+                        disabled={updateOrgMutation.isPending}
+                      />
+                    </FormControl>
                   </FormItem>
                 )}
               />

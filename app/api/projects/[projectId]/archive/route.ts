@@ -1,6 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import prisma from "@/lib/db";
+import {
+  createAuditLog,
+  extractRequestMetadata,
+  AUDIT_ACTIONS,
+} from "@/lib/audit";
 
 interface RouteContext {
   params: Promise<{
@@ -43,6 +48,11 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
           },
         },
       },
+      select: {
+        id: true,
+        name: true,
+        organizationId: true,
+      },
     });
 
     if (!project) {
@@ -55,6 +65,23 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
         isArchived: body.archive,
         archivedAt: body.archive ? new Date() : null,
       },
+    });
+
+    // Audit log: Project archived or restored
+    await createAuditLog({
+      organizationId: project.organizationId,
+      userId: session.user.id,
+      action: body.archive
+        ? AUDIT_ACTIONS.PROJECT_ARCHIVED
+        : AUDIT_ACTIONS.PROJECT_RESTORED,
+      entityType: "project",
+      entityId: project.id,
+      metadata: {
+        projectId: project.id,
+        projectName: project.name,
+        action: body.archive ? "archived" : "restored",
+      },
+      ...extractRequestMetadata(request),
     });
 
     return NextResponse.json({
