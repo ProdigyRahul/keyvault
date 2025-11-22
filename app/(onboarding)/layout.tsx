@@ -95,8 +95,13 @@ export default function OnboardingLayout({
 
   const handleSignOut = async () => {
     lockVault();
-    await signOut();
-    router.push("/sign-in");
+    try {
+      await signOut();
+    } catch (error) {
+      console.error("Failed to sign out:", error);
+    } finally {
+      router.push("/sign-in");
+    }
   };
 
   // Loading state while checking auth and onboarding status
