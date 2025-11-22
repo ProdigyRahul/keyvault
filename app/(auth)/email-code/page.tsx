@@ -99,9 +99,6 @@ function EmailCodeContent() {
 
       setSuccess(true);
 
-      // Check if session was created
-      const hasSession = !!data?.token || !!session?.user;
-
       // Redirect after 1.5 seconds
       setTimeout(async () => {
         try {
