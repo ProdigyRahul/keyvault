@@ -4,9 +4,10 @@ interface RealisticSwitchProps {
   isOn: boolean
   onToggle: () => void
   orientation?: 'horizontal' | 'vertical'
+  ariaLabel?: string
 }
 
-export function RealisticSwitch({ isOn, onToggle, orientation = 'horizontal' }: RealisticSwitchProps) {
+export function RealisticSwitch({ isOn, onToggle, orientation = 'horizontal', ariaLabel }: RealisticSwitchProps) {
   const switchClasses = `switch ${orientation === 'vertical' ? 'switch--vertical' : ''}`
   const containerClasses = `switch-container ${!isOn ? 'switch-container--dark' : ''}`
 
@@ -18,6 +19,7 @@ export function RealisticSwitch({ isOn, onToggle, orientation = 'horizontal' }: 
             className="switch__input"
             type="checkbox"
             role="switch"
+            aria-label={ariaLabel}
             checked={isOn}
             onChange={onToggle}
           />

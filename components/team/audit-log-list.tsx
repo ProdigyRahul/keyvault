@@ -325,9 +325,13 @@ export function AuditLogList() {
 
       // Client-side filtering by category
       if (actionFilter !== "all") {
-        const filtered = result.logs.filter((log: AuditLog) =>
-          log.action.startsWith(`${actionFilter}.`)
-        );
+        const filtered = result.logs.filter((log: AuditLog) => {
+          // Handle "secrets.bulk_imported" which uses plural "secrets" prefix
+          if (actionFilter === "secret") {
+            return log.action.startsWith("secret.") || log.action.startsWith("secrets.");
+          }
+          return log.action.startsWith(`${actionFilter}.`);
+        });
         return {
           logs: filtered,
           total: result.total,

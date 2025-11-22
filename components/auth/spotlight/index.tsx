@@ -67,6 +67,7 @@ export function AnimatedSpotlight() {
           isOn={isLightOn}
           onToggle={handleToggle}
           orientation="vertical"
+          ariaLabel="Toggle spotlight effect"
         />
       </div>
 
