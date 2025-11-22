@@ -30,6 +30,7 @@ import {
 } from "@/components/ui/sidebar";
 import { OrganizationSwitcher } from "@/components/dashboard/organization-switcher";
 import { NavUser } from "@/components/dashboard/nav-user";
+import { useCurrentOrg } from "@/hooks/use-current-org";
 import {
   Collapsible,
   CollapsibleContent,
@@ -49,6 +50,11 @@ interface NavItem {
 
 export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   const pathname = usePathname();
+  const { currentOrg } = useCurrentOrg();
+
+  // Get user's organization role
+  const userOrgRole = currentOrg?.role;
+  const canAccessTeam = userOrgRole === "OWNER" || userOrgRole === "ADMIN";
 
   const navItems: NavItem[] = [
     {
@@ -61,11 +67,16 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
       url: "/dashboard/projects",
       icon: Folder,
     },
-    {
-      title: "Team",
-      url: "/dashboard/team",
-      icon: Users,
-    },
+    // Only show Team link to OWNER/ADMIN
+    ...(canAccessTeam
+      ? [
+          {
+            title: "Team",
+            url: "/dashboard/team",
+            icon: Users,
+          },
+        ]
+      : []),
   ];
 
   const secondaryNav: NavItem[] = [

@@ -502,25 +502,27 @@ export default function ProjectSettingsPage({
             <Settings className="mr-2 h-4 w-4" />
             General
           </TabsTrigger>
-          <TabsTrigger value="members">
-            <Users className="mr-2 h-4 w-4" />
-            Members
-          </TabsTrigger>
+          {canManageMembers && (
+            <TabsTrigger value="members">
+              <Users className="mr-2 h-4 w-4" />
+              Members
+            </TabsTrigger>
+          )}
         </TabsList>
 
-        <TabsContent value="members" className="mt-6 space-y-6">
-          <Card>
-            <CardHeader>
-              <div className="flex items-center justify-between">
-                <div>
-                  <CardTitle>Project Members</CardTitle>
-                  <CardDescription>
-                    Manage who has access to this project. When no members are
-                    explicitly added, all organization members can access this
-                    project.
-                  </CardDescription>
-                </div>
-                {canManageMembers && (
+        {canManageMembers && (
+          <TabsContent value="members" className="mt-6 space-y-6">
+            <Card>
+              <CardHeader>
+                <div className="flex items-center justify-between">
+                  <div>
+                    <CardTitle>Project Members</CardTitle>
+                    <CardDescription>
+                      Manage who has access to this project. When no members are
+                      explicitly added, all organization members can access this
+                      project.
+                    </CardDescription>
+                  </div>
                   <AddProjectMemberDialog
                     projectId={projectId}
                     orgMembers={orgMembers.map((m) => ({
@@ -538,74 +540,74 @@ export default function ProjectSettingsPage({
                     currentUserId={session?.user?.id || ""}
                     environments={environments || []}
                   />
-                )}
-              </div>
-            </CardHeader>
-            <CardContent>
-              {membersData && (
-                <ProjectMembersTable
-                  members={membersData.members}
-                  projectId={projectId}
-                  canManage={canManageMembers}
-                  currentUserId={session?.user?.id || ""}
-                />
-              )}
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <div className="flex items-center gap-2">
-                <Shield className="h-5 w-5 text-muted-foreground" />
-                <div>
-                  <CardTitle>Access Control</CardTitle>
-                  <CardDescription>
-                    Understand how project access works
-                  </CardDescription>
                 </div>
-              </div>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="space-y-2">
-                <h4 className="font-medium">Role Hierarchy</h4>
-                <ul className="space-y-2 text-sm text-muted-foreground">
-                  <li>
-                    • <strong>Organization OWNER/ADMIN:</strong> Always have
-                    full access to all projects
-                  </li>
-                  <li>
-                    • <strong>Project ADMIN:</strong> Full access + can manage
-                    project members
-                  </li>
-                  <li>
-                    • <strong>Project MEMBER:</strong> Can read and write
-                    secrets
-                  </li>
-                  <li>
-                    • <strong>Project VIEWER:</strong> Can only view secrets
-                    (read-only)
-                  </li>
-                </ul>
-              </div>
-              <div className="space-y-2">
-                <h4 className="font-medium">Access Behavior</h4>
-                <ul className="space-y-2 text-sm text-muted-foreground">
-                  <li>
-                    • If no project members are set, all organization members
-                    can access
-                  </li>
-                  <li>
-                    • Once you add specific members, only those members (and org
-                    admins) can access
-                  </li>
-                  <li>
-                    • You can further restrict access at the environment level
-                  </li>
-                </ul>
-              </div>
-            </CardContent>
-          </Card>
-        </TabsContent>
+              </CardHeader>
+              <CardContent>
+                {membersData && (
+                  <ProjectMembersTable
+                    members={membersData.members}
+                    projectId={projectId}
+                    canManage={canManageMembers}
+                    currentUserId={session?.user?.id || ""}
+                  />
+                )}
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <div className="flex items-center gap-2">
+                  <Shield className="h-5 w-5 text-muted-foreground" />
+                  <div>
+                    <CardTitle>Access Control</CardTitle>
+                    <CardDescription>
+                      Understand how project access works
+                    </CardDescription>
+                  </div>
+                </div>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="space-y-2">
+                  <h4 className="font-medium">Role Hierarchy</h4>
+                  <ul className="space-y-2 text-sm text-muted-foreground">
+                    <li>
+                      • <strong>Organization OWNER/ADMIN:</strong> Always have
+                      full access to all projects
+                    </li>
+                    <li>
+                      • <strong>Project ADMIN:</strong> Full access + can manage
+                      project members
+                    </li>
+                    <li>
+                      • <strong>Project MEMBER:</strong> Can read and write
+                      secrets
+                    </li>
+                    <li>
+                      • <strong>Project VIEWER:</strong> Can only view secrets
+                      (read-only)
+                    </li>
+                  </ul>
+                </div>
+                <div className="space-y-2">
+                  <h4 className="font-medium">Access Behavior</h4>
+                  <ul className="space-y-2 text-sm text-muted-foreground">
+                    <li>
+                      • If no project members are set, all organization members
+                      can access
+                    </li>
+                    <li>
+                      • Once you add specific members, only those members (and org
+                      admins) can access
+                    </li>
+                    <li>
+                      • You can further restrict access at the environment level
+                    </li>
+                  </ul>
+                </div>
+              </CardContent>
+            </Card>
+          </TabsContent>
+        )}
 
         <TabsContent value="general" className="mt-6 space-y-6">
           {/* Project Information */}
@@ -848,31 +850,31 @@ export default function ProjectSettingsPage({
           </Dialog>
 
           {/* Danger Zone */}
-          <Card className="border-destructive">
-            <CardHeader>
-              <div className="flex items-center gap-2">
-                <AlertTriangle className="h-5 w-5 text-destructive" />
-                <div>
-                  <CardTitle className="text-destructive">
-                    Danger Zone
-                  </CardTitle>
-                  <CardDescription>
-                    Irreversible and destructive actions
-                  </CardDescription>
+          {canManageMembers && (
+            <Card className="border-destructive">
+              <CardHeader>
+                <div className="flex items-center gap-2">
+                  <AlertTriangle className="h-5 w-5 text-destructive" />
+                  <div>
+                    <CardTitle className="text-destructive">
+                      Danger Zone
+                    </CardTitle>
+                    <CardDescription>
+                      Irreversible and destructive actions
+                    </CardDescription>
+                  </div>
                 </div>
-              </div>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <Alert variant="destructive">
-                <AlertTriangle className="h-4 w-4" />
-                <AlertDescription>
-                  Deleting this project will permanently remove all secrets,
-                  environments, and configurations. This action cannot be
-                  undone.
-                </AlertDescription>
-              </Alert>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <Alert variant="destructive">
+                  <AlertTriangle className="h-4 w-4" />
+                  <AlertDescription>
+                    Deleting this project will permanently remove all secrets,
+                    environments, and configurations. This action cannot be
+                    undone.
+                  </AlertDescription>
+                </Alert>
 
-              {canManageMembers && (
                 <AlertDialog
                   open={isDeleteDialogOpen}
                   onOpenChange={setIsDeleteDialogOpen}
@@ -883,65 +885,65 @@ export default function ProjectSettingsPage({
                       Delete Project
                     </Button>
                   </AlertDialogTrigger>
-                <AlertDialogContent>
-                  <AlertDialogHeader>
-                    <AlertDialogTitle>
-                      Are you absolutely sure?
-                    </AlertDialogTitle>
-                    <AlertDialogDescription>
-                      This will permanently delete the{" "}
-                      <strong>{projectData.name}</strong> project and remove all
-                      associated data including secrets, environments, and
-                      access configurations.
-                    </AlertDialogDescription>
-                  </AlertDialogHeader>
-                  <div className="space-y-2">
-                    <Label htmlFor="delete-confirm">
-                      Type <strong>{projectData.name}</strong> to confirm
-                    </Label>
-                    <Input
-                      id="delete-confirm"
-                      value={deleteConfirmText}
-                      onChange={(e) => setDeleteConfirmText(e.target.value)}
-                      placeholder="Project name"
-                    />
-                  </div>
-                  <AlertDialogFooter>
-                    <AlertDialogCancel
-                      onClick={() => {
-                        setDeleteConfirmText("");
-                        setIsDeleteDialogOpen(false);
-                      }}
-                      disabled={deleteProjectMutation.isPending}
-                    >
-                      Cancel
-                    </AlertDialogCancel>
-                    <Button
-                      variant="destructive"
-                      onClick={handleConfirmDelete}
-                      disabled={
-                        deleteConfirmText !== projectData.name ||
-                        deleteProjectMutation.isPending
-                      }
-                    >
-                      {deleteProjectMutation.isPending ? (
-                        <>
-                          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                          Deleting...
-                        </>
-                      ) : (
-                        <>
-                          <Trash2 className="mr-2 h-4 w-4" />
-                          Delete Project
-                        </>
-                      )}
-                    </Button>
-                  </AlertDialogFooter>
-                </AlertDialogContent>
-              </AlertDialog>
-              )}
-            </CardContent>
-          </Card>
+                  <AlertDialogContent>
+                    <AlertDialogHeader>
+                      <AlertDialogTitle>
+                        Are you absolutely sure?
+                      </AlertDialogTitle>
+                      <AlertDialogDescription>
+                        This will permanently delete the{" "}
+                        <strong>{projectData.name}</strong> project and remove all
+                        associated data including secrets, environments, and
+                        access configurations.
+                      </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <div className="space-y-2">
+                      <Label htmlFor="delete-confirm">
+                        Type <strong>{projectData.name}</strong> to confirm
+                      </Label>
+                      <Input
+                        id="delete-confirm"
+                        value={deleteConfirmText}
+                        onChange={(e) => setDeleteConfirmText(e.target.value)}
+                        placeholder="Project name"
+                      />
+                    </div>
+                    <AlertDialogFooter>
+                      <AlertDialogCancel
+                        onClick={() => {
+                          setDeleteConfirmText("");
+                          setIsDeleteDialogOpen(false);
+                        }}
+                        disabled={deleteProjectMutation.isPending}
+                      >
+                        Cancel
+                      </AlertDialogCancel>
+                      <Button
+                        variant="destructive"
+                        onClick={handleConfirmDelete}
+                        disabled={
+                          deleteConfirmText !== projectData.name ||
+                          deleteProjectMutation.isPending
+                        }
+                      >
+                        {deleteProjectMutation.isPending ? (
+                          <>
+                            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                            Deleting...
+                          </>
+                        ) : (
+                          <>
+                            <Trash2 className="mr-2 h-4 w-4" />
+                            Delete Project
+                          </>
+                        )}
+                      </Button>
+                    </AlertDialogFooter>
+                  </AlertDialogContent>
+                </AlertDialog>
+              </CardContent>
+            </Card>
+          )}
         </TabsContent>
       </Tabs>
     </div>

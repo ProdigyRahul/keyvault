@@ -312,11 +312,13 @@ export default function ProjectDetailPage() {
             <Upload className="mr-2 h-4 w-4" />
             Import .env
           </Button>
-          <Button variant="outline" asChild>
-            <Link href={`/dashboard/projects/${projectId}/settings`}>
-              Manage Access
-            </Link>
-          </Button>
+          {canManageEnvironments && (
+            <Button variant="outline" asChild>
+              <Link href={`/dashboard/projects/${projectId}/settings`}>
+                Manage Access
+              </Link>
+            </Button>
+          )}
         </div>
 
         {/* Environment Tabs with Secrets */}
@@ -337,7 +339,7 @@ export default function ProjectDetailPage() {
                 </TabsTrigger>
               ))}
             </TabsList>
-            {selectedEnvId && (
+            {selectedEnvId && canManageEnvironments && (
               <EnvironmentSettingsDialog
                 environmentId={selectedEnvId}
                 environmentName={

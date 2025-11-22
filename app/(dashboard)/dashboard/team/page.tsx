@@ -66,6 +66,30 @@ export default function TeamPage() {
     );
   }
 
+  // Access control: Only OWNER and ADMIN can access Team page
+  if (currentUserRole !== "OWNER" && currentUserRole !== "ADMIN") {
+    return (
+      <div className="flex flex-1 flex-col gap-6 p-4 md:p-6">
+        <div className="text-center space-y-4">
+          <Alert variant="destructive" className="max-w-md mx-auto">
+            <AlertDescription>
+              <div className="flex flex-col items-center gap-4 py-8">
+                <Users className="h-12 w-12" />
+                <div>
+                  <h3 className="text-lg font-semibold mb-2">Access Denied</h3>
+                  <p>
+                    Only organization owners and administrators can access team management.
+                    Contact your organization owner if you need access.
+                  </p>
+                </div>
+              </div>
+            </AlertDescription>
+          </Alert>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="flex flex-1 flex-col gap-6 p-4 md:p-6">
       {/* Header */}

@@ -3,6 +3,11 @@ import { auth } from "@/lib/auth";
 import prisma from "@/lib/db";
 import { z } from "zod";
 import { canAccessProject, getAccessibleEnvironmentIds } from "@/lib/rbac";
+import {
+  createAuditLog,
+  extractRequestMetadata,
+  AUDIT_ACTIONS,
+} from "@/lib/audit";
 
 const createProjectSchema = z.object({
   id: z.string().min(1), // Client-generated ID for AAD binding (CUID v2)
@@ -222,6 +227,22 @@ export async function POST(request: NextRequest) {
       });
 
       return newProject;
+    });
+
+    // Audit log: Project created
+    await createAuditLog({
+      organizationId: data.organizationId,
+      userId: session.user.id,
+      action: AUDIT_ACTIONS.PROJECT_CREATED,
+      entityType: "project",
+      entityId: project.id,
+      metadata: {
+        projectId: project.id,
+        projectName: project.name,
+        environmentCount: data.environments.length,
+        environmentNames: data.environments.map((e) => e.name),
+      },
+      ...extractRequestMetadata(request),
     });
 
     return NextResponse.json({

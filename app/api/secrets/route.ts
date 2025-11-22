@@ -8,6 +8,11 @@ import {
   assertEnvironmentReadPermission,
   assertEnvironmentWritePermission,
 } from "@/lib/rbac";
+import {
+  createAuditLog,
+  extractRequestMetadata,
+  AUDIT_ACTIONS,
+} from "@/lib/audit";
 
 const createSecretSchema = z.object({
   id: z.string().min(20).max(32).regex(/^[a-z0-9]+$/), // Client-generated CUID2 for AAD binding
@@ -194,6 +199,11 @@ export async function POST(request: NextRequest) {
 
     const project = await prisma.project.findUnique({
       where: { id: data.projectId },
+      select: {
+        id: true,
+        name: true,
+        organizationId: true,
+      },
     });
 
     if (!project) {
@@ -205,6 +215,10 @@ export async function POST(request: NextRequest) {
       where: {
         id: data.environmentId,
         projectId: data.projectId,
+      },
+      select: {
+        id: true,
+        name: true,
       },
     });
 
@@ -245,6 +259,23 @@ export async function POST(request: NextRequest) {
           environmentId: data.environmentId,
           createdById: session.user.id,
         },
+      });
+
+      // Audit log: Secret created
+      await createAuditLog({
+        organizationId: project.organizationId,
+        userId: session.user.id,
+        action: AUDIT_ACTIONS.SECRET_CREATED,
+        entityType: "secret",
+        entityId: secret.id,
+        metadata: {
+          key: secret.key,
+          projectId: project.id,
+          projectName: project.name,
+          environmentId: environment.id,
+          environmentName: environment.name,
+        },
+        ...extractRequestMetadata(request),
       });
 
       return NextResponse.json({

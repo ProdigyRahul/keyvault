@@ -19,11 +19,12 @@ export async function GET(
   const { orgId } = await params;
   const { searchParams } = new URL(request.url);
   const action = searchParams.get("action");
+  const cursor = searchParams.get("cursor");
   const rawLimit = parseInt(searchParams.get("limit") || "20", 10);
   const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(rawLimit, 100) : 20;
 
   try {
-    // Check membership
+    // Check membership - audit logs restricted to OWNER/ADMIN only
     const membership = await prisma.organizationMember.findUnique({
       where: {
         organizationId_userId: {
@@ -32,10 +33,21 @@ export async function GET(
         },
         deletedAt: null,
       },
+      select: {
+        role: true,
+      },
     });
 
     if (!membership) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+
+    // Restrict audit log access to OWNER and ADMIN only (security best practice)
+    if (!["OWNER", "ADMIN"].includes(membership.role)) {
+      return NextResponse.json(
+        { error: "Forbidden: Only OWNER or ADMIN can view audit logs" },
+        { status: 403 }
+      );
     }
 
     // Build where clause
@@ -44,16 +56,26 @@ export async function GET(
       where.action = action;
     }
 
-    // Fetch audit logs
+    // Get total count for this filter
+    const total = await prisma.auditLog.count({ where });
+
+    // Fetch audit logs with cursor-based pagination
+    // Fetch limit + 1 to check if there are more results
     const logs = await prisma.auditLog.findMany({
       where,
       orderBy: { createdAt: "desc" },
-      take: limit, // Already validated and clamped to [1, 100]
+      take: limit + 1,
+      ...(cursor ? { skip: 1, cursor: { id: cursor } } : {}),
     });
+
+    // Check if there are more results
+    const hasMore = logs.length > limit;
+    const paginatedLogs = hasMore ? logs.slice(0, limit) : logs;
+    const nextCursor = hasMore ? paginatedLogs[paginatedLogs.length - 1]?.id : null;
 
     // Fetch user details for each log (batch query)
     const userIds = [
-      ...new Set(logs.map((log) => log.userId).filter(Boolean) as string[]),
+      ...new Set(paginatedLogs.map((log) => log.userId).filter(Boolean) as string[]),
     ];
 
     const users = await prisma.user.findMany({
@@ -69,14 +91,16 @@ export async function GET(
     const userMap = new Map(users.map((u) => [u.id, u]));
 
     // Combine logs with user data
-    const logsWithUsers = logs.map((log) => ({
+    const logsWithUsers = paginatedLogs.map((log) => ({
       ...log,
       user: log.userId ? userMap.get(log.userId) || null : null,
     }));
 
     return NextResponse.json({
       logs: logsWithUsers,
-      total: logsWithUsers.length,
+      total,
+      nextCursor,
+      hasMore,
     });
   } catch (error) {
     console.error("Get audit logs error:", error);

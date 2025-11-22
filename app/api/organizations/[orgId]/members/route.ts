@@ -28,11 +28,22 @@ export async function GET(
         },
         deletedAt: null,
       },
+      select: {
+        role: true,
+      },
     });
 
     if (!membership) {
       return NextResponse.json(
         { error: "You are not a member of this organization" },
+        { status: 403 }
+      );
+    }
+
+    // Restrict member list access to OWNER and ADMIN only
+    if (!["OWNER", "ADMIN"].includes(membership.role)) {
+      return NextResponse.json(
+        { error: "Forbidden: Only OWNER or ADMIN can view team members" },
         { status: 403 }
       );
     }

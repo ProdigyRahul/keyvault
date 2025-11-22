@@ -2,13 +2,19 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import prisma from "@/lib/db";
 import { z } from "zod";
+import {
+  createAuditLog,
+  extractRequestMetadata,
+  AUDIT_ACTIONS,
+} from "@/lib/audit";
 
-const orgNameSchema = z.object({
+const orgUpdateSchema = z.object({
   name: z
     .string()
     .min(3, "Name must be at least 3 characters")
     .max(50, "Name must be at most 50 characters")
     .trim(),
+  auditSecretReads: z.boolean().optional(),
 });
 
 interface RouteContext {
@@ -118,8 +124,8 @@ export async function PUT(request: NextRequest, context: RouteContext) {
     const { orgId } = await context.params;
     const body = await request.json();
 
-    // Validate name
-    const validation = orgNameSchema.safeParse({ name: body.name });
+    // Validate update data
+    const validation = orgUpdateSchema.safeParse(body);
 
     if (!validation.success) {
       return NextResponse.json(
@@ -150,12 +156,48 @@ export async function PUT(request: NextRequest, context: RouteContext) {
       );
     }
 
+    // Fetch current organization name for audit log
+    const currentOrg = await prisma.organization.findUnique({
+      where: { id: orgId },
+      select: { name: true },
+    });
+
+    if (!currentOrg) {
+      return NextResponse.json(
+        { error: "Organization not found" },
+        { status: 404 }
+      );
+    }
+
+    // Build update data object
+    const updateData: any = {
+      name: validation.data.name,
+    };
+
+    // Only include auditSecretReads if it's provided
+    if (validation.data.auditSecretReads !== undefined) {
+      updateData.auditSecretReads = validation.data.auditSecretReads;
+    }
+
     // Use validated data
     const organization = await prisma.organization.update({
       where: { id: orgId },
-      data: {
-        name: validation.data.name,
+      data: updateData,
+    });
+
+    // Audit log: Organization updated
+    await createAuditLog({
+      organizationId: orgId,
+      userId: session.user.id,
+      action: AUDIT_ACTIONS.ORGANIZATION_UPDATED,
+      entityType: "organization",
+      entityId: orgId,
+      metadata: {
+        organizationId: orgId,
+        oldName: currentOrg.name,
+        newName: organization.name,
       },
+      ...extractRequestMetadata(request),
     });
 
     return NextResponse.json({
@@ -188,11 +230,23 @@ export async function DELETE(request: NextRequest, context: RouteContext) {
   try {
     const { orgId } = await context.params;
 
-    // Check user is owner
+    // Check user is owner and fetch details for audit log
     const organization = await prisma.organization.findFirst({
       where: {
         id: orgId,
         ownerId: session.user.id,
+      },
+      select: {
+        id: true,
+        name: true,
+        _count: {
+          select: {
+            members: {
+              where: { deletedAt: null },
+            },
+            projects: true,
+          },
+        },
       },
     });
 
@@ -206,6 +260,23 @@ export async function DELETE(request: NextRequest, context: RouteContext) {
     // Delete organization (cascade will delete members, projects, secrets, etc.)
     await prisma.organization.delete({
       where: { id: orgId },
+    });
+
+    // Audit log: Organization deleted
+    await createAuditLog({
+      organizationId: orgId,
+      userId: session.user.id,
+      action: AUDIT_ACTIONS.ORGANIZATION_DELETED,
+      entityType: "organization",
+      entityId: orgId,
+      metadata: {
+        organizationId: orgId,
+        organizationName: organization.name,
+        memberCount: organization._count.members,
+        projectCount: organization._count.projects,
+        ownerUserId: session.user.id,
+      },
+      ...extractRequestMetadata(request),
     });
 
     return NextResponse.json({ success: true });

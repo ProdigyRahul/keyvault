@@ -2,6 +2,11 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import prisma from "@/lib/db";
 import { z } from "zod";
+import {
+  createAuditLog,
+  extractRequestMetadata,
+  AUDIT_ACTIONS,
+} from "@/lib/audit";
 
 interface RouteContext {
   params: Promise<{
@@ -43,15 +48,25 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
     // Check that user has access to the project containing this environment
     const environment = await prisma.environment.findUnique({
       where: { id: envId },
-      include: {
+      select: {
+        id: true,
+        name: true,
+        color: true,
+        projectId: true,
         project: {
-          include: {
+          select: {
+            id: true,
+            name: true,
+            organizationId: true,
             organization: {
-              include: {
+              select: {
                 members: {
                   where: {
                     userId: session.user.id,
                     deletedAt: null,
+                  },
+                  select: {
+                    userId: true,
                   },
                 },
               },
@@ -73,6 +88,10 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
       return NextResponse.json({ error: "Access denied" }, { status: 403 });
     }
 
+    // Store old values for audit log
+    const oldName = environment.name;
+    const oldColor = environment.color;
+
     // Update the environment
     const updatedEnvironment = await prisma.environment.update({
       where: { id: envId },
@@ -80,6 +99,25 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
         name,
         color,
       },
+    });
+
+    // Audit log: Environment updated
+    await createAuditLog({
+      organizationId: environment.project.organizationId,
+      userId: session.user.id,
+      action: AUDIT_ACTIONS.ENVIRONMENT_UPDATED,
+      entityType: "environment",
+      entityId: environment.id,
+      metadata: {
+        environmentId: environment.id,
+        projectId: environment.projectId,
+        projectName: environment.project.name,
+        oldName,
+        newName: updatedEnvironment.name,
+        oldColor,
+        newColor: updatedEnvironment.color,
+      },
+      ...extractRequestMetadata(request),
     });
 
     return NextResponse.json({

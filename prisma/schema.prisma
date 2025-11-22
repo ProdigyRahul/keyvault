@@ -138,6 +138,9 @@ model Organization {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  // Audit settings
+  auditSecretReads Boolean @default(false) // When true, log every secret read operation
+
   // Relations
   owner         User                 @relation("OwnedOrganizations", fields: [ownerId], references: [id], onDelete: Cascade)
   members       OrganizationMember[]

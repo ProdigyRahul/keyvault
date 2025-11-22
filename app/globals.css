@@ -180,3 +180,269 @@
     letter-spacing: var(--tracking-normal);
   }
 }
+
+/* ========================================
+   Auth Layout Animations
+   ======================================== */
+
+@keyframes fadeSlideIn {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+    filter: blur(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+    filter: blur(0px);
+  }
+}
+
+@keyframes slideRightIn {
+  from {
+    opacity: 0;
+    transform: translateX(-20px);
+    filter: blur(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+    filter: blur(0px);
+  }
+}
+
+.animate-element {
+  opacity: 0;
+  animation: fadeSlideIn 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+}
+
+.animate-slide-right {
+  opacity: 0;
+  animation: slideRightIn 1s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+}
+
+.animate-delay-100 { animation-delay: 100ms; }
+.animate-delay-200 { animation-delay: 200ms; }
+.animate-delay-300 { animation-delay: 300ms; }
+.animate-delay-400 { animation-delay: 400ms; }
+.animate-delay-500 { animation-delay: 500ms; }
+.animate-delay-600 { animation-delay: 600ms; }
+.animate-delay-700 { animation-delay: 700ms; }
+.animate-delay-800 { animation-delay: 800ms; }
+.animate-delay-900 { animation-delay: 900ms; }
+.animate-delay-1000 { animation-delay: 1000ms; }
+
+/* ========================================
+   Realistic Switch Styles
+   ======================================== */
+
+.switch-container {
+  font-size: calc(9px + (18 - 9) * (100vw - 320px) / (2560 - 320));
+}
+
+.switch,
+.switch__input {
+  display: block;
+}
+
+.switch {
+  border-radius: 1.5em;
+  box-shadow: 0 0.125em 0.25em hsla(0,0%,0%,0.4);
+  position: relative;
+  width: 4.5em;
+  height: 3em;
+  perspective: 10em;
+}
+
+.switch span {
+  display: block;
+}
+
+.switch > span {
+  border-radius: inherit;
+  z-index: 1;
+}
+
+.switch__surface-glare,
+.switch__inner,
+.switch__inner-glare,
+.switch__rocker-sides,
+.switch__rocker-sides-glare,
+.switch__rocker,
+.switch__rocker-glare,
+.switch__light {
+  transition: transform 0.3s cubic-bezier(0.83, 0, 0.17, 1);
+}
+
+.switch__surface {
+  background-color: hsl(223, 10%, 83%);
+  overflow: hidden;
+  width: 100%;
+  height: 100%;
+}
+
+.switch > .switch__surface {
+  z-index: 0;
+}
+
+.switch__surface-glare {
+  background-image: radial-gradient(50% 50% at center, hsla(223, 10%, 90%, 1), hsla(223, 10%, 90%, 0));
+  width: 3em;
+  height: 3em;
+  transform: translate(0, 0.125em);
+}
+
+.switch__input {
+  background-color: hsl(223, 10%, 80%);
+  border-radius: 1.5em;
+  box-shadow: 0 0 0 0.125em hsla(223, 90%, 50%, 0);
+  outline: transparent;
+  position: absolute;
+  top: 0.0625em;
+  left: 0.0625em;
+  width: calc(100% - 0.125em);
+  height: calc(100% - 0.125em);
+  transition: box-shadow 0.15s linear;
+  z-index: 1;
+  -webkit-appearance: none;
+  appearance: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.switch__input:focus-visible {
+  box-shadow: 0 0 0 0.125em hsla(223, 90%, 50%, 1);
+}
+
+.switch__inner {
+  background-color: hsl(223, 10%, 83%);
+  overflow: hidden;
+  position: absolute;
+  inset: 0.5em;
+  transform: translate(0.125em, 0);
+}
+
+.switch__inner-glare {
+  background-image: radial-gradient(50% 50% at center, hsla(223, 10%, 90%, 1), hsla(223, 10%, 90%, 0));
+  position: absolute;
+  width: 2em;
+  height: 2em;
+  transform: translate(100%, -0.5em);
+}
+
+.switch__inner-shadow {
+  box-shadow: 0 0.125em 0.25em hsla(0, 0%, 0%, 0.4);
+  position: absolute;
+  inset: 0.5em;
+}
+
+.switch__rocker-shadow {
+  box-shadow: 0 0.125em 0.25em hsla(0, 0%, 0%, 0.15);
+  position: absolute;
+  top: 0.5625em;
+  right: 0.5625em;
+  bottom: 0.5625em;
+  left: 0.75em;
+}
+
+.switch__rocker {
+  background-color: hsl(223, 10%, 80%);
+  overflow: hidden;
+  position: absolute;
+  inset: 0.5625em;
+  transform: rotateY(-20deg) translateZ(0.5em);
+  transform-style: preserve-3d;
+}
+
+.switch__light {
+  background-image: linear-gradient(-45deg, hsl(223, 10%, 60%) 30%, hsl(223, 10%, 80%));
+  box-shadow: 0 0 max(1px, 0.05em) hsla(223, 10%, 10%, 0.3) inset;
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 0.5em;
+  height: 0.5em;
+  transform: translate(-50%, -50%) rotateY(-20deg) translateX(1.125em) translateZ(0.51em);
+}
+
+.switch__light-inner {
+  background-color: hsl(133, 90%, 50%);
+  box-shadow: 0 0 max(1px, 0.05em) hsla(223, 10%, 10%, 0.3) inset, 0 0 0.25em hsl(133, 90%, 50%);
+  border-radius: 50%;
+  opacity: 0;
+  width: 100%;
+  height: 100%;
+  transition: opacity 0.3s cubic-bezier(0.83, 0, 0.17, 1);
+}
+
+/* Switch dark theme */
+.switch-container--dark .switch__surface {
+  background-color: hsl(223, 10%, 22%);
+}
+
+.switch-container--dark .switch__surface-glare {
+  background-image: radial-gradient(50% 50% at center, hsla(223, 10%, 45%, 1), hsla(223, 10%, 45%, 0));
+}
+
+.switch-container--dark .switch__input {
+  background-color: hsl(223, 10%, 20%);
+}
+
+.switch-container--dark .switch__inner {
+  background-color: hsl(223, 10%, 22%);
+}
+
+.switch-container--dark .switch__inner-glare {
+  background-image: radial-gradient(50% 50% at center, hsla(223, 10%, 45%, 1), hsla(223, 10%, 45%, 0));
+}
+
+.switch-container--dark .switch__rocker-shadow {
+  box-shadow: 0 0.125em 0.25em hsla(0, 0%, 0%, 0.5);
+}
+
+.switch-container--dark .switch__rocker {
+  background-color: hsl(223, 10%, 20%);
+}
+
+.switch-container--dark .switch__light {
+  background-image: linear-gradient(-45deg, hsl(223, 10%, 30%) 30%, hsl(223, 10%, 50%));
+}
+
+/* Vertical orientation */
+.switch--vertical {
+  transform: rotate(90deg);
+}
+
+/* "On" state */
+.switch__input:checked ~ .switch__surface .switch__surface-glare {
+  transform: translate(3em, 0.125em);
+}
+
+.switch__input:checked ~ .switch__inner {
+  transform: translate(-0.125em, 0);
+}
+
+.switch__input:checked ~ .switch__inner .switch__inner-glare {
+  transform: translate(0, -0.5em);
+}
+
+.switch__input:checked ~ .switch__rocker {
+  transform: rotateY(20deg) translateZ(0.5em);
+}
+
+.switch__input:checked ~ .switch__light {
+  transform: translate(-50%, -50%) rotateY(20deg) translateX(1.125em) translateZ(0.51em);
+}
+
+.switch__input:checked ~ .switch__light .switch__light-inner {
+  opacity: 1;
+}
+
+/* ========================================
+   View Transition API - Theme Toggle
+   ======================================== */
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}

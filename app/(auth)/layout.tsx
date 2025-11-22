@@ -1,4 +1,7 @@
+"use client";
+
 import { ThemeToggle } from "@/components/theme-toggle";
+import { AnimatedSpotlight } from "@/components/auth/spotlight";
 
 export default function AuthLayout({
   children,
@@ -6,29 +9,23 @@ export default function AuthLayout({
   children: React.ReactNode;
 }) {
   return (
-    <div className="min-h-screen flex flex-col">
-      {/* Theme toggle in top-right */}
-      <div className="absolute top-4 right-4">
-        <ThemeToggle />
-      </div>
-
-      {/* Centered content */}
-      <div className="flex-1 flex items-center justify-center p-4">
-        <div className="w-full max-w-md">
-          <div className="mb-8 text-center">
-            <h1 className="text-3xl font-bold">KeyVault</h1>
-            <p className="text-muted-foreground mt-2">
-              Secure API key management
-            </p>
-          </div>
-          {children}
+    <div className="min-h-dvh flex flex-col md:flex-row font-sans w-full overflow-hidden bg-background text-foreground">
+      {/* Left column: Auth content (50%) */}
+      <section className="flex-1 flex items-center justify-center p-6 md:p-8 relative z-10 min-h-dvh md:min-h-0">
+        {/* Theme toggle in top-right of left panel */}
+        <div className="absolute top-4 right-4 z-50">
+          <ThemeToggle />
         </div>
-      </div>
 
-      {/* Footer */}
-      <footer className="py-6 text-center text-sm text-muted-foreground">
-        <p>&copy; 2025 KeyVault. All rights reserved.</p>
-      </footer>
+        <div className="w-full max-w-md">{children}</div>
+      </section>
+
+      {/* Right column: Animated Spotlight (50%) - hidden on mobile */}
+      <section className="hidden md:flex flex-1 relative p-4 overflow-hidden">
+        <div className="animate-slide-right animate-delay-300 w-full h-full">
+          <AnimatedSpotlight />
+        </div>
+      </section>
     </div>
   );
 }

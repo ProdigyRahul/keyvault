@@ -2,6 +2,11 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import prisma from "@/lib/db";
 import { canAccessProject, getAccessibleEnvironmentIds, canManageProject } from "@/lib/rbac";
+import {
+  createAuditLog,
+  extractRequestMetadata,
+  AUDIT_ACTIONS,
+} from "@/lib/audit";
 
 interface RouteContext {
   params: Promise<{
@@ -138,6 +143,12 @@ export async function PUT(request: NextRequest, context: RouteContext) {
           },
         },
       },
+      select: {
+        id: true,
+        name: true,
+        description: true,
+        organizationId: true,
+      },
     });
 
     if (!project) {
@@ -159,6 +170,23 @@ export async function PUT(request: NextRequest, context: RouteContext) {
         name: body.name,
         description: body.description,
       },
+    });
+
+    // Audit log: Project updated
+    await createAuditLog({
+      organizationId: project.organizationId,
+      userId: session.user.id,
+      action: AUDIT_ACTIONS.PROJECT_UPDATED,
+      entityType: "project",
+      entityId: project.id,
+      metadata: {
+        projectId: project.id,
+        oldName: project.name,
+        newName: updatedProject.name,
+        oldDescription: project.description || "",
+        newDescription: updatedProject.description || "",
+      },
+      ...extractRequestMetadata(request),
     });
 
     return NextResponse.json({
@@ -192,7 +220,7 @@ export async function DELETE(request: NextRequest, context: RouteContext) {
   try {
     const { projectId } = await context.params;
 
-    // Check user has access
+    // Check user has access and fetch project details for audit log
     const project = await prisma.project.findFirst({
       where: {
         id: projectId,
@@ -206,6 +234,18 @@ export async function DELETE(request: NextRequest, context: RouteContext) {
         id: true,
         name: true,
         organizationId: true,
+        _count: {
+          select: {
+            secrets: true,
+            environments: true,
+          },
+        },
+        secrets: {
+          select: {
+            key: true,
+          },
+          take: 50, // First 50 secret keys for audit log
+        },
       },
     });
 
@@ -225,6 +265,23 @@ export async function DELETE(request: NextRequest, context: RouteContext) {
     // Delete project (cascade will delete environments and secrets)
     await prisma.project.delete({
       where: { id: projectId },
+    });
+
+    // Audit log: Project deleted
+    await createAuditLog({
+      organizationId: project.organizationId,
+      userId: session.user.id,
+      action: AUDIT_ACTIONS.PROJECT_DELETED,
+      entityType: "project",
+      entityId: project.id,
+      metadata: {
+        projectId: project.id,
+        projectName: project.name,
+        secretCount: project._count.secrets,
+        environmentCount: project._count.environments,
+        deletedSecretKeys: project.secrets.map((s) => s.key),
+      },
+      ...extractRequestMetadata(request),
     });
 
     return NextResponse.json({ success: true });
