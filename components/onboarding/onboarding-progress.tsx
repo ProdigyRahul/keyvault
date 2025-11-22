@@ -1,6 +1,6 @@
 /**
  * Onboarding Progress Indicator
- * Shows user which step they're on (1 of 4, 2 of 4, 3 of 4, 4 of 4)
+ * Shows visual progress through onboarding steps
  */
 
 'use client';
@@ -24,7 +24,7 @@ export function OnboardingProgress() {
   return (
     <div className="w-full">
       {/* Progress bar */}
-      <div className="relative mb-8">
+      <div className="relative">
         <div className="absolute top-4 left-0 w-full h-0.5 bg-muted" />
         <div
           className="absolute top-4 left-0 h-0.5 bg-primary transition-all duration-300"
@@ -36,18 +36,15 @@ export function OnboardingProgress() {
           {steps.map((step) => {
             const isCompleted = step.number < currentStep;
             const isCurrent = step.number === currentStep;
-            const isUpcoming = step.number > currentStep;
 
             return (
               <div key={step.number} className="flex flex-col items-center">
                 {/* Circle */}
                 <div
                   className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-medium transition-colors ${
-                    isCompleted
+                    isCompleted || isCurrent
                       ? 'bg-primary text-primary-foreground'
-                      : isCurrent
-                        ? 'bg-primary text-primary-foreground'
-                        : 'bg-muted text-muted-foreground'
+                      : 'bg-muted text-muted-foreground'
                   }`}
                 >
                   {step.number}
@@ -66,11 +63,6 @@ export function OnboardingProgress() {
           })}
         </div>
       </div>
-
-      {/* Step counter */}
-      <p className="text-center text-sm text-muted-foreground">
-        Step {currentStep} of {steps.length}
-      </p>
     </div>
   );
 }

@@ -3,18 +3,23 @@
  * Conditional form based on user type (solo vs company)
  */
 
-'use client';
+"use client";
 
-import { useState, useEffect } from 'react';
-import { useSession } from '@/lib/auth-client';
-import { useRouter } from 'next/navigation';
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { toast } from 'sonner';
-import { saveOnboardingData, loadOnboardingData } from '@/lib/onboarding/storage';
+import { useState, useEffect } from "react";
+import { useSession } from "@/lib/auth-client";
+import { useRouter } from "next/navigation";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { toast } from "sonner";
+import { saveOnboardingData, loadOnboardingData } from "@/lib/onboarding/storage";
 import {
   validateStep2,
   SOLO_GOAL_OPTIONS,
@@ -23,171 +28,141 @@ import {
   TEAM_SIZE_OPTIONS,
   USER_ROLE_OPTIONS,
   INTEGRATION_OPTIONS,
-} from '@/lib/onboarding/validation';
-import { Loader2 } from 'lucide-react';
-import type { Step1Data, Step2Data } from '@/lib/onboarding/storage';
+} from "@/lib/onboarding/validation";
+import { Loader2 } from "lucide-react";
+import type { Step1Data, Step2Data } from "@/lib/onboarding/storage";
 
 export default function ProfilePage() {
   const { data: session } = useSession();
   const router = useRouter();
-  const [userType, setUserType] = useState<'solo' | 'company' | null>(null);
+  const [userType, setUserType] = useState<"solo" | "company" | null>(null);
   const [loading, setLoading] = useState(false);
   const [fetchingProgress, setFetchingProgress] = useState(true);
 
-  // Solo developer fields
-  const [primaryGoal, setPrimaryGoal] = useState('');
-  const [apiKeyCount, setApiKeyCount] = useState('');
-
-  // Company fields
-  const [companyName, setCompanyName] = useState('');
-  const [teamSizeRange, setTeamSizeRange] = useState('');
-  const [userRole, setUserRole] = useState('');
-  const [primaryUseCase, setPrimaryUseCase] = useState('');
-
-  // Common fields
+  const [primaryGoal, setPrimaryGoal] = useState("");
+  const [apiKeyCount, setApiKeyCount] = useState("");
+  const [companyName, setCompanyName] = useState("");
+  const [teamSizeRange, setTeamSizeRange] = useState("");
+  const [userRole, setUserRole] = useState("");
+  const [primaryUseCase, setPrimaryUseCase] = useState("");
   const [interestedIntegrations, setInterestedIntegrations] = useState<string[]>([]);
 
-  // Fetch user type and progress on mount
   useEffect(() => {
     const fetchProgress = async () => {
       if (!session?.user?.id) {
         setFetchingProgress(false);
         return;
       }
-
       try {
-        // First, try to load from sessionStorage
         const savedStep1 = loadOnboardingData<Step1Data>(session.user.id, 1);
-        if (savedStep1?.userType) {
-          setUserType(savedStep1.userType);
-        }
+        if (savedStep1?.userType) setUserType(savedStep1.userType);
 
-        // Fetch from database as fallback
-        const response = await fetch('/api/onboarding/progress');
+        const response = await fetch("/api/onboarding/progress");
         if (response.ok) {
           const data = await response.json();
-
-          // If user hasn't completed Step 1, redirect back
           if (!data.userType || data.currentStep < 1) {
-            toast.error('Please complete Step 1 first');
-            router.push('/onboarding/user-type');
+            toast.error("Please complete Step 1 first");
+            router.push("/onboarding/user-type");
             return;
           }
-
           setUserType(data.userType);
 
-          // Load saved Step 2 data from sessionStorage
           const savedStep2 = loadOnboardingData<Step2Data>(session.user.id, 2);
           if (savedStep2) {
-            setPrimaryGoal(savedStep2.primaryGoal || '');
-            setApiKeyCount(savedStep2.apiKeyCount || '');
-            setCompanyName(savedStep2.companyName || '');
-            setTeamSizeRange(savedStep2.teamSizeRange || '');
-            setUserRole(savedStep2.userRole || '');
-            setPrimaryUseCase(savedStep2.primaryUseCase || '');
+            setPrimaryGoal(savedStep2.primaryGoal || "");
+            setApiKeyCount(savedStep2.apiKeyCount || "");
+            setCompanyName(savedStep2.companyName || "");
+            setTeamSizeRange(savedStep2.teamSizeRange || "");
+            setUserRole(savedStep2.userRole || "");
+            setPrimaryUseCase(savedStep2.primaryUseCase || "");
             setInterestedIntegrations(savedStep2.interestedIntegrations || []);
           }
         }
       } catch (error) {
-        console.error('Failed to fetch progress:', error);
-        toast.error('Failed to load progress');
+        console.error("Failed to fetch progress:", error);
       } finally {
         setFetchingProgress(false);
       }
     };
-
     fetchProgress();
   }, [session, router]);
 
   const toggleIntegration = (integration: string) => {
     setInterestedIntegrations((prev) =>
-      prev.includes(integration)
-        ? prev.filter((i) => i !== integration)
-        : [...prev, integration]
+      prev.includes(integration) ? prev.filter((i) => i !== integration) : [...prev, integration]
     );
   };
 
   const handleContinue = async () => {
     if (!session?.user?.id || !userType) return;
 
-    // Prepare data based on user type
     const formData: Step2Data = {
-      primaryGoal: userType === 'solo' ? primaryGoal : undefined,
-      apiKeyCount: userType === 'solo' ? apiKeyCount : undefined,
-      companyName: userType === 'company' ? companyName : undefined,
-      teamSizeRange: userType === 'company' ? teamSizeRange : undefined,
-      userRole: userType === 'company' ? userRole : undefined,
-      primaryUseCase: userType === 'company' ? primaryUseCase : undefined,
+      primaryGoal: userType === "solo" ? primaryGoal : undefined,
+      apiKeyCount: userType === "solo" ? apiKeyCount : undefined,
+      companyName: userType === "company" ? companyName : undefined,
+      teamSizeRange: userType === "company" ? teamSizeRange : undefined,
+      userRole: userType === "company" ? userRole : undefined,
+      primaryUseCase: userType === "company" ? primaryUseCase : undefined,
       interestedIntegrations,
     };
 
-    // Validate
     const validation = validateStep2(formData, userType);
     if (!validation.isValid) {
-      toast.error(validation.errors[0]?.message || 'Please fill required fields');
+      toast.error(validation.errors[0]?.message || "Please fill required fields");
       return;
     }
 
     setLoading(true);
-
     try {
-      // Save to sessionStorage
       saveOnboardingData(session.user.id, 2, formData);
-
-      // Save to database
-      const response = await fetch('/api/onboarding/save-step2', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+      const response = await fetch("/api/onboarding/save-step2", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify(formData),
       });
-
       if (!response.ok) {
         const error = await response.json();
-        throw new Error(error.error || 'Failed to save');
+        throw new Error(error.error || "Failed to save");
       }
-
-      // Navigate to Step 3
-      router.push('/onboarding/master-password');
+      router.push("/onboarding/master-password");
     } catch (error) {
-      console.error('Failed to save profile:', error);
-      toast.error(error instanceof Error ? error.message : 'Failed to save. Please try again.');
+      console.error("Failed to save profile:", error);
+      toast.error(error instanceof Error ? error.message : "Failed to save. Please try again.");
     } finally {
       setLoading(false);
     }
   };
 
-  // Loading state
   if (fetchingProgress || !userType) {
     return (
-      <Card>
-        <CardContent className="flex items-center justify-center py-12">
-          <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-        </CardContent>
-      </Card>
+      <div className="flex items-center justify-center py-12">
+        <Loader2 className="h-6 w-6 animate-spin text-primary" />
+      </div>
     );
   }
 
   return (
-    <Card className="gap-4">
-      <CardHeader>
-        <CardTitle>
-          {userType === 'solo' ? 'Tell us about your projects' : 'Tell us about your team'}
-        </CardTitle>
-        <CardDescription>
+    <div className="flex flex-col gap-6">
+      {/* Heading */}
+      <div>
+        <h1 className="text-4xl md:text-5xl font-serif font-semibold leading-tight tracking-tight">
+          {userType === "solo" ? "Your Projects" : "Your Team"}
+        </h1>
+        <p className="mt-2 text-muted-foreground">
           This helps us personalize your experience
-        </CardDescription>
-      </CardHeader>
+        </p>
+      </div>
 
-      <CardContent className="space-y-4">
-        {userType === 'solo' ? (
-          // Solo Developer Fields
+      {/* Form fields */}
+      <div className="space-y-4">
+        {userType === "solo" ? (
           <>
             <div className="space-y-2">
-              <Label htmlFor="primaryGoal">
+              <Label className="text-sm font-medium">
                 Primary Goal <span className="text-destructive">*</span>
               </Label>
               <Select value={primaryGoal} onValueChange={setPrimaryGoal}>
-                <SelectTrigger id="primaryGoal">
+                <SelectTrigger className="rounded-xl">
                   <SelectValue placeholder="Select your main goal" />
                 </SelectTrigger>
                 <SelectContent>
@@ -201,9 +176,9 @@ export default function ProfilePage() {
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="apiKeyCount">How many API keys do you manage?</Label>
+              <Label className="text-sm font-medium">How many API keys do you manage?</Label>
               <Select value={apiKeyCount} onValueChange={setApiKeyCount}>
-                <SelectTrigger id="apiKeyCount">
+                <SelectTrigger className="rounded-xl">
                   <SelectValue placeholder="Select range" />
                 </SelectTrigger>
                 <SelectContent>
@@ -217,14 +192,13 @@ export default function ProfilePage() {
             </div>
           </>
         ) : (
-          // Company Fields
           <>
             <div className="space-y-2">
-              <Label htmlFor="primaryUseCase">
+              <Label className="text-sm font-medium">
                 Primary use case <span className="text-destructive">*</span>
               </Label>
               <Select value={primaryUseCase} onValueChange={setPrimaryUseCase}>
-                <SelectTrigger id="primaryUseCase">
+                <SelectTrigger className="rounded-xl">
                   <SelectValue placeholder="Select primary use case" />
                 </SelectTrigger>
                 <SelectContent>
@@ -238,63 +212,66 @@ export default function ProfilePage() {
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="companyName">Company name</Label>
+              <Label className="text-sm font-medium">Company name</Label>
               <Input
-                id="companyName"
-                type="text"
                 placeholder="Your company name"
                 value={companyName}
                 onChange={(e) => setCompanyName(e.target.value)}
+                className="rounded-xl"
               />
             </div>
 
-            <div className="space-y-2">
-              <Label htmlFor="teamSize">Team size</Label>
-              <Select value={teamSizeRange} onValueChange={setTeamSizeRange}>
-                <SelectTrigger id="teamSize">
-                  <SelectValue placeholder="Select team size" />
-                </SelectTrigger>
-                <SelectContent>
-                  {TEAM_SIZE_OPTIONS.map((option) => (
-                    <SelectItem key={option.value} value={option.value}>
-                      {option.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-2">
+                <Label className="text-sm font-medium">Team size</Label>
+                <Select value={teamSizeRange} onValueChange={setTeamSizeRange}>
+                  <SelectTrigger className="rounded-xl">
+                    <SelectValue placeholder="Select" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {TEAM_SIZE_OPTIONS.map((option) => (
+                      <SelectItem key={option.value} value={option.value}>
+                        {option.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
 
-            <div className="space-y-2">
-              <Label htmlFor="userRole">Your role</Label>
-              <Select value={userRole} onValueChange={setUserRole}>
-                <SelectTrigger id="userRole">
-                  <SelectValue placeholder="Select your role" />
-                </SelectTrigger>
-                <SelectContent>
-                  {USER_ROLE_OPTIONS.map((option) => (
-                    <SelectItem key={option.value} value={option.value}>
-                      {option.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <div className="space-y-2">
+                <Label className="text-sm font-medium">Your role</Label>
+                <Select value={userRole} onValueChange={setUserRole}>
+                  <SelectTrigger className="rounded-xl">
+                    <SelectValue placeholder="Select" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {USER_ROLE_OPTIONS.map((option) => (
+                      <SelectItem key={option.value} value={option.value}>
+                        {option.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
             </div>
           </>
         )}
 
-        {/* Common: Integrations */}
+        {/* Integrations */}
         <div className="space-y-2">
-          <Label>Interested in integrations?</Label>
+          <Label className="text-sm font-medium">
+            Interested in integrations? <span className="text-muted-foreground">(optional)</span>
+          </Label>
           <div className="flex flex-wrap gap-2">
             {INTEGRATION_OPTIONS.map((integration) => (
               <button
                 key={integration.value}
                 type="button"
                 onClick={() => toggleIntegration(integration.value)}
-                className={`px-3 py-1.5 rounded-full text-sm transition-colors ${
+                className={`px-3 py-1.5 rounded-full text-sm transition-all ${
                   interestedIntegrations.includes(integration.value)
-                    ? 'bg-primary text-primary-foreground'
-                    : 'bg-muted text-muted-foreground hover:bg-muted/80'
+                    ? "bg-primary text-primary-foreground"
+                    : "bg-muted text-muted-foreground hover:bg-muted/80"
                 }`}
               >
                 {integration.label}
@@ -302,20 +279,23 @@ export default function ProfilePage() {
             ))}
           </div>
         </div>
-      </CardContent>
+      </div>
 
-      <CardFooter className="flex justify-end">
-        <Button onClick={handleContinue} disabled={loading}>
-          {loading ? (
-            <>
-              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-              Saving...
-            </>
-          ) : (
-            'Continue'
-          )}
-        </Button>
-      </CardFooter>
-    </Card>
+      {/* Continue button */}
+      <Button
+        onClick={handleContinue}
+        disabled={loading}
+        className="w-full rounded-2xl py-6 font-medium text-base shadow-lg shadow-primary/20 hover:scale-[1.02] active:scale-[0.98] transition-all"
+      >
+        {loading ? (
+          <>
+            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+            Saving...
+          </>
+        ) : (
+          "Continue"
+        )}
+      </Button>
+    </div>
   );
 }
