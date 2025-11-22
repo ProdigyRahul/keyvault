@@ -6,7 +6,6 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Eye, EyeOff } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { signIn, useSession } from "@/lib/auth-client";
-import { EmailOTPModal } from "@/components/auth/email-otp-modal";
 import { GlassInputWrapper } from "@/components/auth/glass-input-wrapper";
 import { GoogleIcon, GitHubIcon } from "@/components/auth/social-icons";
 
@@ -24,7 +23,6 @@ function SignInForm() {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
-  const [showOTPModal, setShowOTPModal] = useState(false);
 
   // Redirect authenticated users to dashboard or callbackUrl
   useEffect(() => {
@@ -200,13 +198,12 @@ function SignInForm() {
       </div>
 
       {/* Email OTP link */}
-      <button
-        onClick={() => setShowOTPModal(true)}
-        disabled={loading}
-        className="animate-element animate-delay-700 text-sm text-primary hover:underline font-medium transition-colors"
+      <Link
+        href="/email-code?type=sign-in"
+        className="animate-element animate-delay-700 text-sm text-primary hover:underline font-medium transition-colors block text-center"
       >
         Sign in with email code
-      </button>
+      </Link>
 
       {/* Sign up link */}
       <p className="animate-element animate-delay-800 text-center text-sm text-muted-foreground">
@@ -215,12 +212,6 @@ function SignInForm() {
           Create Account
         </Link>
       </p>
-
-      <EmailOTPModal
-        open={showOTPModal}
-        onOpenChange={setShowOTPModal}
-        type="sign-in"
-      />
     </div>
   );
 }
