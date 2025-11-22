@@ -8,6 +8,8 @@ export default defineConfig({
   },
   engine: "classic",
   datasource: {
-    url: env("DATABASE_URL"),
+    // Use DIRECT_URL for migrations/CLI operations (session pooler)
+    // Falls back to DATABASE_URL if DIRECT_URL is not set
+    url: env("DIRECT_URL") || env("DATABASE_URL"),
   },
 });

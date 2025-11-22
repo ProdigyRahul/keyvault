@@ -52,8 +52,13 @@ export function NavUser() {
   const handleSignOut = async () => {
     // Clear all vault keys before sign-out (security)
     lockVault();
-    await authClient.signOut();
-    router.push("/sign-in");
+    try {
+      await authClient.signOut();
+    } catch (error) {
+      console.error("Failed to sign out:", error);
+    } finally {
+      router.push("/sign-in");
+    }
   };
 
   return (

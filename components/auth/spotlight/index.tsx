@@ -92,7 +92,7 @@ export function AnimatedSpotlight() {
 
       {/* Decorative text */}
       <div className="absolute bottom-8 left-8 right-8 z-40 text-white/80">
-        <h2 className="text-2xl font-serif font-semibold mb-2">Secure Your Digital Life</h2>
+        <h2 className="text-2xl font-serif font-semibold mb-2">One Vault for Every Secret</h2>
         <p className="text-sm text-white/60">Drag the lamp to explore • Toggle the switch to control the light</p>
       </div>
     </div>
