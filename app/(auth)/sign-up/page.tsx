@@ -6,7 +6,6 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Eye, EyeOff } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { signUp, signIn, useSession, emailOtp } from "@/lib/auth-client";
-import { EmailOTPModal } from "@/components/auth/email-otp-modal";
 import { GlassInputWrapper } from "@/components/auth/glass-input-wrapper";
 import { GoogleIcon, GitHubIcon } from "@/components/auth/social-icons";
 
@@ -20,7 +19,6 @@ function SignUpForm() {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
-  const [showOTPModal, setShowOTPModal] = useState(false);
 
   // Redirect authenticated users to dashboard
   useEffect(() => {
@@ -233,28 +231,13 @@ function SignUpForm() {
         </button>
       </div>
 
-      {/* Email OTP link */}
-      <button
-        onClick={() => setShowOTPModal(true)}
-        disabled={loading}
-        className="animate-element animate-delay-800 text-sm text-primary hover:underline font-medium transition-colors"
-      >
-        Sign up with email code
-      </button>
-
       {/* Sign in link */}
-      <p className="animate-element animate-delay-900 text-center text-sm text-muted-foreground">
+      <p className="animate-element animate-delay-800 text-center text-sm text-muted-foreground">
         Already have an account?{" "}
         <Link href="/sign-in" className="text-primary font-medium hover:underline transition-colors">
           Sign In
         </Link>
       </p>
-
-      <EmailOTPModal
-        open={showOTPModal}
-        onOpenChange={setShowOTPModal}
-        type="sign-up"
-      />
     </div>
   );
 }
