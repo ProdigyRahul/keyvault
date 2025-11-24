@@ -6,8 +6,9 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Loader2, Plus, X } from "lucide-react";
+import { Loader2, Plus, X, Crown } from "lucide-react";
 import { useSession } from "@/lib/auth-client";
+import { useRouter } from "next/navigation";
 import { getVaultSalt } from "@/lib/vault/session";
 
 import {
@@ -81,6 +82,7 @@ export function CreateProjectModal({
 }: CreateProjectModalProps) {
   const queryClient = useQueryClient();
   const { data: session } = useSession();
+  const router = useRouter();
   const [isGeneratingKeys, setIsGeneratingKeys] = useState(false);
   const [selectedEnvs, setSelectedEnvs] = useState<Set<string>>(new Set());
   const [customEnvironments, setCustomEnvironments] = useState<
@@ -88,6 +90,8 @@ export function CreateProjectModal({
   >([]);
   const [newEnvName, setNewEnvName] = useState("");
   const [newEnvColor, setNewEnvColor] = useState(CUSTOM_ENV_COLORS[0]);
+  const [upgradeRequired, setUpgradeRequired] = useState(false);
+  const [limitError, setLimitError] = useState<string | null>(null);
 
   const form = useForm<FormValues>({
     resolver: zodResolver(formSchema),
@@ -130,8 +134,14 @@ export function CreateProjectModal({
       });
 
       if (!res.ok) {
-        const error = await res.json();
-        throw new Error(error.error || "Failed to create project");
+        const errorData = await res.json();
+        // Check if this is an upgrade required error
+        if (errorData.upgradeRequired) {
+          setUpgradeRequired(true);
+          setLimitError(errorData.error || errorData.message);
+          throw new Error("UPGRADE_REQUIRED");
+        }
+        throw new Error(errorData.error || "Failed to create project");
       }
 
       return res.json();
@@ -143,10 +153,15 @@ export function CreateProjectModal({
       form.reset();
       setSelectedEnvs(new Set());
       setCustomEnvironments([]);
+      setUpgradeRequired(false);
+      setLimitError(null);
       onOpenChange(false);
     },
     onError: (error: Error) => {
-      toast.error(error.message);
+      // Don't show toast for upgrade required - we show inline UI instead
+      if (error.message !== "UPGRADE_REQUIRED") {
+        toast.error(error.message);
+      }
     },
   });
 
@@ -227,6 +242,9 @@ export function CreateProjectModal({
     // Form validation already ensures environments.length >= 1
     setIsGeneratingKeys(true);
 
+    // Track whether we reached the mutation (to avoid double-toasting)
+    let mutationAttempted = false;
+
     try {
       // CRITICAL: Use personal vault key (not org vault) for 2-layer architecture
       const personalVaultKey = sessionStorage.getItem("keyvault-vault-key");
@@ -249,6 +267,7 @@ export function CreateProjectModal({
         await generateProjectVaultKey(personalVaultKey, session.user.id, projectId);
 
       // Create project - values.environments already has correct data from form
+      mutationAttempted = true;
       await createProjectMutation.mutateAsync({
         ...values,
         id: projectId,
@@ -259,14 +278,27 @@ export function CreateProjectModal({
       });
     } catch (error) {
       console.error("Error creating project:", error);
-      toast.error("Failed to generate encryption keys");
+      // Only toast for pre-mutation errors (crypto failures)
+      // Mutation errors are handled by the onError callback
+      if (!mutationAttempted) {
+        toast.error("Failed to generate encryption keys");
+      }
     } finally {
       setIsGeneratingKeys(false);
     }
   };
 
+  // Reset upgrade state when modal closes
+  const handleOpenChange = (isOpen: boolean) => {
+    if (!isOpen) {
+      setUpgradeRequired(false);
+      setLimitError(null);
+    }
+    onOpenChange(isOpen);
+  };
+
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent className="sm:max-w-[600px] max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Create project</DialogTitle>
@@ -276,6 +308,31 @@ export function CreateProjectModal({
           </DialogDescription>
         </DialogHeader>
 
+        {upgradeRequired ? (
+          <div className="flex flex-col items-center gap-4 py-6">
+            <div className="flex size-16 items-center justify-center rounded-full bg-amber-500/10">
+              <Crown className="size-8 text-amber-500" />
+            </div>
+            <div className="text-center">
+              <h3 className="font-semibold text-lg">Project Limit Reached</h3>
+              <p className="text-muted-foreground text-sm mt-1">
+                {limitError || "You've reached the maximum number of projects for your plan."}
+              </p>
+            </div>
+            <div className="flex gap-3 mt-2">
+              <Button variant="outline" onClick={() => handleOpenChange(false)}>
+                Cancel
+              </Button>
+              <Button onClick={() => {
+                handleOpenChange(false);
+                router.push("/dashboard/billing");
+              }}>
+                <Crown className="size-4 mr-2" />
+                Upgrade Plan
+              </Button>
+            </div>
+          </div>
+        ) : (
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
             <FormField
@@ -467,6 +524,7 @@ export function CreateProjectModal({
             </DialogFooter>
           </form>
         </Form>
+        )}
       </DialogContent>
     </Dialog>
   );
