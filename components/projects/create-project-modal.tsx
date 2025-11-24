@@ -242,6 +242,9 @@ export function CreateProjectModal({
     // Form validation already ensures environments.length >= 1
     setIsGeneratingKeys(true);
 
+    // Track whether we reached the mutation (to avoid double-toasting)
+    let mutationAttempted = false;
+
     try {
       // CRITICAL: Use personal vault key (not org vault) for 2-layer architecture
       const personalVaultKey = sessionStorage.getItem("keyvault-vault-key");
@@ -264,6 +267,7 @@ export function CreateProjectModal({
         await generateProjectVaultKey(personalVaultKey, session.user.id, projectId);
 
       // Create project - values.environments already has correct data from form
+      mutationAttempted = true;
       await createProjectMutation.mutateAsync({
         ...values,
         id: projectId,
@@ -274,7 +278,11 @@ export function CreateProjectModal({
       });
     } catch (error) {
       console.error("Error creating project:", error);
-      toast.error("Failed to generate encryption keys");
+      // Only toast for pre-mutation errors (crypto failures)
+      // Mutation errors are handled by the onError callback
+      if (!mutationAttempted) {
+        toast.error("Failed to generate encryption keys");
+      }
     } finally {
       setIsGeneratingKeys(false);
     }

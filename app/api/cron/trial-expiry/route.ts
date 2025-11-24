@@ -77,7 +77,6 @@ export async function GET(request: NextRequest) {
       },
       select: {
         id: true,
-        email: true,
         trialStartedAt: true,
         trialEndsAt: true,
       },
@@ -152,7 +151,6 @@ export async function GET(request: NextRequest) {
 
         logCron("info", `Successfully downgraded user`, {
           userId: user.id,
-          email: user.email,
           trialEndsAt: user.trialEndsAt?.toISOString(),
         });
 

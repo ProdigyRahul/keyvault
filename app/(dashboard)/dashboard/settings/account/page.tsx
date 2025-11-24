@@ -109,6 +109,7 @@ export default function AccountSettingsPage() {
     data: user,
     isLoading,
     error,
+    refetch,
   } = useQuery<UserProfile>({
     queryKey: ["user-profile"],
     queryFn: async () => {
@@ -262,9 +263,12 @@ export default function AccountSettingsPage() {
       <div className="flex flex-1 flex-col gap-6 p-4 md:p-6">
         <Alert variant="destructive">
           <AlertDescription>
-            Failed to load account settings. Please try again.
+            Failed to load account settings.
           </AlertDescription>
         </Alert>
+        <Button variant="outline" onClick={() => refetch()}>
+          Try Again
+        </Button>
       </div>
     );
   }

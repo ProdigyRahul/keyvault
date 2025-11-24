@@ -509,6 +509,9 @@ export function CreateSecretModal({
 
     setIsProcessing(true);
 
+    // Track whether we reached the mutation (to avoid double-toasting)
+    let mutationAttempted = false;
+
     try {
       // Check if project vault key is available
       if (!projectVaultKey) {
@@ -541,6 +544,7 @@ export function CreateSecretModal({
       );
 
       // Create secrets
+      mutationAttempted = true;
       await createSecretsMutation.mutateAsync({
         projectId,
         environmentId: values.environmentId,
@@ -548,11 +552,11 @@ export function CreateSecretModal({
       });
     } catch (error) {
       console.error("Error creating secrets:", error);
-      toast.error(
-        error instanceof Error
-          ? error.message
-          : "Failed to encrypt and create secrets"
-      );
+      // Only toast for pre-mutation errors (encryption failures)
+      // Mutation errors are handled by the onError callback
+      if (!mutationAttempted) {
+        toast.error("Failed to encrypt and create secrets");
+      }
     } finally {
       setIsProcessing(false);
     }

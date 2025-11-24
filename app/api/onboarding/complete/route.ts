@@ -21,7 +21,7 @@ export async function POST(request: NextRequest) {
 
     // Check precondition: user must have set master password (Step 3)
     const user = await prisma.user.findUnique({
-      where: { id: session.user.id },
+      where: { id: session.user.id, deletedAt: null },
       select: {
         hasSetMasterPassword: true,
         onboardingStep: true,
@@ -76,7 +76,7 @@ export async function POST(request: NextRequest) {
 
     // Mark onboarding as complete (idempotent)
     await prisma.user.update({
-      where: { id: session.user.id },
+      where: { id: session.user.id, deletedAt: null },
       data: updateData,
     });
 
