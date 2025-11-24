@@ -78,3 +78,76 @@ export const PRODUCT_TO_PLAN: Record<string, { plan: PlanType; seats: number }> 
     },
     {} as Record<string, { plan: PlanType; seats: number }>
   );
+
+/**
+ * Get debug info about PRODUCT_TO_PLAN mapping
+ * Useful for troubleshooting webhook issues
+ */
+export function getProductToPlanDebugInfo(): Record<string, unknown> {
+  const envVarStatus: Record<string, { value: string; isDefault: boolean }> = {};
+
+  // Check which env vars are set vs using defaults
+  const envVarNames: Record<string, string> = {
+    "pro-monthly": "DODO_PRODUCT_PRO_MONTHLY",
+    "pro-yearly": "DODO_PRODUCT_PRO_YEARLY",
+    "team-monthly": "DODO_PRODUCT_TEAM_MONTHLY",
+    "team-yearly": "DODO_PRODUCT_TEAM_YEARLY",
+    "team-plus-monthly": "DODO_PRODUCT_TEAM_PLUS_MONTHLY",
+    "team-plus-yearly": "DODO_PRODUCT_TEAM_PLUS_YEARLY",
+  };
+
+  for (const [slug, envVar] of Object.entries(envVarNames)) {
+    const envValue = process.env[envVar];
+    envVarStatus[slug] = {
+      value: DODO_PRODUCTS[slug as ProductSlug],
+      isDefault: !envValue,
+    };
+  }
+
+  // Count how many are using default (fallback) values
+  const usingDefaults = Object.values(envVarStatus).filter((v) => v.isDefault).length;
+
+  return {
+    productToPlan: PRODUCT_TO_PLAN,
+    envVarStatus,
+    totalProducts: Object.keys(PRODUCT_TO_PLAN).length,
+    usingDefaultValues: usingDefaults,
+    warning: usingDefaults > 0
+      ? `${usingDefaults} product IDs are using default slugs instead of actual DodoPayments product IDs. Webhooks may fail to match products.`
+      : null,
+  };
+}
+
+/**
+ * Validate billing configuration
+ * Call this at app startup to catch configuration issues early
+ */
+export function validateBillingConfig(): { valid: boolean; warnings: string[] } {
+  const warnings: string[] = [];
+
+  // Check for default/fallback product IDs
+  const productIds = Object.values(DODO_PRODUCTS);
+  for (const [slug, productId] of Object.entries(DODO_PRODUCTS)) {
+    // If product ID looks like a slug (no pdt_ prefix), it's using the fallback
+    if (!productId.startsWith("pdt_")) {
+      warnings.push(
+        `Product "${slug}" is using fallback value "${productId}" instead of a real DodoPayments product ID. ` +
+        `Set the environment variable to fix webhook matching.`
+      );
+    }
+  }
+
+  // Check if any products are configured
+  const realProductIds = productIds.filter((id) => id.startsWith("pdt_"));
+  if (realProductIds.length === 0) {
+    warnings.push(
+      "No real DodoPayments product IDs configured. All products are using fallback slugs. " +
+      "Webhooks will not be able to match products to plans."
+    );
+  }
+
+  return {
+    valid: warnings.length === 0,
+    warnings,
+  };
+}
