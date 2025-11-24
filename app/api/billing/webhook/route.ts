@@ -2,12 +2,16 @@
  * DodoPayments Webhook Handler
  *
  * Handles subscription lifecycle events from DodoPayments
+ *
+ * IMPORTANT: This handler supports both subscription and one-time payment products.
+ * - Subscription products trigger subscription.active (preferred)
+ * - One-time products only trigger payment.succeeded (fallback)
  */
 
 import { NextRequest, NextResponse } from "next/server";
 import { Webhook } from "standardwebhooks";
 import prisma from "@/lib/db";
-import { PRODUCT_TO_PLAN } from "@/lib/billing/dodo-client";
+import { PRODUCT_TO_PLAN, getProductToPlanDebugInfo } from "@/lib/billing/dodo-client";
 import type { PlanType, SubscriptionStatus } from "@/lib/generated/prisma";
 
 // Webhook payload types
@@ -25,11 +29,28 @@ interface WebhookPayload {
     subscription_id?: string;
     payment_id?: string;
     product_id?: string;
+    product_cart?: Array<{
+      product_id: string;
+      quantity: number;
+    }>;
     status?: string;
     total_amount?: number;
     currency?: string;
     [key: string]: unknown;
   };
+}
+
+// Structured logging helper for webhook events
+function logWebhook(level: "info" | "warn" | "error", message: string, data?: Record<string, unknown>) {
+  const prefix = `[DodoWebhook]`;
+  const logData = data ? ` ${JSON.stringify(data)}` : "";
+  if (level === "error") {
+    console.error(`${prefix} ${message}${logData}`);
+  } else if (level === "warn") {
+    console.warn(`${prefix} ${message}${logData}`);
+  } else {
+    console.log(`${prefix} ${message}${logData}`);
+  }
 }
 
 export async function POST(request: NextRequest) {
@@ -76,7 +97,23 @@ export async function POST(request: NextRequest) {
 
     // Handle different event types
     const eventType = payload.type;
-    console.log(`Processing webhook event: ${eventType}`);
+    const customerId = payload.data.customer?.customer_id;
+    const subscriptionId = payload.data.subscription_id;
+    const productId = payload.data.product_id;
+    const productCart = payload.data.product_cart;
+
+    logWebhook("info", `Received event: ${eventType}`, {
+      customerId,
+      subscriptionId,
+      productId,
+      productCartLength: productCart?.length,
+      hasSubscription: !!subscriptionId,
+    });
+
+    // Debug: Log PRODUCT_TO_PLAN mapping for troubleshooting
+    if (process.env.NODE_ENV !== "production" || process.env.DEBUG_WEBHOOKS === "true") {
+      logWebhook("info", "PRODUCT_TO_PLAN mapping", getProductToPlanDebugInfo());
+    }
 
     switch (eventType) {
       case "subscription.active":
@@ -397,14 +434,21 @@ async function handlePaymentSucceeded(payload: WebhookPayload) {
   const { data } = payload;
   const customerId = data.customer?.customer_id;
   const paymentId = data.payment_id;
+  const subscriptionId = data.subscription_id;
 
-  if (!customerId) return;
+  if (!customerId) {
+    logWebhook("error", "No customer ID in payment.succeeded webhook");
+    return;
+  }
 
   const user = await prisma.user.findFirst({
     where: { dodoCustomerId: customerId },
   });
 
-  if (!user) return;
+  if (!user) {
+    logWebhook("error", `User not found for customer ID: ${customerId}`);
+    return;
+  }
 
   // Idempotency check: skip if we already processed this payment
   if (paymentId) {
@@ -416,8 +460,64 @@ async function handlePaymentSucceeded(payload: WebhookPayload) {
       },
     });
     if (existingEvent) {
-      console.log(`Skipping duplicate payment.succeeded for payment ${paymentId}`);
+      logWebhook("info", `Skipping duplicate payment.succeeded for payment ${paymentId}`);
       return;
+    }
+  }
+
+  // Extract product ID from product_cart (used in one-time payments)
+  // DodoPayments sends product_cart for one-time, product_id for subscriptions
+  const productId = data.product_id || data.product_cart?.[0]?.product_id;
+
+  logWebhook("info", "Processing payment.succeeded", {
+    userId: user.id,
+    paymentId,
+    subscriptionId,
+    productId,
+    hasSubscription: !!subscriptionId,
+    isOneTimePayment: !subscriptionId,
+    currentPlan: user.currentPlan,
+  });
+
+  // DEFENSIVE FALLBACK: If this is a one-time payment (no subscription_id),
+  // update the user's plan directly. This handles products that aren't
+  // configured as subscriptions in DodoPayments.
+  if (!subscriptionId && productId) {
+    const planInfo = PRODUCT_TO_PLAN[productId];
+
+    if (planInfo) {
+      logWebhook("info", `One-time payment detected. Upgrading user to ${planInfo.plan}`, {
+        userId: user.id,
+        productId,
+        plan: planInfo.plan,
+      });
+
+      const now = new Date();
+      // For one-time payments, set period to 1 month (or could be handled differently)
+      const oneMonthFromNow = new Date(now);
+      oneMonthFromNow.setMonth(oneMonthFromNow.getMonth() + 1);
+
+      await prisma.user.update({
+        where: { id: user.id },
+        data: {
+          currentPlan: planInfo.plan,
+          planSeats: planInfo.seats,
+          subscriptionStatus: "ACTIVE" as SubscriptionStatus,
+          subscriptionStartedAt: user.subscriptionStartedAt || now,
+          currentPeriodStart: now,
+          currentPeriodEnd: oneMonthFromNow,
+          trialStartedAt: null,
+          trialEndsAt: null,
+        },
+      });
+
+      logWebhook("info", `User ${user.id} upgraded to ${planInfo.plan} via one-time payment`);
+    } else {
+      logWebhook("warn", `Unknown product ID in one-time payment: ${productId}`, {
+        userId: user.id,
+        productId,
+        availableProducts: Object.keys(PRODUCT_TO_PLAN),
+      });
     }
   }
 
@@ -433,7 +533,7 @@ async function handlePaymentSucceeded(payload: WebhookPayload) {
     },
   });
 
-  console.log(`Payment succeeded for user ${user.id}`);
+  logWebhook("info", `Payment succeeded processed for user ${user.id}`);
 }
 
 async function handlePaymentFailed(payload: WebhookPayload) {
