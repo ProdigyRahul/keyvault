@@ -26,8 +26,8 @@ export async function POST(request: NextRequest) {
       billingCycle?: "monthly" | "yearly";
     };
 
-    // Validate product slug
-    const fullSlug = `${productSlug}-${billingCycle}` as ProductSlug;
+    // Validate product slug (frontend sends complete slug from plan.productSlugs)
+    const fullSlug = productSlug as ProductSlug;
     const productId = DODO_PRODUCTS[fullSlug];
 
     if (!productId) {
