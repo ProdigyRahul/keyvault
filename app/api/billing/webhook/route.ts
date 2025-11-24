@@ -163,8 +163,13 @@ async function handleSubscriptionActive(payload: WebhookPayload) {
 
   // Determine plan from product ID
   const planInfo = productId ? PRODUCT_TO_PLAN[productId] : null;
-  const newPlan: PlanType = planInfo?.plan ?? "PRO";
-  const seats = planInfo?.seats ?? 1;
+
+  // Conservative fallback: prefer existing plan, then FREE (never silently over-provision)
+  if (!planInfo && productId) {
+    console.warn(`Unknown product ID in webhook: ${productId}. Keeping user's current plan.`);
+  }
+  const newPlan: PlanType = planInfo?.plan ?? user.currentPlan ?? "FREE";
+  const seats = planInfo?.seats ?? user.planSeats ?? 1;
 
   // Calculate billing period (DodoPayments sends next_billing_date or we calculate from now)
   const now = new Date();

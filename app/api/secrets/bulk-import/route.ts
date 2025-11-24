@@ -12,7 +12,6 @@ import {
   AUDIT_ACTIONS,
 } from "@/lib/audit";
 import { getUserUsageStats } from "@/lib/billing/limits";
-import { getPlanLimits } from "@/lib/billing/plans";
 
 const bulkImportSchema = z.object({
   projectId: z.string().min(20).max(32).regex(/^[a-z0-9]+$/),
@@ -107,44 +106,8 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Check secret limit based on plan
+    // Fetch usage stats for limit check (will be used after de-duplication)
     const usageStats = await getUserUsageStats(session.user.id);
-    if (usageStats) {
-      const limits = getPlanLimits(usageStats.plan);
-      const currentSecrets = usageStats.usage.secrets.current;
-      const maxSecrets = limits.maxSecrets;
-
-      if (maxSecrets !== Infinity) {
-        const remainingSlots = maxSecrets - currentSecrets;
-        if (remainingSlots <= 0) {
-          return NextResponse.json(
-            {
-              error: "Secret limit reached",
-              message: `Your ${usageStats.plan} plan allows up to ${maxSecrets} secrets. Upgrade to import more.`,
-              upgradeRequired: true,
-              currentCount: currentSecrets,
-              maxAllowed: maxSecrets,
-            },
-            { status: 403 }
-          );
-        }
-        // Limit import to remaining slots
-        if (data.secrets.length > remainingSlots) {
-          return NextResponse.json(
-            {
-              error: "Import exceeds secret limit",
-              message: `You can only import ${remainingSlots} more secret(s). Your ${usageStats.plan} plan allows ${maxSecrets} total.`,
-              upgradeRequired: true,
-              currentCount: currentSecrets,
-              maxAllowed: maxSecrets,
-              remainingSlots,
-              requestedCount: data.secrets.length,
-            },
-            { status: 403 }
-          );
-        }
-      }
-    }
 
     // Check for duplicates (both in DB and within request payload)
     const existingSecrets = await prisma.secret.findMany({
@@ -179,6 +142,43 @@ export async function POST(request: NextRequest) {
         { error: "All secrets already exist" },
         { status: 409 }
       );
+    }
+
+    // Check secret limit based on plan (after de-duplication for accurate count)
+    if (usageStats) {
+      const currentSecrets = usageStats.usage.secrets.current;
+      const maxSecrets = usageStats.limits.maxSecrets;
+
+      if (maxSecrets !== Infinity) {
+        const remainingSlots = maxSecrets - currentSecrets;
+        if (remainingSlots <= 0) {
+          return NextResponse.json(
+            {
+              error: "Secret limit reached",
+              message: `Your ${usageStats.plan} plan allows up to ${maxSecrets} secrets. Upgrade to import more.`,
+              upgradeRequired: true,
+              currentCount: currentSecrets,
+              maxAllowed: maxSecrets,
+            },
+            { status: 403 }
+          );
+        }
+        // Check actual new secrets count (after filtering duplicates)
+        if (newSecrets.length > remainingSlots) {
+          return NextResponse.json(
+            {
+              error: "Import exceeds secret limit",
+              message: `You can only import ${remainingSlots} more secret(s). Your ${usageStats.plan} plan allows ${maxSecrets} total.`,
+              upgradeRequired: true,
+              currentCount: currentSecrets,
+              maxAllowed: maxSecrets,
+              remainingSlots,
+              requestedCount: newSecrets.length,
+            },
+            { status: 403 }
+          );
+        }
+      }
     }
 
     // Bulk create with client-provided IDs

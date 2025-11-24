@@ -100,15 +100,22 @@ export default function BillingPage() {
     fetchUsage();
   }, []);
 
-  const handleCheckout = async (planId: string) => {
-    setIsCheckingOut(planId);
+  const handleCheckout = async (plan: PlanConfig, cycle: "monthly" | "yearly") => {
+    const productSlug = plan.productSlugs[cycle];
+    if (!productSlug) {
+      toast.error("Checkout unavailable", {
+        description: "This plan cannot be purchased.",
+      });
+      return;
+    }
+    setIsCheckingOut(plan.id);
     try {
       const response = await fetch("/api/billing/checkout", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          productSlug: planId.toLowerCase(),
-          billingCycle,
+          productSlug,
+          billingCycle: cycle,
         }),
       });
 
@@ -303,13 +310,13 @@ export default function BillingPage() {
           <CardContent>
             <div className="text-2xl font-bold">
               {usageData?.usage.organizations.current} /{" "}
-              {usageData?.usage.organizations.max === Infinity
+              {usageData?.usage.organizations.max == null
                 ? "∞"
                 : usageData?.usage.organizations.max}
             </div>
             <Progress
               value={
-                usageData?.usage.organizations.max === Infinity
+                usageData?.usage.organizations.max == null
                   ? 0
                   : ((usageData?.usage.organizations.current || 0) /
                       (usageData?.usage.organizations.max || 1)) *
@@ -327,13 +334,13 @@ export default function BillingPage() {
           <CardContent>
             <div className="text-2xl font-bold">
               {usageData?.usage.projects.current} /{" "}
-              {usageData?.usage.projects.max === Infinity
+              {usageData?.usage.projects.max == null
                 ? "∞"
                 : usageData?.usage.projects.max}
             </div>
             <Progress
               value={
-                usageData?.usage.projects.max === Infinity
+                usageData?.usage.projects.max == null
                   ? 0
                   : ((usageData?.usage.projects.current || 0) /
                       (usageData?.usage.projects.max || 1)) *
@@ -351,13 +358,13 @@ export default function BillingPage() {
           <CardContent>
             <div className="text-2xl font-bold">
               {usageData?.usage.secrets.current} /{" "}
-              {usageData?.usage.secrets.max === Infinity
+              {usageData?.usage.secrets.max == null
                 ? "∞"
                 : usageData?.usage.secrets.max}
             </div>
             <Progress
               value={
-                usageData?.usage.secrets.max === Infinity
+                usageData?.usage.secrets.max == null
                   ? 0
                   : ((usageData?.usage.secrets.current || 0) /
                       (usageData?.usage.secrets.max || 1)) *
@@ -396,7 +403,7 @@ export default function BillingPage() {
             billingCycle={billingCycle}
             currentPlan={currentPlan}
             isCheckingOut={isCheckingOut === plan.id}
-            onCheckout={() => handleCheckout(plan.id)}
+            onCheckout={() => handleCheckout(plan, billingCycle)}
           />
         ))}
       </div>

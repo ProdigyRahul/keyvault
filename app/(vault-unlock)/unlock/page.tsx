@@ -290,12 +290,13 @@ function UnlockPageContent() {
             <form className="space-y-5" onSubmit={handleUnlock}>
               {/* Password field */}
               <div className="animate-element animate-delay-200">
-                <label className="text-sm font-medium text-muted-foreground ml-1 mb-1.5 block">
+                <label htmlFor="master-password" className="text-sm font-medium text-muted-foreground ml-1 mb-1.5 block">
                   Master Password
                 </label>
                 <GlassInputWrapper>
                   <div className="relative">
                     <input
+                      id="master-password"
                       name="master-password"
                       type={showPassword ? 'text' : 'password'}
                       placeholder="Enter your master password"

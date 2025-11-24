@@ -55,8 +55,8 @@ export const DODO_PRODUCTS = {
 
 export type ProductSlug = keyof typeof DODO_PRODUCTS;
 
-// Map product slugs to plan types (typed for compile-time safety)
-export const PRODUCT_TO_PLAN: Record<string, { plan: PlanType; seats: number }> = {
+// Slug-to-plan metadata (source of truth for plan info)
+const SLUG_TO_PLAN: Record<ProductSlug, { plan: PlanType; seats: number }> = {
   "pro-monthly": { plan: "PRO", seats: 1 },
   "pro-yearly": { plan: "PRO", seats: 1 },
   "team-monthly": { plan: "TEAM", seats: 10 },
@@ -64,3 +64,17 @@ export const PRODUCT_TO_PLAN: Record<string, { plan: PlanType; seats: number }> 
   "team-plus-monthly": { plan: "TEAM_PLUS", seats: 25 },
   "team-plus-yearly": { plan: "TEAM_PLUS", seats: 25 },
 };
+
+// Map actual product IDs (from DODO_PRODUCTS values) to plan types
+// This ensures webhook lookups work correctly when env vars override slugs
+export const PRODUCT_TO_PLAN: Record<string, { plan: PlanType; seats: number }> =
+  Object.entries(DODO_PRODUCTS).reduce(
+    (acc, [slug, productId]) => {
+      const planInfo = SLUG_TO_PLAN[slug as ProductSlug];
+      if (planInfo) {
+        acc[productId] = planInfo;
+      }
+      return acc;
+    },
+    {} as Record<string, { plan: PlanType; seats: number }>
+  );
