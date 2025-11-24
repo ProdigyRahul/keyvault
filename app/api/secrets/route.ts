@@ -13,6 +13,7 @@ import {
   extractRequestMetadata,
   AUDIT_ACTIONS,
 } from "@/lib/audit";
+import { canCreateSecret } from "@/lib/billing/limits";
 
 const createSecretSchema = z.object({
   id: z.string().min(20).max(32).regex(/^[a-z0-9]+$/), // Client-generated CUID2 for AAD binding
@@ -208,6 +209,21 @@ export async function POST(request: NextRequest) {
 
     if (!project) {
       return NextResponse.json({ error: "Project not found" }, { status: 404 });
+    }
+
+    // Check secret limit based on plan
+    const limitCheck = await canCreateSecret(session.user.id);
+    if (!limitCheck.allowed) {
+      return NextResponse.json(
+        {
+          error: "Secret limit reached",
+          message: limitCheck.reason,
+          upgradeRequired: limitCheck.upgradeRequired,
+          currentCount: limitCheck.currentCount,
+          maxAllowed: limitCheck.maxAllowed,
+        },
+        { status: 403 }
+      );
     }
 
     // Validate environment belongs to this project

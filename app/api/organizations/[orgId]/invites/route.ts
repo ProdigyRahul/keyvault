@@ -7,6 +7,8 @@ import { getInviteEmailTemplate } from "@/lib/email-templates";
 import { generateInviteToken, generateInviteCode } from "@/lib/crypto/tokens";
 import { createAuditLog } from "@/lib/audit";
 import { checkRateLimit } from "@/lib/rate-limit";
+import { canInviteMember } from "@/lib/billing/limits";
+import { hasTeamFeatures } from "@/lib/billing/plans";
 import { z } from "zod";
 
 const createInviteSchema = z.object({
@@ -57,6 +59,38 @@ export async function POST(
     if (!membership || !["OWNER", "ADMIN"].includes(membership.role)) {
       return NextResponse.json(
         { error: "Forbidden: OWNER or ADMIN required" },
+        { status: 403 }
+      );
+    }
+
+    // Check plan allows team features (TEAM, TEAM_PLUS, ENTERPRISE)
+    const user = await prisma.user.findUnique({
+      where: { id: session.user.id },
+      select: { currentPlan: true },
+    });
+
+    if (!user || !hasTeamFeatures(user.currentPlan)) {
+      return NextResponse.json(
+        {
+          error: "Team plan required",
+          message: "Upgrade to a Team plan to invite members",
+          upgradeRequired: true,
+        },
+        { status: 403 }
+      );
+    }
+
+    // Check member limit based on plan
+    const limitCheck = await canInviteMember(session.user.id, orgId);
+    if (!limitCheck.allowed) {
+      return NextResponse.json(
+        {
+          error: "Member limit reached",
+          message: limitCheck.reason,
+          upgradeRequired: limitCheck.upgradeRequired,
+          currentCount: limitCheck.currentCount,
+          maxAllowed: limitCheck.maxAllowed,
+        },
         { status: 403 }
       );
     }

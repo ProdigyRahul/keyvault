@@ -59,6 +59,25 @@ model User {
   lockedUntil          DateTime?
   lastUnlockAt         DateTime?
 
+  // ============================================
+  // BILLING & SUBSCRIPTION (DodoPayments)
+  // ============================================
+  dodoCustomerId     String?            @unique // DodoPayments customer ID
+  currentPlan        PlanType           @default(FREE)
+  planSeats          Int                @default(1) // Number of seats for team plans
+
+  // Trial tracking
+  trialStartedAt     DateTime? // When trial started
+  trialEndsAt        DateTime? // When trial ends (14 days from start)
+
+  // Subscription tracking
+  subscriptionId      String?            @unique // DodoPayments subscription ID
+  subscriptionStatus  SubscriptionStatus?
+  subscriptionStartedAt DateTime? // When subscription first started
+  currentPeriodStart  DateTime? // When current billing period started
+  currentPeriodEnd    DateTime? // When current billing period ends
+  cancelAtPeriodEnd   Boolean            @default(false) // If true, subscription will cancel at period end
+
   accounts Account[]
   sessions Session[]
 
@@ -78,6 +97,50 @@ model User {
 
   // Project-level vault keys (replaces org vault)
   userProjectKeys         UserProjectKey[]
+
+  // Billing history
+  billingEvents           BillingEvent[]
+}
+
+// ============================================
+// BILLING ENUMS & MODELS
+// ============================================
+
+enum PlanType {
+  FREE
+  PRO_TRIAL
+  PRO
+  TEAM
+  TEAM_PLUS
+  ENTERPRISE
+}
+
+enum SubscriptionStatus {
+  ACTIVE
+  ON_HOLD
+  CANCELLED
+  EXPIRED
+  PENDING
+}
+
+// Billing event history for audit trail
+model BillingEvent {
+  id                 String   @id @default(cuid())
+  userId             String
+  user               User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  eventType          String   // e.g., "payment.succeeded", "subscription.active"
+  dodoPaymentId      String?  // DodoPayments payment ID
+  dodoSubscriptionId String?  // DodoPayments subscription ID
+  amount             Int?     // Amount in cents
+  currency           String?  // Currency code (USD, EUR, etc.)
+
+  metadata           Json?    // Additional event data
+  createdAt          DateTime @default(now())
+
+  @@index([userId])
+  @@index([eventType])
+  @@index([createdAt])
 }
 
 model Session {

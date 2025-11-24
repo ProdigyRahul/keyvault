@@ -3,14 +3,13 @@
 import { useState, useEffect, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useSession } from '@/lib/auth-client';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Label } from '@/components/ui/label';
-import { PasswordInput } from '@/components/ui/password-input';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { setVaultUnlocked } from '@/lib/vault/session';
 import { toast } from 'sonner';
-import { Loader2, Lock, AlertCircle } from 'lucide-react';
+import { Loader2, Lock, AlertCircle, Eye, EyeOff } from 'lucide-react';
+import { ThemeToggle } from '@/components/theme-toggle';
+import { AnimatedSpotlight } from '@/components/auth/spotlight';
+import { GlassInputWrapper } from '@/components/auth/glass-input-wrapper';
 
 // Web Worker response type
 type KDFUnwrapResponse = {
@@ -35,6 +34,7 @@ function UnlockPageContent() {
       : '/dashboard';
 
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [locked, setLocked] = useState(false);
@@ -230,8 +230,8 @@ function UnlockPageContent() {
   // Loading state
   if (isPending) {
     return (
-      <div className="flex items-center justify-center min-h-screen">
-        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+      <div className="flex items-center justify-center min-h-screen bg-background">
+        <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
       </div>
     );
   }
@@ -242,71 +242,117 @@ function UnlockPageContent() {
   }
 
   return (
-    <div className="flex items-center justify-center min-h-screen bg-background px-4">
-      <Card className="w-full max-w-md">
-        <CardHeader className="text-center space-y-2">
-          <div className="mx-auto w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center mb-4">
-            <Lock className="h-6 w-6 text-primary" />
-          </div>
-          <CardTitle className="text-2xl">Unlock Your Vault</CardTitle>
-          <CardDescription>
-            Enter your master password to access your secrets
-          </CardDescription>
-        </CardHeader>
+    <div className="min-h-dvh flex flex-col md:flex-row font-sans w-full overflow-hidden bg-background text-foreground">
+      {/* Left column: Unlock content (50%) */}
+      <section className="flex-1 flex items-center justify-center p-6 md:p-8 relative z-10 min-h-dvh md:min-h-0">
+        {/* Theme toggle in top-right of left panel */}
+        <div className="absolute top-4 right-4 z-50">
+          <ThemeToggle />
+        </div>
 
-        <CardContent>
-          <form onSubmit={handleUnlock} className="space-y-4">
-            {/* Lockout Alert */}
-            {locked && (
-              <Alert variant="destructive">
-                <AlertCircle className="h-4 w-4" />
-                <AlertDescription>
-                  Account locked for {formatLockoutTime(lockoutRemaining)}. Please wait before trying again.
-                </AlertDescription>
-              </Alert>
-            )}
-
-            {/* Error Alert */}
-            {error && !locked && (
-              <Alert variant="destructive">
-                <AlertCircle className="h-4 w-4" />
-                <AlertDescription>{error}</AlertDescription>
-              </Alert>
-            )}
-
-            {/* Password Input */}
-            <div className="space-y-2">
-              <Label htmlFor="master-password">Master Password</Label>
-              <PasswordInput
-                id="master-password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="Enter your master password"
-                disabled={loading || locked}
-                autoComplete="current-password"
-                autoFocus
-              />
+        <div className="w-full max-w-md">
+          <div className="flex flex-col gap-6">
+            {/* Icon and Heading */}
+            <div className="animate-element animate-delay-100">
+              <div className="flex h-14 w-14 items-center justify-center rounded-full bg-primary/10 mb-6">
+                <Lock className="h-7 w-7 text-primary" />
+              </div>
+              <h1 className="text-4xl md:text-5xl font-serif font-semibold leading-tight tracking-tight">
+                Unlock Your Vault
+              </h1>
+              <p className="mt-2 text-muted-foreground">
+                Enter your master password to access your secrets.
+              </p>
             </div>
 
-            <Button
-              type="submit"
-              disabled={loading || locked || !password}
-              className="w-full"
-            >
-              {loading ? (
-                <>
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  Unlocking vault...
-                </>
-              ) : locked ? (
-                `Locked (${formatLockoutTime(lockoutRemaining)})`
-              ) : (
-                'Unlock Vault'
-              )}
-            </Button>
-          </form>
-        </CardContent>
-      </Card>
+            {/* Alerts */}
+            {locked && (
+              <div className="animate-element animate-delay-200">
+                <Alert variant="destructive">
+                  <AlertCircle className="h-4 w-4" />
+                  <AlertDescription>
+                    Account locked for {formatLockoutTime(lockoutRemaining)}. Please wait before trying again.
+                  </AlertDescription>
+                </Alert>
+              </div>
+            )}
+
+            {error && !locked && (
+              <div className="animate-element animate-delay-200">
+                <Alert variant="destructive">
+                  <AlertCircle className="h-4 w-4" />
+                  <AlertDescription>{error}</AlertDescription>
+                </Alert>
+              </div>
+            )}
+
+            {/* Form */}
+            <form className="space-y-5" onSubmit={handleUnlock}>
+              {/* Password field */}
+              <div className="animate-element animate-delay-200">
+                <label htmlFor="master-password" className="text-sm font-medium text-muted-foreground ml-1 mb-1.5 block">
+                  Master Password
+                </label>
+                <GlassInputWrapper>
+                  <div className="relative">
+                    <input
+                      id="master-password"
+                      name="master-password"
+                      type={showPassword ? 'text' : 'password'}
+                      placeholder="Enter your master password"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      className="w-full bg-transparent text-sm p-4 pr-12 rounded-2xl focus:outline-none placeholder:text-muted-foreground/50"
+                      disabled={loading || locked}
+                      autoComplete="current-password"
+                      autoFocus
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword(!showPassword)}
+                      className="absolute inset-y-0 right-3 flex items-center p-2"
+                      disabled={loading || locked}
+                      aria-label={showPassword ? 'Hide password' : 'Show password'}
+                      aria-pressed={showPassword}
+                    >
+                      {showPassword ? (
+                        <EyeOff className="w-5 h-5 text-muted-foreground hover:text-foreground transition-colors" />
+                      ) : (
+                        <Eye className="w-5 h-5 text-muted-foreground hover:text-foreground transition-colors" />
+                      )}
+                    </button>
+                  </div>
+                </GlassInputWrapper>
+              </div>
+
+              {/* Unlock button */}
+              <button
+                type="submit"
+                disabled={loading || locked || !password}
+                className="animate-element animate-delay-300 w-full rounded-2xl bg-primary py-4 font-medium text-primary-foreground hover:bg-primary/90 transition-all hover:scale-[1.02] active:scale-[0.98] shadow-lg shadow-primary/20 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100"
+              >
+                {loading ? (
+                  <span className="flex items-center justify-center">
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    Unlocking vault...
+                  </span>
+                ) : locked ? (
+                  `Locked (${formatLockoutTime(lockoutRemaining)})`
+                ) : (
+                  'Unlock Vault'
+                )}
+              </button>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      {/* Right column: Animated Spotlight (50%) - hidden on mobile */}
+      <section className="hidden md:flex flex-1 relative p-4 overflow-hidden">
+        <div className="animate-slide-right animate-delay-300 w-full h-full">
+          <AnimatedSpotlight />
+        </div>
+      </section>
     </div>
   );
 }
@@ -315,8 +361,8 @@ export default function UnlockPage() {
   return (
     <Suspense
       fallback={
-        <div className="flex items-center justify-center min-h-screen">
-          <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+        <div className="flex items-center justify-center min-h-screen bg-background">
+          <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
         </div>
       }
     >

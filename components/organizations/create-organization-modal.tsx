@@ -6,7 +6,8 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Loader2 } from "lucide-react";
+import { Loader2, Crown } from "lucide-react";
+import { useRouter } from "next/navigation";
 
 import {
   Dialog,
@@ -47,7 +48,10 @@ export function CreateOrganizationModal({
 }: CreateOrganizationModalProps) {
   const { data: session } = useSession();
   const queryClient = useQueryClient();
+  const router = useRouter();
   const [isGeneratingKeys, setIsGeneratingKeys] = useState(false);
+  const [upgradeRequired, setUpgradeRequired] = useState(false);
+  const [limitError, setLimitError] = useState<string | null>(null);
 
   const form = useForm<FormValues>({
     resolver: zodResolver(formSchema),
@@ -69,8 +73,14 @@ export function CreateOrganizationModal({
       });
 
       if (!res.ok) {
-        const error = await res.json();
-        throw new Error(error.error || "Failed to create organization");
+        const errorData = await res.json();
+        // Check if this is an upgrade required error
+        if (errorData.upgradeRequired) {
+          setUpgradeRequired(true);
+          setLimitError(errorData.error);
+          throw new Error("UPGRADE_REQUIRED");
+        }
+        throw new Error(errorData.error || "Failed to create organization");
       }
 
       return res.json();
@@ -79,10 +89,15 @@ export function CreateOrganizationModal({
       queryClient.invalidateQueries({ queryKey: ["organizations"] });
       toast.success("Organization created successfully");
       form.reset();
+      setUpgradeRequired(false);
+      setLimitError(null);
       onOpenChange(false);
     },
     onError: (error: Error) => {
-      toast.error(error.message);
+      // Don't show toast for upgrade required - we show inline UI instead
+      if (error.message !== "UPGRADE_REQUIRED") {
+        toast.error(error.message);
+      }
     },
   });
 
@@ -137,8 +152,17 @@ export function CreateOrganizationModal({
     }
   };
 
+  // Reset upgrade state when modal closes
+  const handleOpenChange = (isOpen: boolean) => {
+    if (!isOpen) {
+      setUpgradeRequired(false);
+      setLimitError(null);
+    }
+    onOpenChange(isOpen);
+  };
+
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent className="sm:max-w-[500px]">
         <DialogHeader>
           <DialogTitle>Create organization</DialogTitle>
@@ -148,6 +172,31 @@ export function CreateOrganizationModal({
           </DialogDescription>
         </DialogHeader>
 
+        {upgradeRequired ? (
+          <div className="flex flex-col items-center gap-4 py-6">
+            <div className="flex size-16 items-center justify-center rounded-full bg-amber-500/10">
+              <Crown className="size-8 text-amber-500" />
+            </div>
+            <div className="text-center">
+              <h3 className="font-semibold text-lg">Organization Limit Reached</h3>
+              <p className="text-muted-foreground text-sm mt-1">
+                {limitError || "You've reached the maximum number of organizations for your plan."}
+              </p>
+            </div>
+            <div className="flex gap-3 mt-2">
+              <Button variant="outline" onClick={() => handleOpenChange(false)}>
+                Cancel
+              </Button>
+              <Button onClick={() => {
+                handleOpenChange(false);
+                router.push("/dashboard/billing");
+              }}>
+                <Crown className="size-4 mr-2" />
+                Upgrade Plan
+              </Button>
+            </div>
+          </div>
+        ) : (
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
             <FormField
@@ -175,7 +224,7 @@ export function CreateOrganizationModal({
               <Button
                 type="button"
                 variant="outline"
-                onClick={() => onOpenChange(false)}
+                onClick={() => handleOpenChange(false)}
                 disabled={createOrgMutation.isPending || isGeneratingKeys}
               >
                 Cancel
@@ -196,6 +245,7 @@ export function CreateOrganizationModal({
             </DialogFooter>
           </form>
         </Form>
+        )}
       </DialogContent>
     </Dialog>
   );
