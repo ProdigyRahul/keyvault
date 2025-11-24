@@ -1,12 +1,14 @@
 /**
  * POST /api/onboarding/complete
  * Mark onboarding as complete (Step 4 of 4-step onboarding flow)
+ * Also assigns 14-day Pro trial for new users
  * Idempotent: Safe to retry
  */
 
 import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
 import prisma from '@/lib/db';
+import { PlanType } from '@/lib/generated/prisma';
 
 export async function POST(request: NextRequest) {
   try {
@@ -20,7 +22,13 @@ export async function POST(request: NextRequest) {
     // Check precondition: user must have set master password (Step 3)
     const user = await prisma.user.findUnique({
       where: { id: session.user.id },
-      select: { hasSetMasterPassword: true, onboardingStep: true },
+      select: {
+        hasSetMasterPassword: true,
+        onboardingStep: true,
+        hasCompletedOnboarding: true,
+        currentPlan: true,
+        trialEndsAt: true,
+      },
     });
 
     if (!user) {
@@ -34,13 +42,42 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    // Determine if we should assign trial
+    // Only assign trial if:
+    // 1. User hasn't completed onboarding before (first time)
+    // 2. User is on FREE plan (not already upgraded or on trial)
+    // 3. User doesn't already have an active trial
+    const shouldAssignTrial =
+      !user.hasCompletedOnboarding &&
+      user.currentPlan === 'FREE' &&
+      !user.trialEndsAt;
+
+    // Prepare update data
+    const updateData: {
+      hasCompletedOnboarding: boolean;
+      onboardingStep: null;
+      currentPlan?: PlanType;
+      trialStartedAt?: Date;
+      trialEndsAt?: Date;
+    } = {
+      hasCompletedOnboarding: true,
+      onboardingStep: null,
+    };
+
+    // Assign 14-day Pro trial for new users
+    if (shouldAssignTrial) {
+      const now = new Date();
+      const trialEnd = new Date(now.getTime() + 14 * 24 * 60 * 60 * 1000); // 14 days
+
+      updateData.currentPlan = 'PRO_TRIAL' as PlanType;
+      updateData.trialStartedAt = now;
+      updateData.trialEndsAt = trialEnd;
+    }
+
     // Mark onboarding as complete (idempotent)
     await prisma.user.update({
       where: { id: session.user.id },
-      data: {
-        hasCompletedOnboarding: true,
-        onboardingStep: null, // Clear onboarding step (completed)
-      },
+      data: updateData,
     });
 
     return NextResponse.json({ success: true });

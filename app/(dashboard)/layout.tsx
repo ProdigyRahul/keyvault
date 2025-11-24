@@ -2,6 +2,7 @@
 
 import { AppSidebar } from "@/components/dashboard/app-sidebar";
 import { DashboardHeader } from "@/components/dashboard/header";
+import { TrialBanner } from "@/components/dashboard/trial-banner";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { useSession } from "@/lib/auth-client";
 import { useRouter, usePathname } from "next/navigation";
@@ -151,6 +152,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
       <AppSidebar />
       <SidebarInset>
         <DashboardHeader />
+        <TrialBanner />
         <div className="flex flex-1 flex-col">
           <main className="flex-1 overflow-auto relative">
             {isSwitchingOrg && (

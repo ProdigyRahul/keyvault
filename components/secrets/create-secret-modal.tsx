@@ -15,7 +15,9 @@ import {
   AlertCircle,
   CheckCircle,
   AlertTriangle,
+  Crown,
 } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { createId } from "@paralleldrive/cuid2";
 
 import {
@@ -86,6 +88,7 @@ export function CreateSecretModal({
   defaultEnvironmentId,
 }: CreateSecretModalProps) {
   const queryClient = useQueryClient();
+  const router = useRouter();
   const { data: projectVaultKey, isLoading: isLoadingVaultKey } =
     useProjectVaultKey(projectId);
 
@@ -97,6 +100,8 @@ export function CreateSecretModal({
   const [existingKeys, setExistingKeys] = useState<Set<string>>(new Set());
   const [isLoadingKeys, setIsLoadingKeys] = useState(false);
   const [lastAddedRowId, setLastAddedRowId] = useState<string | null>(null);
+  const [upgradeRequired, setUpgradeRequired] = useState(false);
+  const [limitError, setLimitError] = useState<string | null>(null);
   
   const keyInputRefs = useRef<Map<string, HTMLInputElement>>(new Map());
   const valueInputRefs = useRef<Map<string, HTMLInputElement>>(new Map());
@@ -130,8 +135,14 @@ export function CreateSecretModal({
       });
 
       if (!res.ok) {
-        const error = await res.json();
-        throw new Error(error.error || "Failed to create secrets");
+        const errorData = await res.json();
+        // Check if this is an upgrade required error
+        if (errorData.upgradeRequired) {
+          setUpgradeRequired(true);
+          setLimitError(errorData.error || errorData.message);
+          throw new Error("UPGRADE_REQUIRED");
+        }
+        throw new Error(errorData.error || "Failed to create secrets");
       }
 
       return res.json();
@@ -145,7 +156,15 @@ export function CreateSecretModal({
           data.imported !== 1 ? "s" : ""
         }`
       );
+      setUpgradeRequired(false);
+      setLimitError(null);
       handleClose();
+    },
+    onError: (error: Error) => {
+      // Don't show toast for upgrade required - we show inline UI instead
+      if (error.message !== "UPGRADE_REQUIRED") {
+        toast.error(error.message);
+      }
     },
   });
 
@@ -543,6 +562,8 @@ export function CreateSecretModal({
     form.reset();
     setSecretRows([{ id: createId(), key: "", value: "" }]);
     setVisibleValues(new Set());
+    setUpgradeRequired(false);
+    setLimitError(null);
     onOpenChange(false);
   };
 
@@ -557,6 +578,31 @@ export function CreateSecretModal({
           </DialogDescription>
         </DialogHeader>
 
+        {upgradeRequired ? (
+          <div className="flex flex-col items-center gap-4 py-6">
+            <div className="flex size-16 items-center justify-center rounded-full bg-amber-500/10">
+              <Crown className="size-8 text-amber-500" />
+            </div>
+            <div className="text-center">
+              <h3 className="font-semibold text-lg">Secret Limit Reached</h3>
+              <p className="text-muted-foreground text-sm mt-1">
+                {limitError || "You've reached the maximum number of secrets for your plan."}
+              </p>
+            </div>
+            <div className="flex gap-3 mt-2">
+              <Button variant="outline" onClick={handleClose}>
+                Cancel
+              </Button>
+              <Button onClick={() => {
+                handleClose();
+                router.push("/dashboard/billing");
+              }}>
+                <Crown className="size-4 mr-2" />
+                Upgrade Plan
+              </Button>
+            </div>
+          </div>
+        ) : (
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
             {/* Secrets Table */}
@@ -825,6 +871,7 @@ export function CreateSecretModal({
             </DialogFooter>
           </form>
         </Form>
+        )}
       </DialogContent>
     </Dialog>
   );
