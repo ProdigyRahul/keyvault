@@ -361,7 +361,7 @@ export default function AccountSettingsPage() {
                 onClick={() => router.push("/forgot-password")}
               >
                 <Key className="h-4 w-4 mr-2" />
-                Set Password
+                Add Password
               </Button>
             )}
           </div>

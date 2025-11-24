@@ -46,10 +46,10 @@ export async function POST(request: NextRequest) {
     // Only assign trial if:
     // 1. User hasn't completed onboarding before (first time)
     // 2. User is on FREE plan (not already upgraded or on trial)
-    // 3. User doesn't already have an active trial
+    // 3. User has never had a trial (trialEndsAt is null)
     const shouldAssignTrial =
       !user.hasCompletedOnboarding &&
-      user.currentPlan === 'FREE' &&
+      user.currentPlan === PlanType.FREE &&
       !user.trialEndsAt;
 
     // Prepare update data
@@ -69,7 +69,7 @@ export async function POST(request: NextRequest) {
       const now = new Date();
       const trialEnd = new Date(now.getTime() + 14 * 24 * 60 * 60 * 1000); // 14 days
 
-      updateData.currentPlan = 'PRO_TRIAL' as PlanType;
+      updateData.currentPlan = PlanType.PRO_TRIAL;
       updateData.trialStartedAt = now;
       updateData.trialEndsAt = trialEnd;
     }

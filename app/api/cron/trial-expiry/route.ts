@@ -103,25 +103,23 @@ export async function GET(request: NextRequest) {
 
     for (const user of expiredTrialUsers) {
       try {
-        // Idempotency check: Verify this user hasn't already been processed
-        // Check if we already have a trial.expired billing event for this user
-        const existingEvent = await prisma.billingEvent.findFirst({
-          where: {
-            userId: user.id,
-            eventType: "trial.expired",
-          },
-        });
-
-        if (existingEvent) {
-          logCron("info", `Skipping already processed user`, {
-            userId: user.id,
-          });
-          results.skipped++;
-          continue;
-        }
-
         // Update user plan and log event in a transaction
-        await prisma.$transaction(async (tx) => {
+        // Idempotency check is inside transaction to prevent race conditions
+        const wasProcessed = await prisma.$transaction(async (tx) => {
+          // Idempotency check: Verify this user hasn't already been processed
+          // Check if we already have a trial.expired billing event for this user
+          const existingEvent = await tx.billingEvent.findFirst({
+            where: {
+              userId: user.id,
+              eventType: "trial.expired",
+            },
+          });
+
+          if (existingEvent) {
+            // Already processed, skip
+            return true;
+          }
+
           // Downgrade to FREE
           // Keep trialStartedAt and trialEndsAt for historical tracking
           await tx.user.update({
@@ -147,7 +145,17 @@ export async function GET(request: NextRequest) {
               },
             },
           });
+
+          return false;
         });
+
+        if (wasProcessed) {
+          logCron("info", `Skipping already processed user`, {
+            userId: user.id,
+          });
+          results.skipped++;
+          continue;
+        }
 
         logCron("info", `Successfully downgraded user`, {
           userId: user.id,
