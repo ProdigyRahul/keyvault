@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Building2, ChevronsUpDown, Plus, Settings } from "lucide-react";
+import { Building2, ChevronsUpDown, Plus, Settings, Crown } from "lucide-react";
 
 import {
   DropdownMenu,
@@ -17,13 +17,20 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from "@/components/ui/sidebar";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { CreateOrganizationModal } from "@/components/organizations/create-organization-modal";
 import { OrganizationSettingsModal } from "@/components/organizations/organization-settings-modal";
 import { useOrganization } from "@/contexts/organization-context";
+import { useRouter } from "next/navigation";
+
+interface OrgLimits {
+  current: number;
+  max: number;
+}
 
 export function OrganizationSwitcher() {
   const { isMobile } = useSidebar();
+  const router = useRouter();
   const {
     currentOrganization,
     organizations,
@@ -32,6 +39,26 @@ export function OrganizationSwitcher() {
   } = useOrganization();
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [showSettingsModal, setShowSettingsModal] = useState(false);
+  const [orgLimits, setOrgLimits] = useState<OrgLimits | null>(null);
+
+  // Fetch org limits from usage API
+  useEffect(() => {
+    async function fetchLimits() {
+      try {
+        const res = await fetch("/api/billing/usage");
+        if (res.ok) {
+          const data = await res.json();
+          setOrgLimits(data.usage?.organizations || null);
+        }
+      } catch (error) {
+        console.error("Failed to fetch org limits:", error);
+      }
+    }
+    fetchLimits();
+  }, [organizations.length]); // Refetch when org count changes
+
+  const canCreateOrg = orgLimits ? orgLimits.current < orgLimits.max : true;
+  const isAtOrgLimit = orgLimits ? orgLimits.current >= orgLimits.max : false;
 
   if (isLoading) {
     return (
@@ -99,17 +126,36 @@ export function OrganizationSwitcher() {
                 </DropdownMenuItem>
               ))}
               <DropdownMenuSeparator />
-              <DropdownMenuItem
-                onClick={() => setShowCreateModal(true)}
-                className="gap-2 p-2"
-              >
-                <div className="flex size-6 items-center justify-center rounded-md border border-dashed">
-                  <Plus className="size-4" />
-                </div>
-                <div className="font-medium text-muted-foreground">
-                  Create organization
-                </div>
-              </DropdownMenuItem>
+              {canCreateOrg ? (
+                <DropdownMenuItem
+                  onClick={() => setShowCreateModal(true)}
+                  className="gap-2 p-2"
+                >
+                  <div className="flex size-6 items-center justify-center rounded-md border border-dashed">
+                    <Plus className="size-4" />
+                  </div>
+                  <div className="font-medium text-muted-foreground">
+                    Create organization
+                  </div>
+                </DropdownMenuItem>
+              ) : (
+                <DropdownMenuItem
+                  onClick={() => router.push("/dashboard/billing")}
+                  className="gap-2 p-2"
+                >
+                  <div className="flex size-6 items-center justify-center rounded-md border border-dashed bg-amber-500/10">
+                    <Crown className="size-4 text-amber-500" />
+                  </div>
+                  <div className="flex flex-col">
+                    <span className="font-medium text-amber-600 dark:text-amber-400">
+                      Upgrade to create more
+                    </span>
+                    <span className="text-xs text-muted-foreground">
+                      {orgLimits?.current}/{orgLimits?.max} organizations used
+                    </span>
+                  </div>
+                </DropdownMenuItem>
+              )}
               {currentOrganization && (
                 <DropdownMenuItem
                   onClick={() => setShowSettingsModal(true)}

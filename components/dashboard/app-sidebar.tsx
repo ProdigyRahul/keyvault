@@ -52,10 +52,8 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   const pathname = usePathname();
   const { currentOrg } = useCurrentOrg();
 
-  // Get user's organization role
-  const userOrgRole = currentOrg?.role;
-  const canAccessTeam = userOrgRole === "OWNER" || userOrgRole === "ADMIN";
-
+  // Team link is always visible - access control is handled by the Team page
+  // This allows users to see the feature exists and guides them to upgrade if needed
   const navItems: NavItem[] = [
     {
       title: "Dashboard",
@@ -67,16 +65,11 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
       url: "/dashboard/projects",
       icon: Folder,
     },
-    // Only show Team link to OWNER/ADMIN
-    ...(canAccessTeam
-      ? [
-          {
-            title: "Team",
-            url: "/dashboard/team",
-            icon: Users,
-          },
-        ]
-      : []),
+    {
+      title: "Team",
+      url: "/dashboard/team",
+      icon: Users,
+    },
   ];
 
   const secondaryNav: NavItem[] = [

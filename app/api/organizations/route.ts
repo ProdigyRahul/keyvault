@@ -7,6 +7,7 @@ import {
   extractRequestMetadata,
   AUDIT_ACTIONS,
 } from "@/lib/audit";
+import { canCreateOrganization } from "@/lib/billing/limits";
 
 const createOrgSchema = z.object({
   name: z.string().min(3).max(50),
@@ -96,6 +97,20 @@ export async function POST(request: NextRequest) {
   }
 
   try {
+    // Check plan limits before creating organization
+    const limitCheck = await canCreateOrganization(session.user.id);
+    if (!limitCheck.allowed) {
+      return NextResponse.json(
+        {
+          error: limitCheck.reason,
+          upgradeRequired: limitCheck.upgradeRequired,
+          currentCount: limitCheck.currentCount,
+          maxAllowed: limitCheck.maxAllowed,
+        },
+        { status: 403 }
+      );
+    }
+
     const body = await request.json();
     const validation = createOrgSchema.safeParse(body);
 

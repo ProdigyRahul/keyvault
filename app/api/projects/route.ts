@@ -8,6 +8,7 @@ import {
   extractRequestMetadata,
   AUDIT_ACTIONS,
 } from "@/lib/audit";
+import { canCreateProject } from "@/lib/billing/limits";
 
 const createProjectSchema = z.object({
   id: z.string().min(1), // Client-generated ID for AAD binding (CUID v2)
@@ -188,6 +189,21 @@ export async function POST(request: NextRequest) {
     if (!membership) {
       return NextResponse.json(
         { error: "Not a member of this organization" },
+        { status: 403 }
+      );
+    }
+
+    // Check project limit based on plan
+    const limitCheck = await canCreateProject(session.user.id);
+    if (!limitCheck.allowed) {
+      return NextResponse.json(
+        {
+          error: "Project limit reached",
+          message: limitCheck.reason,
+          upgradeRequired: limitCheck.upgradeRequired,
+          currentCount: limitCheck.currentCount,
+          maxAllowed: limitCheck.maxAllowed,
+        },
         { status: 403 }
       );
     }

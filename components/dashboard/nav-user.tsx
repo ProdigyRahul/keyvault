@@ -1,5 +1,6 @@
 "use client";
 
+import { useState, useEffect } from "react";
 import {
   BadgeCheck,
   Bell,
@@ -7,6 +8,7 @@ import {
   CreditCard,
   LogOut,
   Sparkles,
+  Crown,
 } from "lucide-react";
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -29,17 +31,39 @@ import { useSession } from "@/lib/auth-client";
 import { useRouter } from "next/navigation";
 import { authClient } from "@/lib/auth-client";
 import { lockVault } from "@/lib/vault/session";
+import { Badge } from "@/components/ui/badge";
 
 export function NavUser() {
   const { isMobile } = useSidebar();
   const { data: session } = useSession();
   const router = useRouter();
+  const [currentPlan, setCurrentPlan] = useState<string>("FREE");
+
+  // Fetch user's current plan
+  useEffect(() => {
+    async function fetchPlan() {
+      try {
+        const res = await fetch("/api/billing/usage");
+        if (res.ok) {
+          const data = await res.json();
+          setCurrentPlan(data.subscription?.plan || data.plan || "FREE");
+        }
+      } catch (error) {
+        console.error("Failed to fetch plan:", error);
+      }
+    }
+    if (session?.user) {
+      fetchPlan();
+    }
+  }, [session?.user]);
 
   if (!session?.user) {
     return null;
   }
 
   const user = session.user;
+  const isFreePlan = currentPlan === "FREE";
+  const isPaidPlan = ["PRO", "TEAM", "TEAM_PLUS", "ENTERPRISE"].includes(currentPlan);
   const initials = user.name
     ? user.name
         .split(" ")
@@ -109,18 +133,30 @@ export function NavUser() {
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
             <DropdownMenuGroup>
-              <DropdownMenuItem>
-                <Sparkles className="mr-2 size-4" />
-                Upgrade to Pro
-              </DropdownMenuItem>
+              {isFreePlan ? (
+                <DropdownMenuItem onClick={() => router.push("/dashboard/billing")}>
+                  <Sparkles className="mr-2 size-4 text-amber-500" />
+                  Upgrade to Pro
+                </DropdownMenuItem>
+              ) : (
+                <DropdownMenuItem onClick={() => router.push("/dashboard/billing")}>
+                  <Crown className="mr-2 size-4 text-primary" />
+                  <span className="flex items-center gap-2">
+                    {currentPlan.replace("_", " ")} Plan
+                    <Badge variant="secondary" className="text-xs">
+                      Active
+                    </Badge>
+                  </span>
+                </DropdownMenuItem>
+              )}
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
             <DropdownMenuGroup>
-              <DropdownMenuItem>
+              <DropdownMenuItem onClick={() => router.push("/dashboard/settings/account")}>
                 <BadgeCheck className="mr-2 size-4" />
                 Account
               </DropdownMenuItem>
-              <DropdownMenuItem>
+              <DropdownMenuItem onClick={() => router.push("/dashboard/billing")}>
                 <CreditCard className="mr-2 size-4" />
                 Billing
               </DropdownMenuItem>

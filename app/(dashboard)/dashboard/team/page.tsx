@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Loader2, UserPlus, Users, Mail, Activity } from "lucide-react";
+import { Loader2, UserPlus, Users, Mail, Activity, Sparkles, Crown } from "lucide-react";
+import { useRouter } from "next/navigation";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -14,14 +15,19 @@ import { useOrganization } from "@/contexts/organization-context";
 import { useTeamMembers } from "@/hooks/use-team-members";
 import { useInvitations } from "@/hooks/use-invitations";
 import { useRSAKeyPair } from "@/hooks/use-rsa-keypair";
-import { Alert, AlertDescription } from "@/components/ui/alert";
+import { useBilling } from "@/hooks/use-billing";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { toast } from "sonner";
 
 export default function TeamPage() {
+  const router = useRouter();
   const { currentOrganization, isLoading: isOrgLoading } = useOrganization();
   const [inviteDialogOpen, setInviteDialogOpen] = useState(false);
   const currentOrgId = currentOrganization?.id;
   const currentUserRole = currentOrganization?.role || "";
+
+  // Get billing info for plan-based access control
+  const { hasTeamPlan, plan, isLoading: isLoadingBilling } = useBilling();
 
   const { members, isLoading: isLoadingMembers } = useTeamMembers(currentOrgId);
   const { invitations, isLoading: isLoadingInvitations } = useInvitations(currentOrgId);
@@ -39,7 +45,7 @@ export default function TeamPage() {
     }
   }, [isLoadingKeypair, hasKeypair, currentOrgId, generateKeypair]);
 
-  const isLoading = isOrgLoading || isLoadingMembers || isLoadingInvitations;
+  const isLoading = isOrgLoading || isLoadingMembers || isLoadingInvitations || isLoadingBilling;
   const pendingInvites = invitations.filter((inv) => inv.status === "PENDING");
 
   const canInvite = currentUserRole === "OWNER" || currentUserRole === "ADMIN";
@@ -85,6 +91,79 @@ export default function TeamPage() {
               </div>
             </AlertDescription>
           </Alert>
+        </div>
+      </div>
+    );
+  }
+
+  // Plan-based access control: Require TEAM or TEAM_PLUS plan for team features
+  if (!hasTeamPlan) {
+    return (
+      <div className="flex flex-1 flex-col items-center justify-center min-h-[600px] p-4 md:p-6">
+        <div className="max-w-lg w-full">
+          <Card className="border-2 border-dashed">
+            <CardHeader className="text-center pb-4">
+              <div className="mx-auto w-16 h-16 rounded-full bg-gradient-to-br from-purple-500/20 to-pink-500/20 flex items-center justify-center mb-4">
+                <Users className="h-8 w-8 text-purple-500" />
+              </div>
+              <CardTitle className="text-2xl">Team Features</CardTitle>
+              <CardDescription className="text-base">
+                Collaborate with your team using advanced team management features
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-6">
+              <div className="bg-muted/50 rounded-lg p-4 space-y-3">
+                <h4 className="font-medium flex items-center gap-2">
+                  <Crown className="h-4 w-4 text-amber-500" />
+                  What you get with Team plans:
+                </h4>
+                <ul className="space-y-2 text-sm text-muted-foreground">
+                  <li className="flex items-center gap-2">
+                    <Sparkles className="h-3 w-3 text-purple-500" />
+                    Invite up to 10-25 team members
+                  </li>
+                  <li className="flex items-center gap-2">
+                    <Sparkles className="h-3 w-3 text-purple-500" />
+                    Role-based access control
+                  </li>
+                  <li className="flex items-center gap-2">
+                    <Sparkles className="h-3 w-3 text-purple-500" />
+                    Project-level permissions
+                  </li>
+                  <li className="flex items-center gap-2">
+                    <Sparkles className="h-3 w-3 text-purple-500" />
+                    365-day audit log retention
+                  </li>
+                  <li className="flex items-center gap-2">
+                    <Sparkles className="h-3 w-3 text-purple-500" />
+                    Priority support
+                  </li>
+                </ul>
+              </div>
+
+              <Alert className="bg-gradient-to-r from-purple-500/10 to-pink-500/10 border-purple-500/20">
+                <Sparkles className="h-4 w-4 text-purple-500" />
+                <AlertTitle>Your current plan: {plan}</AlertTitle>
+                <AlertDescription>
+                  Upgrade to a Team plan to unlock collaboration features and invite your teammates.
+                </AlertDescription>
+              </Alert>
+
+              <div className="flex flex-col gap-3">
+                <Button
+                  size="lg"
+                  className="w-full bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700"
+                  onClick={() => router.push("/dashboard/billing")}
+                >
+                  <Sparkles className="mr-2 h-4 w-4" />
+                  Upgrade to Team Plan
+                </Button>
+                <p className="text-xs text-center text-muted-foreground">
+                  Starting at $9/month for up to 10 team members
+                </p>
+              </div>
+            </CardContent>
+          </Card>
         </div>
       </div>
     );
