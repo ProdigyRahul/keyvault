@@ -311,6 +311,8 @@ function UnlockPageContent() {
                       onClick={() => setShowPassword(!showPassword)}
                       className="absolute inset-y-0 right-3 flex items-center p-2"
                       disabled={loading || locked}
+                      aria-label={showPassword ? 'Hide password' : 'Show password'}
+                      aria-pressed={showPassword}
                     >
                       {showPassword ? (
                         <EyeOff className="w-5 h-5 text-muted-foreground hover:text-foreground transition-colors" />
