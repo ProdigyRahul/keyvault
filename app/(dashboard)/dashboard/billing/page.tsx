@@ -71,7 +71,22 @@ export default function BillingPage() {
   const [isCheckingOut, setIsCheckingOut] = useState<string | null>(null);
   const [isOpeningPortal, setIsOpeningPortal] = useState(false);
 
-  // Show success toast if redirected from successful checkout
+  // Fetch usage data function - extracted so it can be called on success
+  const fetchUsage = async () => {
+    try {
+      const response = await fetch("/api/billing/usage");
+      if (response.ok) {
+        const data = await response.json();
+        setUsageData(data);
+      }
+    } catch (error) {
+      console.error("Failed to fetch usage:", error);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  // Show success toast and REFETCH data if redirected from successful checkout
   useEffect(() => {
     if (searchParams.get("success") === "true") {
       toast.success("Welcome to your new plan!", {
@@ -79,24 +94,14 @@ export default function BillingPage() {
       });
       // Remove the query param
       window.history.replaceState({}, "", "/dashboard/billing");
+      // CRITICAL: Refetch usage data to show updated plan status
+      // The webhook may have already processed, so fetch fresh data
+      fetchUsage();
     }
   }, [searchParams]);
 
-  // Fetch usage data
+  // Initial fetch on mount
   useEffect(() => {
-    async function fetchUsage() {
-      try {
-        const response = await fetch("/api/billing/usage");
-        if (response.ok) {
-          const data = await response.json();
-          setUsageData(data);
-        }
-      } catch (error) {
-        console.error("Failed to fetch usage:", error);
-      } finally {
-        setIsLoading(false);
-      }
-    }
     fetchUsage();
   }, []);
 

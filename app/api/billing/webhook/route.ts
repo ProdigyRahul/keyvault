@@ -166,7 +166,8 @@ async function handleSubscriptionActive(payload: WebhookPayload) {
   const { data } = payload;
   const customerId = data.customer?.customer_id;
   const subscriptionId = data.subscription_id;
-  const productId = data.product_id;
+  // Extract product ID from either product_id or product_cart (some products use cart format)
+  const productId = data.product_id || data.product_cart?.[0]?.product_id;
 
   if (!customerId) {
     console.error("No customer ID in subscription.active webhook");
@@ -394,7 +395,8 @@ async function handleSubscriptionExpired(payload: WebhookPayload) {
 async function handleSubscriptionPlanChanged(payload: WebhookPayload) {
   const { data } = payload;
   const subscriptionId = data.subscription_id;
-  const productId = data.product_id;
+  // Extract product ID from either product_id or product_cart (some products use cart format)
+  const productId = data.product_id || data.product_cart?.[0]?.product_id;
 
   if (!subscriptionId) return;
 

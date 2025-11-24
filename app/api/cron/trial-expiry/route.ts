@@ -62,11 +62,12 @@ export async function GET(request: NextRequest) {
 
     const now = new Date();
 
-    // Find all users with expired trials
+    // Find all users with expired trials who DON'T have a paid subscription
     // Conditions:
     // 1. currentPlan is PRO_TRIAL
     // 2. trialEndsAt is in the past (expired)
     // 3. NOT soft-deleted (deletedAt is null)
+    // 4. CRITICAL: No active paid subscription (prevents race condition with payments)
     const expiredTrialUsers = await prisma.user.findMany({
       where: {
         currentPlan: "PRO_TRIAL",
@@ -74,11 +75,19 @@ export async function GET(request: NextRequest) {
           lt: now, // Trial end date is before now
         },
         deletedAt: null, // Don't process deleted users
+        // CRITICAL FIX: Don't downgrade users who have an active paid subscription
+        // This prevents race condition where payment webhook hasn't updated currentPlan yet
+        // subscriptionStatus !== "ACTIVE" means: null, CANCELLED, EXPIRED, ON_HOLD, etc.
+        NOT: {
+          subscriptionStatus: "ACTIVE",
+        },
       },
       select: {
         id: true,
         trialStartedAt: true,
         trialEndsAt: true,
+        subscriptionId: true,
+        subscriptionStatus: true,
       },
     });
 
@@ -105,7 +114,7 @@ export async function GET(request: NextRequest) {
       try {
         // Update user plan and log event in a transaction
         // Idempotency check is inside transaction to prevent race conditions
-        const wasProcessed = await prisma.$transaction(async (tx) => {
+        const result = await prisma.$transaction(async (tx) => {
           // Idempotency check: Verify this user hasn't already been processed
           // Check if we already have a trial.expired billing event for this user
           const existingEvent = await tx.billingEvent.findFirst({
@@ -117,7 +126,27 @@ export async function GET(request: NextRequest) {
 
           if (existingEvent) {
             // Already processed, skip
-            return true;
+            return { skipped: true, reason: "already_processed" };
+          }
+
+          // CRITICAL: Double-check user hasn't paid since we queried
+          // This handles race condition where payment webhook runs between query and transaction
+          const currentUser = await tx.user.findUnique({
+            where: { id: user.id },
+            select: {
+              subscriptionStatus: true,
+              currentPlan: true,
+            },
+          });
+
+          if (currentUser?.subscriptionStatus === "ACTIVE") {
+            // User paid between query and now - don't downgrade!
+            return { skipped: true, reason: "has_active_subscription" };
+          }
+
+          if (currentUser?.currentPlan !== "PRO_TRIAL") {
+            // User's plan changed (maybe upgraded or already downgraded)
+            return { skipped: true, reason: "plan_changed" };
           }
 
           // Downgrade to FREE
@@ -146,12 +175,13 @@ export async function GET(request: NextRequest) {
             },
           });
 
-          return false;
+          return { skipped: false };
         });
 
-        if (wasProcessed) {
-          logCron("info", `Skipping already processed user`, {
+        if (result.skipped) {
+          logCron("info", `Skipping user`, {
             userId: user.id,
+            reason: result.reason,
           });
           results.skipped++;
           continue;
