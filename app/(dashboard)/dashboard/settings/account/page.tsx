@@ -7,23 +7,13 @@ import { toast } from "sonner";
 import { z } from "zod";
 import {
   Loader2,
-  User,
-  Shield,
-  AlertTriangle,
-  Mail,
-  Key,
   Pencil,
   Trash2,
+  Key,
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -197,7 +187,6 @@ export default function AccountSettingsPage() {
     },
     onSuccess: async () => {
       toast.success("Account deleted successfully");
-      // Sign out and redirect
       await signOut();
       router.push("/sign-in");
     },
@@ -262,9 +251,7 @@ export default function AccountSettingsPage() {
     return (
       <div className="flex flex-1 flex-col gap-6 p-4 md:p-6">
         <Alert variant="destructive">
-          <AlertDescription>
-            Failed to load account settings.
-          </AlertDescription>
+          <AlertDescription>Failed to load account settings.</AlertDescription>
         </Alert>
         <Button variant="outline" onClick={() => refetch()}>
           Try Again
@@ -274,150 +261,92 @@ export default function AccountSettingsPage() {
   }
 
   return (
-    <div className="flex flex-1 flex-col gap-6 p-4 md:p-6 max-w-4xl">
-      <div className="mb-6">
-        <h1 className="text-3xl font-bold">Account Settings</h1>
-        <p className="text-muted-foreground mt-1">
-          Manage your profile, security, and account preferences
+    <div className="flex flex-1 flex-col gap-8 p-4 md:p-6">
+      {/* Header */}
+      <div className="flex flex-col gap-1">
+        <h1 className="text-2xl font-bold">Account</h1>
+        <p className="text-muted-foreground text-sm">
+          Manage your profile and security settings
         </p>
       </div>
 
-      {/* Profile Information */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <User className="h-5 w-5" />
-            Profile Information
-          </CardTitle>
-          <CardDescription>Your personal account details</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="flex items-center justify-between py-3 border-b">
-            <div>
-              <Label className="text-muted-foreground text-xs uppercase tracking-wide">
-                Name
-              </Label>
+      {/* Unified Settings Card */}
+      <Card className="overflow-hidden py-0">
+        <CardContent className="p-0 divide-y">
+          {/* Name Row */}
+          <div className="flex items-center justify-between p-4 sm:p-6">
+            <div className="space-y-0.5">
+              <p className="text-sm text-muted-foreground">Name</p>
               <p className="font-medium">{user.name || "Not set"}</p>
             </div>
-            <Button variant="outline" size="sm" onClick={handleEditName}>
+            <Button variant="ghost" size="sm" onClick={handleEditName}>
               <Pencil className="h-4 w-4 mr-2" />
               Edit
             </Button>
           </div>
 
-          <div className="flex items-center justify-between py-3">
-            <div>
-              <Label className="text-muted-foreground text-xs uppercase tracking-wide">
-                Email
-              </Label>
-              <div className="flex items-center gap-2">
-                <p className="font-medium">{user.email}</p>
-                {user.emailVerified && (
-                  <span className="text-xs bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400 px-2 py-0.5 rounded-full">
-                    Verified
-                  </span>
-                )}
-              </div>
+          {/* Email Row */}
+          <div className="flex items-center justify-between p-4 sm:p-6">
+            <div className="space-y-0.5">
+              <p className="text-sm text-muted-foreground">Email</p>
+              <p className="font-medium">{user.email}</p>
             </div>
-            <Mail className="h-5 w-5 text-muted-foreground" />
           </div>
-        </CardContent>
-      </Card>
 
-      {/* Security */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Shield className="h-5 w-5" />
-            Security
-          </CardTitle>
-          <CardDescription>Manage your password and security settings</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="flex items-center justify-between py-3">
-            <div>
-              <Label className="text-muted-foreground text-xs uppercase tracking-wide">
-                Password
-              </Label>
-              <p className="text-sm text-muted-foreground">
+          {/* Password Row */}
+          <div className="flex items-center justify-between p-4 sm:p-6">
+            <div className="space-y-0.5">
+              <p className="text-sm text-muted-foreground">Password</p>
+              <p className="text-sm">
                 {user.hasPassword
                   ? "Password is set"
-                  : "No password set (signed in via social provider)"}
+                  : "No password (signed in via social)"}
               </p>
             </div>
             {user.hasPassword ? (
               <Button
-                variant="outline"
+                variant="ghost"
                 size="sm"
                 onClick={() => setIsChangePasswordOpen(true)}
               >
                 <Key className="h-4 w-4 mr-2" />
-                Change Password
+                Change
               </Button>
             ) : (
               <Button
-                variant="outline"
+                variant="ghost"
                 size="sm"
                 onClick={() => router.push("/forgot-password")}
               >
                 <Key className="h-4 w-4 mr-2" />
-                Add Password
+                Add
               </Button>
             )}
           </div>
-        </CardContent>
-      </Card>
 
-      {/* Danger Zone */}
-      <Card className="border-destructive">
-        <CardHeader>
-          <CardTitle className="text-destructive flex items-center gap-2">
-            <AlertTriangle className="h-5 w-5" />
-            Danger Zone
-          </CardTitle>
-          <CardDescription>
-            Irreversible actions that permanently affect your account
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="flex items-start justify-between gap-4">
-            <div className="space-y-1">
-              <h3 className="text-sm font-medium">Delete Account</h3>
+          {/* Danger Zone Row */}
+          <div className="flex items-center justify-between p-4 sm:p-6 bg-destructive/5">
+            <div className="space-y-0.5">
+              <p className="text-sm font-medium text-destructive">Danger Zone</p>
               <p className="text-sm text-muted-foreground">
-                Permanently delete your account and all associated data. This action
-                cannot be undone.
+                Permanently delete your account and all data
               </p>
             </div>
             <Button
               variant="destructive"
+              size="sm"
               onClick={() => setIsDeleteOpen(true)}
               disabled={deleteAccountMutation.isPending}
+              className="shrink-0"
             >
               {deleteAccountMutation.isPending ? (
-                <>
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  Deleting...
-                </>
+                <Loader2 className="h-4 w-4 animate-spin mr-2" />
               ) : (
-                <>
-                  <Trash2 className="mr-2 h-4 w-4" />
-                  Delete Account
-                </>
+                <Trash2 className="h-4 w-4 mr-2" />
               )}
+              Delete
             </Button>
           </div>
-
-          <Alert>
-            <AlertDescription className="text-xs">
-              <strong>What happens when you delete your account:</strong>
-              <ul className="list-disc list-inside mt-2 space-y-1">
-                <li>All organizations you own will be permanently deleted</li>
-                <li>All your projects and secrets will be permanently deleted</li>
-                <li>Your memberships in other organizations will be removed</li>
-                <li>This action cannot be undone</li>
-              </ul>
-            </AlertDescription>
-          </Alert>
         </CardContent>
       </Card>
 
@@ -427,7 +356,7 @@ export default function AccountSettingsPage() {
           <DialogHeader>
             <DialogTitle>Edit Name</DialogTitle>
             <DialogDescription>
-              Update your display name. This will be visible to other team members.
+              Update your display name. This will be visible to team members.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-4">
@@ -461,13 +390,9 @@ export default function AccountSettingsPage() {
               disabled={updateNameMutation.isPending || !editName.trim()}
             >
               {updateNameMutation.isPending ? (
-                <>
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  Saving...
-                </>
-              ) : (
-                "Save Changes"
-              )}
+                <Loader2 className="h-4 w-4 animate-spin mr-2" />
+              ) : null}
+              Save
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -491,7 +416,10 @@ export default function AccountSettingsPage() {
                 value={currentPassword}
                 onChange={(e) => {
                   setCurrentPassword(e.target.value);
-                  setPasswordErrors((prev) => ({ ...prev, currentPassword: undefined }));
+                  setPasswordErrors((prev) => ({
+                    ...prev,
+                    currentPassword: undefined,
+                  }));
                 }}
                 placeholder="Enter current password"
                 disabled={changePasswordMutation.isPending}
@@ -511,7 +439,10 @@ export default function AccountSettingsPage() {
                 value={newPassword}
                 onChange={(e) => {
                   setNewPassword(e.target.value);
-                  setPasswordErrors((prev) => ({ ...prev, newPassword: undefined }));
+                  setPasswordErrors((prev) => ({
+                    ...prev,
+                    newPassword: undefined,
+                  }));
                 }}
                 placeholder="Enter new password"
                 disabled={changePasswordMutation.isPending}
@@ -522,19 +453,22 @@ export default function AccountSettingsPage() {
                 </p>
               )}
               <p className="text-xs text-muted-foreground">
-                At least 8 characters, 1 uppercase letter, and 1 number
+                At least 8 characters, 1 uppercase, 1 number
               </p>
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="confirmPassword">Confirm New Password</Label>
+              <Label htmlFor="confirmPassword">Confirm Password</Label>
               <Input
                 id="confirmPassword"
                 type="password"
                 value={confirmPassword}
                 onChange={(e) => {
                   setConfirmPassword(e.target.value);
-                  setPasswordErrors((prev) => ({ ...prev, confirmPassword: undefined }));
+                  setPasswordErrors((prev) => ({
+                    ...prev,
+                    confirmPassword: undefined,
+                  }));
                 }}
                 placeholder="Confirm new password"
                 disabled={changePasswordMutation.isPending}
@@ -570,13 +504,9 @@ export default function AccountSettingsPage() {
               }
             >
               {changePasswordMutation.isPending ? (
-                <>
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  Changing...
-                </>
-              ) : (
-                "Change Password"
-              )}
+                <Loader2 className="h-4 w-4 animate-spin mr-2" />
+              ) : null}
+              Change Password
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -589,17 +519,16 @@ export default function AccountSettingsPage() {
             <AlertDialogTitle>Delete Account</AlertDialogTitle>
             <AlertDialogDescription className="space-y-3">
               <p>
-                This action is <strong>permanent and cannot be undone</strong>.
-                All your data will be permanently deleted, including:
+                This action is <strong>permanent</strong>. All your data will be
+                deleted:
               </p>
               <ul className="list-disc list-inside text-sm space-y-1">
                 <li>All organizations you own</li>
                 <li>All projects and secrets</li>
                 <li>All team memberships</li>
-                <li>All billing information</li>
               </ul>
               <p className="pt-2">
-                To confirm, type <strong>DELETE</strong> below:
+                Type <strong>DELETE</strong> to confirm:
               </p>
             </AlertDialogDescription>
           </AlertDialogHeader>
@@ -613,9 +542,7 @@ export default function AccountSettingsPage() {
           </div>
           <AlertDialogFooter>
             <AlertDialogCancel
-              onClick={() => {
-                setDeleteConfirmText("");
-              }}
+              onClick={() => setDeleteConfirmText("")}
               disabled={deleteAccountMutation.isPending}
             >
               Cancel
@@ -629,13 +556,9 @@ export default function AccountSettingsPage() {
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
               {deleteAccountMutation.isPending ? (
-                <>
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  Deleting...
-                </>
-              ) : (
-                "Delete Account"
-              )}
+                <Loader2 className="h-4 w-4 animate-spin mr-2" />
+              ) : null}
+              Delete Account
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

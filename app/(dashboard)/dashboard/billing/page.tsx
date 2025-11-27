@@ -4,32 +4,23 @@ import { useState, useEffect } from "react";
 import { useSearchParams } from "next/navigation";
 import {
   Loader2,
-  CreditCard,
   Check,
-  Zap,
-  Users,
-  Building,
   ExternalLink,
-  Crown,
-  Sparkles,
-  Calendar,
-  CalendarClock,
+  ChevronRight,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
   CardDescription,
-  CardFooter,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Progress } from "@/components/ui/progress";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "sonner";
-import { PLANS, formatPrice, type PlanConfig } from "@/lib/billing/plans";
+import { PLANS, formatPrice, getPlanDisplayName, type PlanConfig } from "@/lib/billing/plans";
+import type { PlanType } from "@/lib/generated/prisma";
 
 interface UsageData {
   plan: string;
@@ -71,7 +62,6 @@ export default function BillingPage() {
   const [isCheckingOut, setIsCheckingOut] = useState<string | null>(null);
   const [isOpeningPortal, setIsOpeningPortal] = useState(false);
 
-  // Fetch usage data function - extracted so it can be called on success
   const fetchUsage = async () => {
     try {
       const response = await fetch("/api/billing/usage");
@@ -86,21 +76,16 @@ export default function BillingPage() {
     }
   };
 
-  // Show success toast and REFETCH data if redirected from successful checkout
   useEffect(() => {
     if (searchParams.get("success") === "true") {
       toast.success("Welcome to your new plan!", {
         description: "Your subscription has been activated.",
       });
-      // Remove the query param
       window.history.replaceState({}, "", "/dashboard/billing");
-      // CRITICAL: Refetch usage data to show updated plan status
-      // The webhook may have already processed, so fetch fresh data
       fetchUsage();
     }
   }, [searchParams]);
 
-  // Initial fetch on mount
   useEffect(() => {
     fetchUsage();
   }, []);
@@ -167,344 +152,303 @@ export default function BillingPage() {
     );
   }
 
-  const currentPlan = usageData?.subscription.plan || "FREE";
+  const currentPlan = (usageData?.subscription.plan || "FREE") as PlanType;
+  const currentPlanDisplay = getPlanDisplayName(currentPlan);
   const isOnTrial = usageData?.trial.isActive || false;
   const hasActiveSubscription =
     usageData?.subscription.status === "ACTIVE" && currentPlan !== "FREE";
 
+  const formatMax = (max: number | null | undefined) => {
+    if (max == null || max === Infinity) return "∞";
+    return max.toString();
+  };
+
   return (
-    <div className="flex flex-1 flex-col gap-6 p-4 md:p-6">
+    <div className="flex flex-1 flex-col gap-8 p-4 md:p-6">
       {/* Header */}
-      <div className="flex items-center justify-between mb-2">
-        <div>
-          <h1 className="text-3xl font-bold">Billing & Plans</h1>
-          <p className="text-muted-foreground mt-1">
-            Manage your subscription and view usage
-          </p>
-        </div>
-        {hasActiveSubscription && (
-          <Button
-            variant="outline"
-            onClick={handleOpenPortal}
-            disabled={isOpeningPortal}
-          >
-            {isOpeningPortal ? (
-              <Loader2 className="h-4 w-4 animate-spin mr-2" />
-            ) : (
-              <ExternalLink className="h-4 w-4 mr-2" />
-            )}
-            Manage Subscription
-          </Button>
-        )}
+      <div className="flex flex-col gap-1">
+        <h1 className="text-2xl font-bold">Billing</h1>
+        <p className="text-muted-foreground text-sm">
+          Manage your subscription and usage
+        </p>
       </div>
 
-      {/* Trial Banner */}
-      {isOnTrial && (
-        <Alert className="bg-gradient-to-r from-purple-500/10 to-pink-500/10 border-purple-500/20">
-          <Sparkles className="h-4 w-4 text-purple-500" />
-          <AlertTitle>Pro Trial Active</AlertTitle>
-          <AlertDescription>
-            You have {usageData?.trial.daysRemaining} days left in your free trial.
-            Upgrade now to keep all your Pro features!
-          </AlertDescription>
-        </Alert>
-      )}
-
-      {/* Current Plan & Billing Period */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-        <Card className="md:col-span-1">
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium">Current Plan</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="flex items-center gap-2">
-              <Crown className="h-5 w-5 text-primary" />
-              <span className="text-2xl font-bold">{currentPlan}</span>
-            </div>
-            {usageData?.subscription.status && (
-              <Badge variant="secondary" className="mt-2">
-                {usageData.subscription.status}
-              </Badge>
-            )}
-            {usageData?.subscription.cancelAtPeriodEnd && (
-              <Badge variant="destructive" className="mt-2 ml-2">
-                Cancels at period end
-              </Badge>
-            )}
-          </CardContent>
-        </Card>
-
-        {/* Billing Period Card */}
-        {hasActiveSubscription && (
-          <Card className="md:col-span-1">
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium flex items-center gap-2">
-                <CalendarClock className="h-4 w-4" />
-                Billing Period
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-2">
-              {usageData?.subscription.currentPeriodStart && (
-                <div className="flex items-center gap-2 text-sm">
-                  <Calendar className="h-3 w-3 text-muted-foreground" />
-                  <span className="text-muted-foreground">From:</span>
-                  <span className="font-medium">
-                    {new Date(usageData.subscription.currentPeriodStart).toLocaleDateString()}
-                  </span>
-                </div>
-              )}
-              {usageData?.subscription.currentPeriodEnd && (
-                <div className="flex items-center gap-2 text-sm">
-                  <Calendar className="h-3 w-3 text-muted-foreground" />
-                  <span className="text-muted-foreground">
-                    {usageData.subscription.cancelAtPeriodEnd ? "Ends:" : "Renews:"}
-                  </span>
-                  <span className="font-medium">
-                    {new Date(usageData.subscription.currentPeriodEnd).toLocaleDateString()}
-                  </span>
-                </div>
-              )}
-              {!usageData?.subscription.currentPeriodStart && !usageData?.subscription.currentPeriodEnd && (
-                <p className="text-sm text-muted-foreground">
-                  Period info will appear after renewal
+      {/* Current Plan Overview */}
+      <Card>
+        <CardContent className="p-6">
+          <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
+            {/* Plan Info */}
+            <div className="space-y-1">
+              <p className="text-sm text-muted-foreground">Current plan</p>
+              <div className="flex items-center gap-3">
+                <span className="text-2xl font-bold">{currentPlanDisplay}</span>
+                {isOnTrial && (
+                  <Badge variant="secondary">
+                    {usageData?.trial.daysRemaining} days left
+                  </Badge>
+                )}
+                {hasActiveSubscription && !isOnTrial && usageData?.subscription.cancelAtPeriodEnd && (
+                  <Badge variant="destructive">Cancels soon</Badge>
+                )}
+              </div>
+              {isOnTrial && usageData?.trial.endsAt && (
+                <p className="text-xs text-muted-foreground">
+                  Trial ends {new Date(usageData.trial.endsAt).toLocaleDateString()}
                 </p>
               )}
-            </CardContent>
-          </Card>
-        )}
-
-        {/* Trial Period Card (when on trial) */}
-        {isOnTrial && (
-          <Card className="md:col-span-1 border-purple-500/20 bg-gradient-to-br from-purple-500/5 to-pink-500/5">
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium flex items-center gap-2">
-                <Sparkles className="h-4 w-4 text-purple-500" />
-                Trial Period
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-2">
-              {usageData?.trial.startsAt && (
-                <div className="flex items-center gap-2 text-sm">
-                  <Calendar className="h-3 w-3 text-muted-foreground" />
-                  <span className="text-muted-foreground">Started:</span>
-                  <span className="font-medium">
-                    {new Date(usageData.trial.startsAt).toLocaleDateString()}
-                  </span>
-                </div>
+              {hasActiveSubscription && !isOnTrial && usageData?.subscription.currentPeriodEnd && (
+                <p className="text-xs text-muted-foreground">
+                  {usageData.subscription.cancelAtPeriodEnd ? "Ends" : "Renews"}{" "}
+                  {new Date(usageData.subscription.currentPeriodEnd).toLocaleDateString()}
+                </p>
               )}
-              {usageData?.trial.endsAt && (
-                <div className="flex items-center gap-2 text-sm">
-                  <Calendar className="h-3 w-3 text-muted-foreground" />
-                  <span className="text-muted-foreground">Ends:</span>
-                  <span className="font-medium">
-                    {new Date(usageData.trial.endsAt).toLocaleDateString()}
-                  </span>
+            </div>
+
+            {/* Usage Stats - Compact inline */}
+            <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
+              <div>
+                <span className="text-muted-foreground">Organizations: </span>
+                <span className="font-medium">
+                  {usageData?.usage.organizations.current}/{formatMax(usageData?.usage.organizations.max)}
+                </span>
+              </div>
+              <div>
+                <span className="text-muted-foreground">Projects: </span>
+                <span className="font-medium">
+                  {usageData?.usage.projects.current}/{formatMax(usageData?.usage.projects.max)}
+                </span>
+              </div>
+              <div>
+                <span className="text-muted-foreground">Secrets: </span>
+                <span className="font-medium">
+                  {usageData?.usage.secrets.current}/{formatMax(usageData?.usage.secrets.max)}
+                </span>
+              </div>
+            </div>
+
+            {/* Manage Button */}
+            {hasActiveSubscription && (
+              <Button
+                variant="outline"
+                onClick={handleOpenPortal}
+                disabled={isOpeningPortal}
+                className="shrink-0"
+              >
+                {isOpeningPortal ? (
+                  <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                ) : (
+                  <ExternalLink className="h-4 w-4 mr-2" />
+                )}
+                Manage
+              </Button>
+            )}
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Plans Section */}
+      <div className="space-y-6">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <div>
+            <h2 className="text-lg font-semibold">Available Plans</h2>
+            <p className="text-sm text-muted-foreground">
+              Choose the plan that works for you
+            </p>
+          </div>
+          <Tabs
+            value={billingCycle}
+            onValueChange={(v) => setBillingCycle(v as "monthly" | "yearly")}
+          >
+            <TabsList className="h-9">
+              <TabsTrigger value="monthly" className="text-sm">Monthly</TabsTrigger>
+              <TabsTrigger value="yearly" className="text-sm gap-1.5">
+                Yearly
+                <span className="text-xs text-primary font-medium">-35%</span>
+              </TabsTrigger>
+            </TabsList>
+          </Tabs>
+        </div>
+
+        {/* Plans Grid - 2x2 on desktop, 1 col on mobile */}
+        <div className="grid gap-4 grid-cols-1 md:grid-cols-2">
+          {PLANS.map((plan) => {
+            const price = billingCycle === "monthly" ? plan.monthlyPrice : plan.yearlyPrice;
+            const isCurrentPlan = currentPlan === plan.id;
+            const isFree = plan.id === "FREE";
+            const canUpgrade = !isCurrentPlan && !isFree;
+            const isCheckingThisPlan = isCheckingOut === plan.id;
+
+            return (
+              <div
+                key={plan.id}
+                className={`relative rounded-lg border p-5 transition-all ${
+                  plan.popular
+                    ? "border-primary bg-primary/[0.02] shadow-sm"
+                    : "border-border"
+                } ${isCurrentPlan ? "ring-2 ring-primary/20" : ""}`}
+              >
+                {plan.popular && (
+                  <Badge className="absolute -top-2.5 right-4 text-xs">
+                    Popular
+                  </Badge>
+                )}
+
+                <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
+                  {/* Plan Details */}
+                  <div className="flex-1 space-y-3">
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <h3 className="font-semibold">{plan.name}</h3>
+                        {isCurrentPlan && (
+                          <Badge variant="secondary" className="text-xs">Current</Badge>
+                        )}
+                      </div>
+                      <p className="text-sm text-muted-foreground mt-0.5">
+                        {plan.description}
+                      </p>
+                    </div>
+
+                    {/* Price */}
+                    <div className="flex items-baseline gap-1">
+                      <span className="text-2xl font-bold">{formatPrice(price)}</span>
+                      {!isFree && (
+                        <span className="text-sm text-muted-foreground">
+                          /{billingCycle === "monthly" ? "month" : "year"}
+                        </span>
+                      )}
+                    </div>
+
+                    {/* Key Features - Compact list */}
+                    <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
+                      <span>{formatLimit(plan.limits.maxOrgs)} org{plan.limits.maxOrgs !== 1 ? "s" : ""}</span>
+                      <span>{formatLimit(plan.limits.maxProjects)} projects</span>
+                      <span>
+                        {plan.limits.maxMembers === 1
+                          ? "Solo"
+                          : `${plan.limits.maxMembers} members`}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Action Button */}
+                  <div className="sm:w-28 shrink-0">
+                    {isFree ? (
+                      <Button
+                        variant="ghost"
+                        className="w-full"
+                        disabled
+                      >
+                        {isCurrentPlan ? "Current" : "Free"}
+                      </Button>
+                    ) : canUpgrade ? (
+                      <Button
+                        variant={plan.popular ? "default" : "outline"}
+                        className="w-full"
+                        onClick={() => handleCheckout(plan, billingCycle)}
+                        disabled={isCheckingThisPlan}
+                      >
+                        {isCheckingThisPlan ? (
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                        ) : (
+                          <>
+                            Upgrade
+                            <ChevronRight className="h-4 w-4 ml-1" />
+                          </>
+                        )}
+                      </Button>
+                    ) : (
+                      <Button variant="ghost" className="w-full" disabled>
+                        Current
+                      </Button>
+                    )}
+                  </div>
                 </div>
-              )}
-              <Badge variant="outline" className="mt-2 bg-purple-500/10 text-purple-700 border-purple-500/20">
-                {usageData?.trial.daysRemaining} days left
-              </Badge>
-            </CardContent>
-          </Card>
-        )}
-
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium">Organizations</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">
-              {usageData?.usage.organizations.current} /{" "}
-              {usageData?.usage.organizations.max == null
-                ? "∞"
-                : usageData?.usage.organizations.max}
-            </div>
-            <Progress
-              value={
-                usageData?.usage.organizations.max == null
-                  ? 0
-                  : ((usageData?.usage.organizations.current || 0) /
-                      (usageData?.usage.organizations.max || 1)) *
-                    100
-              }
-              className="mt-2 h-2"
-            />
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium">Projects</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">
-              {usageData?.usage.projects.current} /{" "}
-              {usageData?.usage.projects.max == null
-                ? "∞"
-                : usageData?.usage.projects.max}
-            </div>
-            <Progress
-              value={
-                usageData?.usage.projects.max == null
-                  ? 0
-                  : ((usageData?.usage.projects.current || 0) /
-                      (usageData?.usage.projects.max || 1)) *
-                    100
-              }
-              className="mt-2 h-2"
-            />
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium">Secrets</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">
-              {usageData?.usage.secrets.current} /{" "}
-              {usageData?.usage.secrets.max == null
-                ? "∞"
-                : usageData?.usage.secrets.max}
-            </div>
-            <Progress
-              value={
-                usageData?.usage.secrets.max == null
-                  ? 0
-                  : ((usageData?.usage.secrets.current || 0) /
-                      (usageData?.usage.secrets.max || 1)) *
-                    100
-              }
-              className="mt-2 h-2"
-            />
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Billing Cycle Toggle */}
-      <div className="flex justify-center">
-        <Tabs
-          value={billingCycle}
-          onValueChange={(v) => setBillingCycle(v as "monthly" | "yearly")}
-        >
-          <TabsList>
-            <TabsTrigger value="monthly">Monthly</TabsTrigger>
-            <TabsTrigger value="yearly">
-              Yearly
-              <Badge variant="secondary" className="ml-2 text-xs">
-                Save up to 35%
-              </Badge>
-            </TabsTrigger>
-          </TabsList>
-        </Tabs>
-      </div>
-
-      {/* Pricing Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
-        {PLANS.map((plan) => (
-          <PricingCard
-            key={plan.id}
-            plan={plan}
-            billingCycle={billingCycle}
-            currentPlan={currentPlan}
-            isCheckingOut={isCheckingOut === plan.id}
-            onCheckout={() => handleCheckout(plan, billingCycle)}
-          />
-        ))}
+              </div>
+            );
+          })}
+        </div>
       </div>
 
       {/* Feature Comparison */}
-      <Card className="mt-6">
-        <CardHeader>
-          <CardTitle>Feature Comparison</CardTitle>
-          <CardDescription>
+      <Card>
+        <CardHeader className="pb-4">
+          <CardTitle className="text-base">Compare all features</CardTitle>
+          <CardDescription className="text-sm">
             See what&apos;s included in each plan
           </CardDescription>
         </CardHeader>
-        <CardContent>
-          <div className="overflow-x-auto">
+        <CardContent className="p-0">
+          {/* Mobile: Expandable per plan */}
+          <div className="md:hidden divide-y">
+            {PLANS.map((plan) => (
+              <details key={plan.id} className="group">
+                <summary className="flex items-center justify-between p-4 cursor-pointer hover:bg-muted/50">
+                  <div className="flex items-center gap-2">
+                    <span className="font-medium">{plan.name}</span>
+                    {plan.id === currentPlan && (
+                      <Badge variant="secondary" className="text-xs">Current</Badge>
+                    )}
+                  </div>
+                  <ChevronRight className="h-4 w-4 text-muted-foreground transition-transform group-open:rotate-90" />
+                </summary>
+                <div className="px-4 pb-4 space-y-2 text-sm">
+                  <FeatureItem label="Organizations" value={formatLimit(plan.limits.maxOrgs)} />
+                  <FeatureItem label="Projects" value={formatLimit(plan.limits.maxProjects)} />
+                  <FeatureItem label="Secrets" value={formatLimit(plan.limits.maxSecrets)} />
+                  <FeatureItem
+                    label="Team Members"
+                    value={plan.limits.maxMembers === 1 ? "Solo" : `Up to ${plan.limits.maxMembers}`}
+                  />
+                  <FeatureItem label="Audit Retention" value={`${plan.limits.auditRetentionDays} days`} />
+                  <FeatureItem label="Project Permissions" checked={plan.limits.hasProjectPermissions} />
+                  <FeatureItem label="Priority Support" checked={plan.limits.hasPrioritySupport} />
+                </div>
+              </details>
+            ))}
+          </div>
+
+          {/* Desktop: Table */}
+          <div className="hidden md:block overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr className="border-b">
-                  <th className="text-left py-3 px-4">Feature</th>
+                <tr className="border-b bg-muted/30">
+                  <th className="text-left py-3 px-4 font-medium text-muted-foreground w-48">Feature</th>
                   {PLANS.map((plan) => (
-                    <th key={plan.id} className="text-center py-3 px-4">
-                      {plan.name}
+                    <th key={plan.id} className="text-center py-3 px-4 font-medium">
+                      <div className="flex flex-col items-center gap-1">
+                        <span>{plan.name}</span>
+                        {plan.id === currentPlan && (
+                          <Badge variant="secondary" className="text-xs font-normal">Current</Badge>
+                        )}
+                      </div>
                     </th>
                   ))}
                 </tr>
               </thead>
-              <tbody>
-                <tr className="border-b">
-                  <td className="py-3 px-4">Organizations</td>
-                  {PLANS.map((plan) => (
-                    <td key={plan.id} className="text-center py-3 px-4">
-                      {plan.limits.maxOrgs === Infinity ? "Unlimited" : plan.limits.maxOrgs}
-                    </td>
-                  ))}
-                </tr>
-                <tr className="border-b">
-                  <td className="py-3 px-4">Projects</td>
-                  {PLANS.map((plan) => (
-                    <td key={plan.id} className="text-center py-3 px-4">
-                      {plan.limits.maxProjects === Infinity ? "Unlimited" : plan.limits.maxProjects}
-                    </td>
-                  ))}
-                </tr>
-                <tr className="border-b">
-                  <td className="py-3 px-4">Secrets</td>
-                  {PLANS.map((plan) => (
-                    <td key={plan.id} className="text-center py-3 px-4">
-                      {plan.limits.maxSecrets === Infinity ? "Unlimited" : plan.limits.maxSecrets}
-                    </td>
-                  ))}
-                </tr>
-                <tr className="border-b">
-                  <td className="py-3 px-4">Team Members</td>
-                  {PLANS.map((plan) => (
-                    <td key={plan.id} className="text-center py-3 px-4">
-                      {plan.limits.maxMembers === Infinity
-                        ? "Unlimited"
-                        : plan.limits.maxMembers === 1
-                        ? "Solo"
-                        : `Up to ${plan.limits.maxMembers}`}
-                    </td>
-                  ))}
-                </tr>
-                <tr className="border-b">
-                  <td className="py-3 px-4">Audit Log Retention</td>
-                  {PLANS.map((plan) => (
-                    <td key={plan.id} className="text-center py-3 px-4">
-                      {plan.limits.auditRetentionDays === Infinity
-                        ? "Unlimited"
-                        : `${plan.limits.auditRetentionDays} days`}
-                    </td>
-                  ))}
-                </tr>
-                <tr className="border-b">
-                  <td className="py-3 px-4">Project Permissions</td>
-                  {PLANS.map((plan) => (
-                    <td key={plan.id} className="text-center py-3 px-4">
-                      {plan.limits.hasProjectPermissions ? (
-                        <Check className="h-4 w-4 mx-auto text-green-500" />
-                      ) : (
-                        <span className="text-muted-foreground">—</span>
-                      )}
-                    </td>
-                  ))}
-                </tr>
-                <tr className="border-b">
-                  <td className="py-3 px-4">Priority Support</td>
-                  {PLANS.map((plan) => (
-                    <td key={plan.id} className="text-center py-3 px-4">
-                      {plan.limits.hasPrioritySupport ? (
-                        <Check className="h-4 w-4 mx-auto text-green-500" />
-                      ) : (
-                        <span className="text-muted-foreground">—</span>
-                      )}
-                    </td>
-                  ))}
-                </tr>
+              <tbody className="divide-y">
+                <TableRow label="Organizations" values={PLANS.map((p) => formatLimit(p.limits.maxOrgs))} />
+                <TableRow label="Projects" values={PLANS.map((p) => formatLimit(p.limits.maxProjects))} />
+                <TableRow label="Secrets" values={PLANS.map((p) => formatLimit(p.limits.maxSecrets))} />
+                <TableRow
+                  label="Team Members"
+                  values={PLANS.map((p) =>
+                    p.limits.maxMembers === 1 ? "Solo" : `Up to ${p.limits.maxMembers}`
+                  )}
+                />
+                <TableRow
+                  label="Audit Retention"
+                  values={PLANS.map((p) => `${p.limits.auditRetentionDays} days`)}
+                />
+                <TableRow
+                  label="Project Permissions"
+                  values={PLANS.map((p) => p.limits.hasProjectPermissions)}
+                  isBoolean
+                />
+                <TableRow
+                  label="Priority Support"
+                  values={PLANS.map((p) => p.limits.hasPrioritySupport)}
+                  isBoolean
+                />
               </tbody>
             </table>
           </div>
@@ -514,122 +458,63 @@ export default function BillingPage() {
   );
 }
 
-function PricingCard({
-  plan,
-  billingCycle,
-  currentPlan,
-  isCheckingOut,
-  onCheckout,
+// Helper Components
+
+function FeatureItem({
+  label,
+  value,
+  checked,
 }: {
-  plan: PlanConfig;
-  billingCycle: "monthly" | "yearly";
-  currentPlan: string;
-  isCheckingOut: boolean;
-  onCheckout: () => void;
+  label: string;
+  value?: string;
+  checked?: boolean;
 }) {
-  const price = billingCycle === "monthly" ? plan.monthlyPrice : plan.yearlyPrice;
-  const isCurrentPlan = currentPlan === plan.id;
-  const isFree = plan.id === "FREE";
-  const canUpgrade = !isCurrentPlan && !isFree;
-
-  const getPlanIcon = () => {
-    switch (plan.id) {
-      case "FREE":
-        return <Zap className="h-5 w-5" />;
-      case "PRO":
-        return <CreditCard className="h-5 w-5" />;
-      case "TEAM":
-        return <Users className="h-5 w-5" />;
-      case "TEAM_PLUS":
-        return <Building className="h-5 w-5" />;
-      default:
-        return <Zap className="h-5 w-5" />;
-    }
-  };
-
   return (
-    <Card
-      className={`relative ${plan.popular ? "border-primary shadow-lg" : ""} ${
-        isCurrentPlan ? "ring-2 ring-primary" : ""
-      }`}
-    >
-      {plan.popular && (
-        <Badge className="absolute -top-3 left-1/2 -translate-x-1/2">
-          Most Popular
-        </Badge>
-      )}
-      {isCurrentPlan && (
-        <Badge variant="secondary" className="absolute -top-3 right-4">
-          Current Plan
-        </Badge>
-      )}
-      <CardHeader>
-        <div className="flex items-center gap-2">
-          {getPlanIcon()}
-          <CardTitle>{plan.name}</CardTitle>
-        </div>
-        <CardDescription>{plan.description}</CardDescription>
-      </CardHeader>
-      <CardContent>
-        <div className="mb-4">
-          <span className="text-4xl font-bold">{formatPrice(price)}</span>
-          {!isFree && (
-            <span className="text-muted-foreground">
-              /{billingCycle === "monthly" ? "mo" : "yr"}
-            </span>
-          )}
-        </div>
-        <ul className="space-y-2 text-sm">
-          <li className="flex items-center gap-2">
-            <Check className="h-4 w-4 text-green-500" />
-            {plan.limits.maxOrgs === Infinity
-              ? "Unlimited organizations"
-              : `${plan.limits.maxOrgs} organization${plan.limits.maxOrgs > 1 ? "s" : ""}`}
-          </li>
-          <li className="flex items-center gap-2">
-            <Check className="h-4 w-4 text-green-500" />
-            {plan.limits.maxProjects === Infinity
-              ? "Unlimited projects"
-              : `${plan.limits.maxProjects} projects`}
-          </li>
-          <li className="flex items-center gap-2">
-            <Check className="h-4 w-4 text-green-500" />
-            {plan.limits.maxSecrets === Infinity
-              ? "Unlimited secrets"
-              : `${plan.limits.maxSecrets} secrets`}
-          </li>
-          <li className="flex items-center gap-2">
-            <Check className="h-4 w-4 text-green-500" />
-            {plan.limits.maxMembers === 1
-              ? "Solo use"
-              : plan.limits.maxMembers === Infinity
-              ? "Unlimited team members"
-              : `Up to ${plan.limits.maxMembers} team members`}
-          </li>
-        </ul>
-      </CardContent>
-      <CardFooter>
-        {isFree ? (
-          <Button variant="outline" className="w-full" disabled>
-            {isCurrentPlan ? "Current Plan" : "Free Forever"}
-          </Button>
-        ) : canUpgrade ? (
-          <Button
-            className="w-full"
-            onClick={onCheckout}
-            disabled={isCheckingOut}
-          >
-            {isCheckingOut ? (
-              <Loader2 className="h-4 w-4 animate-spin mr-2" />
-            ) : null}
-            {isCheckingOut ? "Processing..." : "Upgrade"}
-          </Button>
+    <div className="flex items-center justify-between py-1">
+      <span className="text-muted-foreground">{label}</span>
+      {value !== undefined ? (
+        <span className="font-medium">{value}</span>
+      ) : checked !== undefined ? (
+        checked ? (
+          <Check className="h-4 w-4 text-primary" />
         ) : (
-          <Button variant="outline" className="w-full" disabled>
-            Current Plan
-          </Button>
-        )}
-      </CardFooter>
-    </Card>
+          <span className="text-muted-foreground">—</span>
+        )
+      ) : null}
+    </div>
   );
+}
+
+function TableRow({
+  label,
+  values,
+  isBoolean = false,
+}: {
+  label: string;
+  values: (string | boolean)[];
+  isBoolean?: boolean;
+}) {
+  return (
+    <tr className="hover:bg-muted/30 transition-colors">
+      <td className="py-3 px-4 text-muted-foreground">{label}</td>
+      {values.map((value, i) => (
+        <td key={i} className="py-3 px-4 text-center">
+          {isBoolean ? (
+            typeof value === "boolean" && value ? (
+              <Check className="h-4 w-4 text-primary mx-auto" />
+            ) : (
+              <span className="text-muted-foreground/50">—</span>
+            )
+          ) : (
+            <span>{value as string}</span>
+          )}
+        </td>
+      ))}
+    </tr>
+  );
+}
+
+function formatLimit(value: number): string {
+  if (value === Infinity) return "Unlimited";
+  return value.toString();
 }
