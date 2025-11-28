@@ -517,19 +517,21 @@ export default function AccountSettingsPage() {
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Delete Account</AlertDialogTitle>
-            <AlertDialogDescription className="space-y-3">
-              <p>
-                This action is <strong>permanent</strong>. All your data will be
-                deleted:
-              </p>
-              <ul className="list-disc list-inside text-sm space-y-1">
-                <li>All organizations you own</li>
-                <li>All projects and secrets</li>
-                <li>All team memberships</li>
-              </ul>
-              <p className="pt-2">
-                Type <strong>DELETE</strong> to confirm:
-              </p>
+            <AlertDialogDescription asChild>
+              <div className="text-muted-foreground text-sm space-y-3">
+                <p>
+                  This action is <strong>permanent</strong>. All your data will be
+                  deleted:
+                </p>
+                <ul className="list-disc list-inside text-sm space-y-1">
+                  <li>All organizations you own</li>
+                  <li>All projects and secrets</li>
+                  <li>All team memberships</li>
+                </ul>
+                <p className="pt-2">
+                  Type <strong>DELETE</strong> to confirm:
+                </p>
+              </div>
             </AlertDialogDescription>
           </AlertDialogHeader>
           <div className="py-4">

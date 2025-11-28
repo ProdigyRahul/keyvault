@@ -3,6 +3,9 @@
  * Converts audit logs and other data to CSV format for download
  */
 
+// Type for audit log metadata - JSON object with unknown structure
+type AuditLogMetadata = Record<string, unknown> | null;
+
 interface AuditLogExport {
   id: string;
   action: string;
@@ -13,8 +16,25 @@ interface AuditLogExport {
   userEmail: string | null;
   ipAddress: string | null;
   userAgent: string | null;
-  metadata: any;
+  metadata: AuditLogMetadata;
   createdAt: Date | string;
+}
+
+// Input type for raw audit logs from API
+interface RawAuditLog {
+  id: string;
+  action: string;
+  entityType: string;
+  entityId: string | null;
+  userId: string | null;
+  ipAddress: string | null;
+  userAgent: string | null;
+  metadata: AuditLogMetadata;
+  createdAt: Date | string;
+  user?: {
+    name: string | null;
+    email: string | null;
+  } | null;
 }
 
 /**
@@ -110,7 +130,7 @@ export function downloadCsv(csvContent: string, filename: string): void {
  * @param organizationName - Name of the organization (for filename)
  */
 export function exportAuditLogsToCsv(
-  logs: any[],
+  logs: RawAuditLog[],
   organizationName: string = "organization"
 ): void {
   // Transform logs to include user data in flat structure

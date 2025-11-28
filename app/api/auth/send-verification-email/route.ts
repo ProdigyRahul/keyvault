@@ -1,4 +1,5 @@
 import { after } from "next/server";
+import * as Sentry from "@sentry/nextjs";
 import { sendEmail } from "@/lib/email";
 import { getEmailTemplate } from "@/lib/email-templates";
 import prisma from "@/lib/db";
@@ -47,7 +48,11 @@ export async function POST(request: Request) {
           email,
           error: error instanceof Error ? error.message : error,
         });
-        // TODO: Add error tracking (Sentry, LogSnag, etc.)
+        // Track error with Sentry
+        Sentry.captureException(error, {
+          tags: { type: "email", action: "verification" },
+          extra: { email },
+        });
       }
     });
 

@@ -8,7 +8,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Loader2, Upload, FileText, CheckCircle2, X } from "lucide-react";
 import { createId } from "@paralleldrive/cuid2";
-import { useDropzone } from "react-dropzone";
+import { useDropzone, type FileRejection } from "react-dropzone";
 
 import {
   Dialog,
@@ -181,7 +181,7 @@ export function ImportEnvModal({
     reader.readAsText(file);
   };
 
-  const onDropRejected = (fileRejections: any[]) => {
+  const onDropRejected = (fileRejections: FileRejection[]) => {
     const rejection = fileRejections[0];
     if (rejection) {
       const fileName = rejection.file?.name || "Selected file";

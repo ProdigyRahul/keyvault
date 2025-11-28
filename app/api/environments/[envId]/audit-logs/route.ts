@@ -124,9 +124,9 @@ export async function GET(
       environmentId: envId,
       environmentName: environment.name,
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     // Handle permission errors (403) from assertion helpers
-    if (error.status === 403) {
+    if (error instanceof Error && "status" in error && (error as { status: number }).status === 403) {
       return NextResponse.json(
         { error: error.message || "Forbidden" },
         { status: 403 }

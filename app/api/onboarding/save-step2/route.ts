@@ -67,7 +67,21 @@ export async function POST(request: NextRequest) {
     }
 
     // Prepare update data based on user type
-    const updateData: any = {
+    interface UserUpdateData {
+      onboardingStep: number;
+      primaryGoal?: string | null;
+      apiKeyCount?: string | null;
+      interestedIntegrations?: string | null;
+      companyName?: string | null;
+      teamSizeRange?: string | null;
+      userRole?: string | null;
+      // Backward compatibility fields
+      teamSize?: string | null;
+      role?: string | null;
+      useCase?: string | null;
+    }
+
+    const updateData: UserUpdateData = {
       onboardingStep: 2, // Mark Step 2 as completed
     };
 

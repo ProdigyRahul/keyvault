@@ -112,21 +112,25 @@ export default function ProjectDetailPage() {
   const { data: pendingShare } = useCheckPendingProjectKeyShare(projectId);
   const completeShare = useCompleteProjectKeyShare();
 
+  // Use ref to avoid re-running effect when mutation object identity changes
+  const completeShareRef = useRef(completeShare);
+  completeShareRef.current = completeShare;
+
   // Auto-complete pending key shares
   useEffect(() => {
-    if (pendingShare && !completeShare.isPending) {
+    const mutation = completeShareRef.current;
+    if (pendingShare && !mutation.isPending) {
       console.log("[ProjectPage] Auto-completing pending key share:", {
         projectId,
         shareId: pendingShare.id,
       });
-      completeShare.mutate({
+      mutation.mutate({
         projectId,
         shareId: pendingShare.id,
         rsaWrappedProjectKeyB64: pendingShare.rsaWrappedProjectKeyB64,
       });
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pendingShare?.id, projectId]);
+  }, [pendingShare, projectId]);
 
   // Set breadcrumb label when project loads
   useEffect(() => {

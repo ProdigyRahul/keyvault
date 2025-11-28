@@ -225,11 +225,12 @@ export async function POST(request: NextRequest) {
       skippedKeys,
       duplicatesInRequest: duplicatesInPayload.length,
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     // Handle permission errors (403) from assertion helpers
-    if (error.status === 403) {
+    if (error instanceof Error && "status" in error && (error as { status: number }).status === 403) {
+      const httpError = error as { message: string; status: number; reason?: string };
       return NextResponse.json(
-        { error: error.message, reason: error.reason },
+        { error: httpError.message, reason: httpError.reason },
         { status: 403 }
       );
     }

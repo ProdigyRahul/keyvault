@@ -409,10 +409,10 @@ PBKDF2 mainly
 
 **Success Criteria:**
 
-- [ ] All secret operations logged (create/read/update/delete/reveal/copy)
-- [ ] All team operations logged (invite/accept/remove/role-change)
+- [x] All secret operations logged (create/read/update/delete/reveal/copy)
+- [x] All team operations logged (invite/accept/remove/role-change)
 - [ ] Logs include timestamp, user, IP, user agent
-- [ ] Logs filterable by action type, user, date range
+- [x] Logs filterable by action type, user, date range
 - [ ] Logs exportable to CSV
 
 ---
@@ -438,8 +438,8 @@ PBKDF2 mainly
 
 #### Goals:
 
-- [ ] Stripe billing integration
-- [ ] Plan limits enforcement
+- [x] Dodopayment billing integration
+- [x] Plan limits enforcement
 - [ ] Landing page
 - [ ] Documentation site
 - [ ] Final security audit
