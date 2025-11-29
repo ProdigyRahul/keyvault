@@ -43,14 +43,12 @@ export function useProjectVaultKey(projectId: string | null | undefined) {
     queryKey: ["project-vault-key", projectId],
     queryFn: async (): Promise<string | null> => {
       if (!projectId || !session?.user?.id) {
-        console.log("[useProjectVaultKey] Missing projectId or userId");
         return null;
       }
 
       // Double-check personal vault key is available (defense against race conditions)
       const vaultKey = sessionStorage.getItem("keyvault-vault-key");
       if (!vaultKey) {
-        console.warn("[useProjectVaultKey] Personal vault key not found in sessionStorage");
         return null;
       }
 
@@ -59,10 +57,8 @@ export function useProjectVaultKey(projectId: string | null | undefined) {
 
       if (!res.ok) {
         if (res.status === 403) {
-          console.error("[useProjectVaultKey] Access denied (403)");
           throw new Error("Access denied to this project");
         }
-        console.error("[useProjectVaultKey] API error:", res.status);
         throw new Error("Failed to fetch project vault key");
       }
 
@@ -70,16 +66,8 @@ export function useProjectVaultKey(projectId: string | null | undefined) {
 
       if (!data.hasKey || !data.wrappedProjectKey || !data.wrappedKeyIV) {
         // User has access but no key yet (pending key share)
-        console.log("[useProjectVaultKey] No key available yet (pending share)");
         return null;
       }
-
-      console.log("[useProjectVaultKey] Unwrapping key:", {
-        keyType: data.keyType,
-        userId: session.user.id,
-        projectId,
-        hasKdfSalt: !!data.kdfSalt,
-      });
 
       // Handle different key types based on how the key was wrapped
       if (data.keyType === "org") {
@@ -94,17 +82,8 @@ export function useProjectVaultKey(projectId: string | null | undefined) {
             projectId
           );
 
-          console.log("[useProjectVaultKey] Successfully unwrapped project key (org type)");
           return projectVaultKeyB64;
         } catch (unwrapError) {
-          console.error("[useProjectVaultKey] Failed to decrypt project key (org type):", {
-            errorName: unwrapError instanceof Error ? unwrapError.name : typeof unwrapError,
-            errorMessage: unwrapError instanceof Error ? unwrapError.message : String(unwrapError),
-            userId: session.user.id,
-            projectId,
-            vaultKeyLength: vaultKey.length,
-          });
-
           if (unwrapError instanceof Error && unwrapError.name === "OperationError") {
             throw new Error(
               "Failed to decrypt project key. This usually means you're not the project creator. " +
@@ -122,24 +101,17 @@ export function useProjectVaultKey(projectId: string | null | undefined) {
         const localSalt = getVaultSalt();
 
         if (!localSalt) {
-          console.error("[useProjectVaultKey] KDF salt not found in localStorage");
           throw new Error(
             "Your local vault configuration is incomplete. Please sign out and sign back in to fix this."
           );
         }
 
         if (data.kdfSalt && localSalt !== data.kdfSalt) {
-          console.error("[useProjectVaultKey] KDF salt mismatch:", {
-            local: localSalt,
-            server: data.kdfSalt
-          });
           throw new Error(
             "Your local vault is out of sync with the server. This usually happens after a database reset. " +
             "Please sign out and sign back in to fix this."
           );
         }
-
-        console.log("[useProjectVaultKey] KDF salt validation passed");
 
         try {
           const projectVaultKeyB64 = await unwrapUserProjectKey(
@@ -150,21 +122,8 @@ export function useProjectVaultKey(projectId: string | null | undefined) {
             projectId
           );
 
-          console.log("[useProjectVaultKey] Successfully unwrapped project key (user type)");
           return projectVaultKeyB64;
         } catch (unwrapError) {
-          console.error("[useProjectVaultKey] User-level unwrapping failed:", unwrapError);
-          console.error("[useProjectVaultKey] Unwrap error details:", {
-            errorMessage: unwrapError instanceof Error ? unwrapError.message : String(unwrapError),
-            errorName: unwrapError instanceof Error ? unwrapError.name : typeof unwrapError,
-            errorStack: unwrapError instanceof Error ? unwrapError.stack : undefined,
-            wrappedKeyLength: data.wrappedProjectKey?.length,
-            ivLength: data.wrappedKeyIV?.length,
-            vaultKeyLength: vaultKey.length,
-            localSalt,
-            serverKdfSalt: data.kdfSalt,
-          });
-
           if (unwrapError instanceof Error && unwrapError.name === "OperationError") {
             throw new Error(
               "Your shared project key is corrupted. Please ask the project owner to re-share access."

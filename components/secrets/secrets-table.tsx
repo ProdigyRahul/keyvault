@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useMemo, useCallback } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { formatDistanceToNow } from "date-fns";
 import {
@@ -139,9 +139,13 @@ export function SecretsTable({
   const secrets = secretsData?.secrets || [];
   const projectData = secretsData?.project;
 
-  // Filter secrets by search query
-  const filteredSecrets = secrets.filter((secret) =>
-    secret.key.toLowerCase().includes(searchQuery.toLowerCase())
+  // Filter secrets by search query - memoized for performance
+  const filteredSecrets = useMemo(
+    () =>
+      secrets.filter((secret) =>
+        secret.key.toLowerCase().includes(searchQuery.toLowerCase())
+      ),
+    [secrets, searchQuery]
   );
 
   // Project vault key is now fetched via useProjectVaultKey hook
@@ -340,6 +344,7 @@ export function SecretsTable({
                         variant="ghost"
                         size="sm"
                         onClick={() => handleReveal(secret)}
+                        aria-label={revealedSecrets.has(secret.id) ? "Hide secret value" : "Reveal secret value"}
                       >
                         {revealedSecrets.has(secret.id) ? (
                           <EyeOff className="h-4 w-4" />
@@ -351,6 +356,7 @@ export function SecretsTable({
                         variant="ghost"
                         size="sm"
                         onClick={() => handleCopy(secret)}
+                        aria-label="Copy secret value"
                       >
                         <Copy className="h-4 w-4" />
                       </Button>
@@ -365,6 +371,7 @@ export function SecretsTable({
                         variant="ghost"
                         size="sm"
                         onClick={() => handleCopyKeyValue(secret)}
+                        aria-label="Copy as KEY=value format"
                       >
                         <Copy className="h-4 w-4" />
                       </Button>

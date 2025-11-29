@@ -11,7 +11,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { Webhook } from "standardwebhooks";
 import prisma from "@/lib/db";
-import { PRODUCT_TO_PLAN, getProductToPlanDebugInfo } from "@/lib/billing/dodo-client";
+import { PRODUCT_TO_PLAN } from "@/lib/billing/dodo-client";
 import type { PlanType, SubscriptionStatus } from "@/lib/generated/prisma";
 
 // Webhook payload types
@@ -40,19 +40,6 @@ interface WebhookPayload {
   };
 }
 
-// Structured logging helper for webhook events
-function logWebhook(level: "info" | "warn" | "error", message: string, data?: Record<string, unknown>) {
-  const prefix = `[DodoWebhook]`;
-  const logData = data ? ` ${JSON.stringify(data)}` : "";
-  if (level === "error") {
-    console.error(`${prefix} ${message}${logData}`);
-  } else if (level === "warn") {
-    console.warn(`${prefix} ${message}${logData}`);
-  } else {
-    console.log(`${prefix} ${message}${logData}`);
-  }
-}
-
 export async function POST(request: NextRequest) {
   try {
     const body = await request.text();
@@ -70,7 +57,6 @@ export async function POST(request: NextRequest) {
 
     const webhookSecret = process.env.DODO_PAYMENTS_WEBHOOK_SECRET;
     if (!webhookSecret) {
-      console.error("DODO_PAYMENTS_WEBHOOK_SECRET not configured");
       return NextResponse.json(
         { error: "Webhook secret not configured" },
         { status: 500 }
@@ -88,7 +74,6 @@ export async function POST(request: NextRequest) {
         "webhook-timestamp": webhookTimestamp,
       }) as WebhookPayload;
     } catch {
-      console.error("Webhook signature verification failed");
       return NextResponse.json(
         { error: "Invalid webhook signature" },
         { status: 401 }
@@ -99,21 +84,6 @@ export async function POST(request: NextRequest) {
     const eventType = payload.type;
     const customerId = payload.data.customer?.customer_id;
     const subscriptionId = payload.data.subscription_id;
-    const productId = payload.data.product_id;
-    const productCart = payload.data.product_cart;
-
-    logWebhook("info", `Received event: ${eventType}`, {
-      customerId,
-      subscriptionId,
-      productId,
-      productCartLength: productCart?.length,
-      hasSubscription: !!subscriptionId,
-    });
-
-    // Debug: Log PRODUCT_TO_PLAN mapping for troubleshooting
-    if (process.env.NODE_ENV !== "production" || process.env.DEBUG_WEBHOOKS === "true") {
-      logWebhook("info", "PRODUCT_TO_PLAN mapping", getProductToPlanDebugInfo());
-    }
 
     switch (eventType) {
       case "subscription.active":
@@ -149,12 +119,12 @@ export async function POST(request: NextRequest) {
         break;
 
       default:
-        console.log(`Unhandled webhook event: ${eventType}`);
+        console.log(`[Webhook] Unhandled event type: ${eventType}`);
+        break;
     }
 
     return NextResponse.json({ received: true });
   } catch (error) {
-    console.error("Webhook error:", error);
     return NextResponse.json(
       { error: "Webhook processing failed" },
       { status: 500 }
@@ -170,7 +140,6 @@ async function handleSubscriptionActive(payload: WebhookPayload) {
   const productId = data.product_id || data.product_cart?.[0]?.product_id;
 
   if (!customerId) {
-    console.error("No customer ID in subscription.active webhook");
     return;
   }
 
@@ -180,7 +149,6 @@ async function handleSubscriptionActive(payload: WebhookPayload) {
   });
 
   if (!user) {
-    console.error(`User not found for customer ID: ${customerId}`);
     return;
   }
 
@@ -194,7 +162,6 @@ async function handleSubscriptionActive(payload: WebhookPayload) {
       },
     });
     if (existingEvent) {
-      console.log(`Skipping duplicate subscription.active for subscription ${subscriptionId}`);
       return;
     }
   }
@@ -203,9 +170,6 @@ async function handleSubscriptionActive(payload: WebhookPayload) {
   const planInfo = productId ? PRODUCT_TO_PLAN[productId] : null;
 
   // Conservative fallback: prefer existing plan, then FREE (never silently over-provision)
-  if (!planInfo && productId) {
-    console.warn(`Unknown product ID in webhook: ${productId}. Keeping user's current plan.`);
-  }
   const newPlan: PlanType = planInfo?.plan ?? user.currentPlan ?? "FREE";
   const seats = planInfo?.seats ?? user.planSeats ?? 1;
 
@@ -240,8 +204,6 @@ async function handleSubscriptionActive(payload: WebhookPayload) {
       metadata: data as object,
     },
   });
-
-  console.log(`Subscription activated for user ${user.id}: ${newPlan}`);
 }
 
 async function handleSubscriptionRenewed(payload: WebhookPayload) {
@@ -255,7 +217,6 @@ async function handleSubscriptionRenewed(payload: WebhookPayload) {
   });
 
   if (!user) {
-    console.error(`User not found for subscription: ${subscriptionId}`);
     return;
   }
 
@@ -285,8 +246,6 @@ async function handleSubscriptionRenewed(payload: WebhookPayload) {
       metadata: data as object,
     },
   });
-
-  console.log(`Subscription renewed for user ${user.id}`);
 }
 
 async function handleSubscriptionOnHold(payload: WebhookPayload) {
@@ -317,8 +276,6 @@ async function handleSubscriptionOnHold(payload: WebhookPayload) {
       metadata: data as object,
     },
   });
-
-  console.log(`Subscription on hold for user ${user.id}`);
 }
 
 async function handleSubscriptionCancelled(payload: WebhookPayload) {
@@ -350,8 +307,6 @@ async function handleSubscriptionCancelled(payload: WebhookPayload) {
       metadata: data as object,
     },
   });
-
-  console.log(`Subscription cancelled for user ${user.id}`);
 }
 
 async function handleSubscriptionExpired(payload: WebhookPayload) {
@@ -388,8 +343,6 @@ async function handleSubscriptionExpired(payload: WebhookPayload) {
       metadata: data as object,
     },
   });
-
-  console.log(`Subscription expired for user ${user.id}, downgraded to FREE`);
 }
 
 async function handleSubscriptionPlanChanged(payload: WebhookPayload) {
@@ -428,8 +381,6 @@ async function handleSubscriptionPlanChanged(payload: WebhookPayload) {
       metadata: data as object,
     },
   });
-
-  console.log(`Plan changed for user ${user.id}: ${newPlan}`);
 }
 
 async function handlePaymentSucceeded(payload: WebhookPayload) {
@@ -439,7 +390,6 @@ async function handlePaymentSucceeded(payload: WebhookPayload) {
   const subscriptionId = data.subscription_id;
 
   if (!customerId) {
-    logWebhook("error", "No customer ID in payment.succeeded webhook");
     return;
   }
 
@@ -448,7 +398,6 @@ async function handlePaymentSucceeded(payload: WebhookPayload) {
   });
 
   if (!user) {
-    logWebhook("error", `User not found for customer ID: ${customerId}`);
     return;
   }
 
@@ -462,7 +411,6 @@ async function handlePaymentSucceeded(payload: WebhookPayload) {
       },
     });
     if (existingEvent) {
-      logWebhook("info", `Skipping duplicate payment.succeeded for payment ${paymentId}`);
       return;
     }
   }
@@ -471,16 +419,6 @@ async function handlePaymentSucceeded(payload: WebhookPayload) {
   // DodoPayments sends product_cart for one-time, product_id for subscriptions
   const productId = data.product_id || data.product_cart?.[0]?.product_id;
 
-  logWebhook("info", "Processing payment.succeeded", {
-    userId: user.id,
-    paymentId,
-    subscriptionId,
-    productId,
-    hasSubscription: !!subscriptionId,
-    isOneTimePayment: !subscriptionId,
-    currentPlan: user.currentPlan,
-  });
-
   // DEFENSIVE FALLBACK: If this is a one-time payment (no subscription_id),
   // update the user's plan directly. This handles products that aren't
   // configured as subscriptions in DodoPayments.
@@ -488,12 +426,6 @@ async function handlePaymentSucceeded(payload: WebhookPayload) {
     const planInfo = PRODUCT_TO_PLAN[productId];
 
     if (planInfo) {
-      logWebhook("info", `One-time payment detected. Upgrading user to ${planInfo.plan}`, {
-        userId: user.id,
-        productId,
-        plan: planInfo.plan,
-      });
-
       const now = new Date();
       // For one-time payments, set period to 1 month (or could be handled differently)
       const oneMonthFromNow = new Date(now);
@@ -512,14 +444,6 @@ async function handlePaymentSucceeded(payload: WebhookPayload) {
           trialEndsAt: null,
         },
       });
-
-      logWebhook("info", `User ${user.id} upgraded to ${planInfo.plan} via one-time payment`);
-    } else {
-      logWebhook("warn", `Unknown product ID in one-time payment: ${productId}`, {
-        userId: user.id,
-        productId,
-        availableProducts: Object.keys(PRODUCT_TO_PLAN),
-      });
     }
   }
 
@@ -534,8 +458,6 @@ async function handlePaymentSucceeded(payload: WebhookPayload) {
       metadata: data as object,
     },
   });
-
-  logWebhook("info", `Payment succeeded processed for user ${user.id}`);
 }
 
 async function handlePaymentFailed(payload: WebhookPayload) {
@@ -561,7 +483,6 @@ async function handlePaymentFailed(payload: WebhookPayload) {
       },
     });
     if (existingEvent) {
-      console.log(`Skipping duplicate payment.failed for payment ${paymentId}`);
       return;
     }
   }
@@ -577,6 +498,4 @@ async function handlePaymentFailed(payload: WebhookPayload) {
       metadata: data as object,
     },
   });
-
-  console.log(`Payment failed for user ${user.id}`);
 }

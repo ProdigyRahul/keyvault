@@ -51,7 +51,7 @@ export async function GET(
     }
 
     // Build where clause
-    const where: any = { organizationId: orgId };
+    const where: { organizationId: string; action?: string } = { organizationId: orgId };
     if (action && action !== "all") {
       where.action = action;
     }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, Suspense } from "react";
+import { useState, useEffect, useRef, useCallback, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { Mail, CheckCircle, ArrowLeft } from "lucide-react";
@@ -45,14 +45,6 @@ function EmailCodeContent() {
     }
   }, [resendTimer]);
 
-  // Auto-verify when OTP is complete (6 digits)
-  useEffect(() => {
-    if (otp.length === 6 && step === "otp" && !loading && !success) {
-      handleVerifyOTP();
-    }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [otp, step, loading, success]);
-
   const handleSendOTP = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
@@ -78,7 +70,7 @@ function EmailCodeContent() {
     }
   };
 
-  const handleVerifyOTP = async () => {
+  const handleVerifyOTP = useCallback(async () => {
     if (otp.length !== 6) {
       setError("Please enter a complete 6-digit code");
       return;
@@ -117,7 +109,18 @@ function EmailCodeContent() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [email, otp, router]);
+
+  // Use ref to avoid re-running effect when callback identity changes
+  const handleVerifyOTPRef = useRef(handleVerifyOTP);
+  handleVerifyOTPRef.current = handleVerifyOTP;
+
+  // Auto-verify when OTP is complete (6 digits)
+  useEffect(() => {
+    if (otp.length === 6 && step === "otp" && !loading && !success) {
+      handleVerifyOTPRef.current();
+    }
+  }, [otp, step, loading, success]);
 
   const handleResend = async () => {
     if (resendTimer > 0) return;

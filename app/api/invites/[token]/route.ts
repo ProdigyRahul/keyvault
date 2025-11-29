@@ -233,9 +233,9 @@ export async function POST(
 
         return member;
       });
-    } catch (error: any) {
+    } catch (error: unknown) {
       // Handle unique constraint violation (race condition - concurrent requests)
-      if (error.code === "P2002") {
+      if (error && typeof error === "object" && "code" in error && error.code === "P2002") {
         // Member was created by concurrent request, fetch it and return success
         result = await prisma.organizationMember.findUnique({
           where: {

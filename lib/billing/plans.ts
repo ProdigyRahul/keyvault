@@ -219,3 +219,22 @@ export function isPaidPlan(planType: PlanType): boolean {
  * Plans that allow team features
  */
 export const TEAM_PLANS: PlanType[] = ["TEAM", "TEAM_PLUS", "ENTERPRISE"];
+
+/**
+ * Display names for plans (user-friendly)
+ */
+export const PLAN_DISPLAY_NAMES: Record<PlanType, string> = {
+  FREE: "Free",
+  PRO_TRIAL: "Pro Trial",
+  PRO: "Pro",
+  TEAM: "Team",
+  TEAM_PLUS: "Team+",
+  ENTERPRISE: "Enterprise",
+};
+
+/**
+ * Get user-friendly display name for a plan
+ */
+export function getPlanDisplayName(planType: PlanType): string {
+  return PLAN_DISPLAY_NAMES[planType] || planType;
+}

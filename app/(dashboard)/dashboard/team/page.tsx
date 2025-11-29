@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Loader2, UserPlus, Users, Mail, Activity, Sparkles, Crown } from "lucide-react";
+import { Loader2, UserPlus, Users, Mail, Activity, Shield, FolderLock, ClipboardList, Headphones } from "lucide-react";
 import { useRouter } from "next/navigation";
 
 import { Button } from "@/components/ui/button";
@@ -18,6 +18,8 @@ import { useRSAKeyPair } from "@/hooks/use-rsa-keypair";
 import { useBilling } from "@/hooks/use-billing";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { toast } from "sonner";
+import { getPlanDisplayName } from "@/lib/billing/plans";
+import type { PlanType } from "@/lib/generated/prisma";
 
 export default function TeamPage() {
   const router = useRouter();
@@ -98,13 +100,41 @@ export default function TeamPage() {
 
   // Plan-based access control: Require TEAM or TEAM_PLUS plan for team features
   if (!hasTeamPlan) {
+    const teamFeatures = [
+      {
+        icon: Users,
+        title: "Team Members",
+        description: "Invite 10-25 members",
+      },
+      {
+        icon: Shield,
+        title: "Role-Based Access",
+        description: "Full access control",
+      },
+      {
+        icon: FolderLock,
+        title: "Project Permissions",
+        description: "Granular project access",
+      },
+      {
+        icon: ClipboardList,
+        title: "Audit Logs",
+        description: "365-day retention",
+      },
+      {
+        icon: Headphones,
+        title: "Priority Support",
+        description: "Fast response times",
+      },
+    ];
+
     return (
       <div className="flex flex-1 flex-col items-center justify-center min-h-[600px] p-4 md:p-6">
-        <div className="max-w-lg w-full">
-          <Card className="border-2 border-dashed">
+        <div className="max-w-xl w-full">
+          <Card>
             <CardHeader className="text-center pb-4">
-              <div className="mx-auto w-16 h-16 rounded-full bg-gradient-to-br from-purple-500/20 to-pink-500/20 flex items-center justify-center mb-4">
-                <Users className="h-8 w-8 text-purple-500" />
+              <div className="mx-auto w-14 h-14 rounded-full bg-primary/10 flex items-center justify-center mb-4">
+                <Users className="h-7 w-7 text-primary" />
               </div>
               <CardTitle className="text-2xl">Team Features</CardTitle>
               <CardDescription className="text-base">
@@ -112,38 +142,25 @@ export default function TeamPage() {
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-6">
-              <div className="bg-muted/50 rounded-lg p-4 space-y-3">
-                <h4 className="font-medium flex items-center gap-2">
-                  <Crown className="h-4 w-4 text-amber-500" />
-                  What you get with Team plans:
-                </h4>
-                <ul className="space-y-2 text-sm text-muted-foreground">
-                  <li className="flex items-center gap-2">
-                    <Sparkles className="h-3 w-3 text-purple-500" />
-                    Invite up to 10-25 team members
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <Sparkles className="h-3 w-3 text-purple-500" />
-                    Role-based access control
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <Sparkles className="h-3 w-3 text-purple-500" />
-                    Project-level permissions
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <Sparkles className="h-3 w-3 text-purple-500" />
-                    365-day audit log retention
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <Sparkles className="h-3 w-3 text-purple-500" />
-                    Priority support
-                  </li>
-                </ul>
+              <div className="grid grid-cols-2 gap-3">
+                {teamFeatures.map((feature) => (
+                  <div
+                    key={feature.title}
+                    className="flex items-start gap-3 p-3 rounded-lg bg-muted/50 border"
+                  >
+                    <div className="p-2 rounded-md bg-primary/10 shrink-0">
+                      <feature.icon className="h-4 w-4 text-primary" />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="font-medium text-sm">{feature.title}</p>
+                      <p className="text-xs text-muted-foreground">{feature.description}</p>
+                    </div>
+                  </div>
+                ))}
               </div>
 
-              <Alert className="bg-gradient-to-r from-purple-500/10 to-pink-500/10 border-purple-500/20">
-                <Sparkles className="h-4 w-4 text-purple-500" />
-                <AlertTitle>Your current plan: {plan}</AlertTitle>
+              <Alert className="bg-primary/5 border-primary/20">
+                <AlertTitle>Your current plan: {getPlanDisplayName(plan as PlanType)}</AlertTitle>
                 <AlertDescription>
                   Upgrade to a Team plan to unlock collaboration features and invite your teammates.
                 </AlertDescription>
@@ -152,10 +169,9 @@ export default function TeamPage() {
               <div className="flex flex-col gap-3">
                 <Button
                   size="lg"
-                  className="w-full bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700"
+                  className="w-full"
                   onClick={() => router.push("/dashboard/billing")}
                 >
-                  <Sparkles className="mr-2 h-4 w-4" />
                   Upgrade to Team Plan
                 </Button>
                 <p className="text-xs text-center text-muted-foreground">

@@ -26,6 +26,19 @@ export interface EnvironmentPermissionContext extends ProjectPermissionContext {
   environmentId: string;
 }
 
+// Custom error class for HTTP errors with status codes
+export class HttpError extends Error {
+  status: number;
+  reason?: string;
+
+  constructor(message: string, status: number, reason?: string) {
+    super(message);
+    this.name = "HttpError";
+    this.status = status;
+    this.reason = reason;
+  }
+}
+
 // ============================================
 // Organization-Level RBAC
 // ============================================
@@ -471,14 +484,13 @@ export async function assertEnvironmentReadPermission(
       select: { name: true },
     });
 
-    const error: any = new Error(
+    throw new HttpError(
       `Access denied: You don't have access to the ${
         environment?.name || "this"
-      } environment. Ask a project admin to grant you access.`
+      } environment. Ask a project admin to grant you access.`,
+      403,
+      "environment_access_denied"
     );
-    error.status = 403;
-    error.reason = "environment_access_denied";
-    throw error;
   }
 
   return { role, projectRole, orgRole };
@@ -500,14 +512,13 @@ export async function assertEnvironmentWritePermission(
       select: { name: true },
     });
 
-    const error: any = new Error(
+    throw new HttpError(
       `Access denied: You have read-only access to the ${
         environment?.name || "this"
-      } environment.`
+      } environment.`,
+      403,
+      "environment_write_denied"
     );
-    error.status = 403;
-    error.reason = "environment_write_denied";
-    throw error;
   }
 }
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, memo } from "react";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { formatDistanceToNow } from "date-fns";
 import {
@@ -45,6 +45,7 @@ import {
   Download,
   Loader2,
   ChevronDown,
+  type LucideIcon,
 } from "lucide-react";
 import { useCurrentOrg } from "@/hooks/use-current-org";
 import { Button } from "@/components/ui/button";
@@ -55,7 +56,7 @@ interface AuditLog {
   action: string;
   entityType: string;
   entityId: string | null;
-  metadata: any;
+  metadata: Record<string, unknown> | null;
   createdAt: string;
   user: {
     id: string;
@@ -65,7 +66,7 @@ interface AuditLog {
   } | null;
 }
 
-const ACTION_ICONS: Record<string, any> = {
+const ACTION_ICONS: Record<string, LucideIcon> = {
   // Member events
   "member.invited": Mail,
   "member.joined": UserCheck,
@@ -236,7 +237,8 @@ function getActionMessage(log: AuditLog): string {
   }
 }
 
-function AuditLogItem({ log }: { log: AuditLog }) {
+// Memoized audit log item for performance with large lists
+const AuditLogItem = memo(function AuditLogItem({ log }: { log: AuditLog }) {
   const Icon = ACTION_ICONS[log.action] || Activity;
   const iconColor = ACTION_COLORS[log.action] || "text-gray-500";
 
@@ -277,7 +279,7 @@ function AuditLogItem({ log }: { log: AuditLog }) {
       </div>
     </div>
   );
-}
+});
 
 function AuditLogSkeleton() {
   return (

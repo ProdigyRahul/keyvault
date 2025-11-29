@@ -144,11 +144,12 @@ export async function GET(request: NextRequest) {
         wrappedProjectVaultKeyIV: project.wrappedProjectVaultKeyIV,
       },
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     // Handle permission errors (403) from assertion helpers
-    if (error.status === 403) {
+    if (error instanceof Error && "status" in error && (error as { status: number }).status === 403) {
+      const httpError = error as { message: string; status: number; reason?: string };
       return NextResponse.json(
-        { error: error.message, reason: error.reason },
+        { error: httpError.message, reason: httpError.reason },
         { status: 403 }
       );
     }
@@ -302,9 +303,9 @@ export async function POST(request: NextRequest) {
           environmentId: secret.environmentId,
         },
       });
-    } catch (createError: any) {
+    } catch (createError: unknown) {
       // Handle unique constraint violation (race condition)
-      if (createError.code === "P2002") {
+      if (createError && typeof createError === "object" && "code" in createError && createError.code === "P2002") {
         return NextResponse.json(
           { error: `Secret ${data.key} already exists in this environment` },
           { status: 409 }
@@ -313,11 +314,12 @@ export async function POST(request: NextRequest) {
       // Re-throw other errors to outer catch
       throw createError;
     }
-  } catch (error: any) {
+  } catch (error: unknown) {
     // Handle permission errors (403) from assertion helpers
-    if (error.status === 403) {
+    if (error instanceof Error && "status" in error && (error as { status: number }).status === 403) {
+      const httpError = error as { message: string; status: number; reason?: string };
       return NextResponse.json(
-        { error: error.message, reason: error.reason },
+        { error: httpError.message, reason: httpError.reason },
         { status: 403 }
       );
     }

@@ -170,7 +170,12 @@ export async function PUT(request: NextRequest, context: RouteContext) {
     }
 
     // Build update data object
-    const updateData: any = {
+    interface OrgUpdateData {
+      name: string;
+      auditSecretReads?: boolean;
+    }
+
+    const updateData: OrgUpdateData = {
       name: validation.data.name,
     };
 

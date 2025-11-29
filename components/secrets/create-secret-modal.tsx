@@ -698,6 +698,7 @@ export function CreateSecretModal({
                               isProcessing || createSecretsMutation.isPending
                             }
                             className="h-9 w-9"
+                            aria-label={visibleValues.has(row.id) ? "Hide secret value" : "Show secret value"}
                           >
                             {visibleValues.has(row.id) ? (
                               <EyeOff className="h-4 w-4" />
@@ -714,6 +715,7 @@ export function CreateSecretModal({
                               isProcessing || createSecretsMutation.isPending
                             }
                             className="h-9 w-9"
+                            aria-label="Remove secret row"
                           >
                             <X className="h-4 w-4" />
                           </Button>

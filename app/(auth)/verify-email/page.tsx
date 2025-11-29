@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, Suspense } from "react";
+import { useState, useEffect, useRef, useCallback, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { Mail, CheckCircle } from "lucide-react";
@@ -28,15 +28,7 @@ function VerifyEmailContent() {
     }
   }, [resendTimer]);
 
-  // Auto-verify when OTP is complete (6 digits)
-  useEffect(() => {
-    if (otp.length === 6 && !loading && !success) {
-      handleVerifyOTP();
-    }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [otp, loading, success]);
-
-  const handleVerifyOTP = async () => {
+  const handleVerifyOTP = useCallback(async () => {
     if (!email) {
       setError("No email address found. Please sign up again.");
       return;
@@ -89,7 +81,18 @@ function VerifyEmailContent() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [email, otp, router, session]);
+
+  // Use ref to avoid re-running effect when callback identity changes
+  const handleVerifyOTPRef = useRef(handleVerifyOTP);
+  handleVerifyOTPRef.current = handleVerifyOTP;
+
+  // Auto-verify when OTP is complete (6 digits)
+  useEffect(() => {
+    if (otp.length === 6 && !loading && !success) {
+      handleVerifyOTPRef.current();
+    }
+  }, [otp, loading, success]);
 
   const handleResend = async () => {
     if (!email || resendTimer > 0) return;
