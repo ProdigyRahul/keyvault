@@ -382,11 +382,11 @@ export default function BillingPage() {
                           </>
                         )}
                       </Button>
-                    ) : (
+                    ) : isCurrentPlan ? (
                       <Button variant="ghost" className="w-full" disabled>
                         Current
                       </Button>
-                    )}
+                    ) : null}
                   </div>
                 </div>
               </div>
