@@ -17,23 +17,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/db";
 
-// Structured logging helper (matching webhook pattern)
-function logCron(
-  level: "info" | "warn" | "error",
-  message: string,
-  data?: Record<string, unknown>
-) {
-  const prefix = `[TrialExpiryCron]`;
-  const logData = data ? ` ${JSON.stringify(data)}` : "";
-  if (level === "error") {
-    console.error(`${prefix} ${message}${logData}`);
-  } else if (level === "warn") {
-    console.warn(`${prefix} ${message}${logData}`);
-  } else {
-    console.log(`${prefix} ${message}${logData}`);
-  }
-}
-
 export async function GET(request: NextRequest) {
   const startTime = Date.now();
 
@@ -44,7 +27,6 @@ export async function GET(request: NextRequest) {
     const cronSecret = process.env.CRON_SECRET;
 
     if (!cronSecret) {
-      logCron("error", "CRON_SECRET not configured");
       return NextResponse.json(
         { error: "Cron secret not configured" },
         { status: 500 }
@@ -52,13 +34,8 @@ export async function GET(request: NextRequest) {
     }
 
     if (authHeader !== `Bearer ${cronSecret}`) {
-      logCron("warn", "Unauthorized cron request", {
-        hasAuthHeader: !!authHeader,
-      });
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
-
-    logCron("info", "Starting trial expiry check");
 
     const now = new Date();
 
@@ -90,8 +67,6 @@ export async function GET(request: NextRequest) {
         subscriptionStatus: true,
       },
     });
-
-    logCron("info", `Found ${expiredTrialUsers.length} users with expired trials`);
 
     if (expiredTrialUsers.length === 0) {
       return NextResponse.json({
@@ -179,41 +154,20 @@ export async function GET(request: NextRequest) {
         });
 
         if (result.skipped) {
-          logCron("info", `Skipping user`, {
-            userId: user.id,
-            reason: result.reason,
-          });
           results.skipped++;
           continue;
         }
-
-        logCron("info", `Successfully downgraded user`, {
-          userId: user.id,
-          trialEndsAt: user.trialEndsAt?.toISOString(),
-        });
 
         results.success++;
       } catch (error) {
         const errorMessage =
           error instanceof Error ? error.message : "Unknown error";
-        logCron("error", `Failed to process user`, {
-          userId: user.id,
-          error: errorMessage,
-        });
         results.failed++;
         results.errors.push({ userId: user.id, error: errorMessage });
       }
     }
 
     const durationMs = Date.now() - startTime;
-
-    logCron("info", "Trial expiry check completed", {
-      total: expiredTrialUsers.length,
-      success: results.success,
-      failed: results.failed,
-      skipped: results.skipped,
-      durationMs,
-    });
 
     // Return success even if some users failed (partial success)
     // Vercel will retry if we return non-2xx
@@ -229,7 +183,6 @@ export async function GET(request: NextRequest) {
   } catch (error) {
     const errorMessage =
       error instanceof Error ? error.message : "Unknown error";
-    logCron("error", "Trial expiry cron job failed", { error: errorMessage });
 
     return NextResponse.json(
       {

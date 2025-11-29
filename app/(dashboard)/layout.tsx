@@ -44,7 +44,6 @@ export default function DashboardLayout({
           
           if (!response.ok) {
             // Treat API failure as incomplete onboarding
-            console.error('Failed to check onboarding status:', response.status);
             setHasCompletedOnboarding(false);
             setOnboardingChecked(true);
             router.push('/onboarding/user-type');
@@ -64,7 +63,6 @@ export default function DashboardLayout({
           setOnboardingChecked(true);
         } catch (error) {
           // Treat network error as incomplete onboarding
-          console.error('Failed to check onboarding status:', error);
           setHasCompletedOnboarding(false);
           setOnboardingChecked(true);
           router.push('/onboarding/user-type');
@@ -102,7 +100,6 @@ export default function DashboardLayout({
       !hasKeypair &&
       !keypairGenerationAttemptedRef.current
     ) {
-      console.log("Auto-generating RSA keypair for user...");
       keypairGenerationAttemptedRef.current = true; // Prevent multiple attempts
       toast.info("Setting up encryption keys...", { duration: 2000 });
       generateKeypair();

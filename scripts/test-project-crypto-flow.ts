@@ -125,22 +125,15 @@ async function unwrapProjectVaultKey(
 // ============================================================================
 
 async function runCryptoFlowTest() {
-  console.log("🧪 Testing Project Vault Key Crypto Flow\n");
-
   // Test data
   const creatorUserId = "user_creator123";
   const invitedUserId = "user_invited456";
   const projectId = "proj_test789";
 
   try {
-    // ========================================================================
     // TEST 1: Creator creates project and wraps vault key
-    // ========================================================================
-    console.log("📝 Test 1: Creator creates project and wraps vault key");
-
     const creatorPersonalVaultKey = arrayBufferToBase64(crypto.getRandomValues(new Uint8Array(32)).buffer);
 
-    console.log("  - Generating project vault key...");
     const { projectVaultKey, wrappedProjectVaultKey, wrappedProjectVaultKeyIV } =
       await generateProjectVaultKey(
         creatorPersonalVaultKey,
@@ -148,16 +141,7 @@ async function runCryptoFlowTest() {
         projectId
       );
 
-    console.log("  ✅ Project vault key generated and wrapped");
-    console.log(`     - AAD format: user:${creatorUserId}|project:${projectId}`);
-    console.log(`     - Wrapped key length: ${wrappedProjectVaultKey.length} chars`);
-    console.log(`     - IV length: ${wrappedProjectVaultKeyIV.length} chars\n`);
-
-    // ========================================================================
     // TEST 2: Creator unwraps their own project key
-    // ========================================================================
-    console.log("📝 Test 2: Creator unwraps their own project key");
-
     const unwrappedByCreator = await unwrapProjectVaultKey(
       wrappedProjectVaultKey,
       wrappedProjectVaultKeyIV,
@@ -167,26 +151,10 @@ async function runCryptoFlowTest() {
     );
 
     if (unwrappedByCreator !== projectVaultKey) {
-      throw new Error("❌ Creator unwrap failed: Keys don't match!");
+      throw new Error("Creator unwrap failed: Keys don't match!");
     }
 
-    console.log("  ✅ Creator successfully unwrapped their own project key");
-    console.log("  ✅ Unwrapped key matches original\n");
-
-    // ========================================================================
-    // TEST 3: Verify AAD format consistency
-    // ========================================================================
-    console.log("📝 Test 3: Verify AAD format consistency");
-
-    const expectedAAD = `user:${creatorUserId}|project:${projectId}`;
-    console.log(`  - Expected AAD: ${expectedAAD}`);
-    console.log("  ✅ AAD format is consistent (verified by successful unwrap)\n");
-
-    // ========================================================================
-    // TEST 4: Verify different user can't decrypt
-    // ========================================================================
-    console.log("📝 Test 4: Verify different user can't decrypt (security check)");
-
+    // TEST 3: Verify different user can't decrypt
     const invitedUserPersonalVaultKey = arrayBufferToBase64(crypto.getRandomValues(new Uint8Array(32)).buffer);
 
     try {
@@ -197,20 +165,15 @@ async function runCryptoFlowTest() {
         invitedUserId,
         projectId
       );
-      throw new Error("❌ SECURITY ISSUE: Different user was able to decrypt!");
+      throw new Error("SECURITY ISSUE: Different user was able to decrypt!");
     } catch (error) {
       if (error instanceof Error && error.message.includes("SECURITY ISSUE")) {
         throw error;
       }
-      console.log("  ✅ Different user correctly CANNOT decrypt (security verified)");
-      console.log(`     - Error type: ${error instanceof Error ? error.name : typeof error}\n`);
+      // Expected: different user cannot decrypt
     }
 
-    // ========================================================================
-    // TEST 5: Verify wrong AAD fails
-    // ========================================================================
-    console.log("📝 Test 5: Verify wrong AAD fails (tamper protection)");
-
+    // TEST 4: Verify wrong AAD fails
     const wrongProjectId = "proj_wrong999";
 
     try {
@@ -219,38 +182,20 @@ async function runCryptoFlowTest() {
         wrappedProjectVaultKeyIV,
         creatorPersonalVaultKey,
         creatorUserId,
-        wrongProjectId // Wrong project ID
+        wrongProjectId
       );
-      throw new Error("❌ SECURITY ISSUE: Wrong AAD allowed decryption!");
+      throw new Error("SECURITY ISSUE: Wrong AAD allowed decryption!");
     } catch (error) {
       if (error instanceof Error && error.message.includes("SECURITY ISSUE")) {
         throw error;
       }
-      console.log("  ✅ Wrong AAD correctly FAILS decryption (tamper protection verified)");
-      console.log(`     - Error type: ${error instanceof Error ? error.name : typeof error}\n`);
+      // Expected: wrong AAD prevents decryption
     }
 
-    // ========================================================================
-    // FINAL SUMMARY
-    // ========================================================================
-    console.log("=" + "=".repeat(70));
-    console.log("✅ ALL TESTS PASSED: Project Vault Key Crypto Flow Works Correctly!");
-    console.log("=" + "=".repeat(70));
-    console.log("\nKey findings:");
-    console.log("  • Creator can wrap and unwrap project keys → Works ✅");
-    console.log("  • AAD format is consistent → Works ✅");
-    console.log("  • Different users cannot decrypt → Security ✅");
-    console.log("  • Wrong AAD prevents decryption → Tamper Protection ✅");
-    console.log("\n✨ Crypto implementation is secure and working correctly!\n");
+    // All tests passed
     process.exit(0);
 
   } catch (error) {
-    console.error("\n❌ TEST FAILED:");
-    console.error(error instanceof Error ? error.message : String(error));
-    if (error instanceof Error && error.stack) {
-      console.error("\nStack trace:");
-      console.error(error.stack);
-    }
     process.exit(1);
   }
 }

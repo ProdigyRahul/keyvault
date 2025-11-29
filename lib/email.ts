@@ -32,10 +32,8 @@ export async function sendEmail({ to, subject, html }: SendEmailOptions) {
       html,
     });
 
-    console.log("Email sent:", info.messageId);
     return { success: true, messageId: info.messageId };
   } catch (error) {
-    console.error("Email error:", error);
     return { success: false, error };
   }
 }

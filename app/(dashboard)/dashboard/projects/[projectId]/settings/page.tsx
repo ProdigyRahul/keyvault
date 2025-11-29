@@ -143,10 +143,6 @@ export default function ProjectSettingsPage({
   useEffect(() => {
     const mutation = completeShareRef.current;
     if (pendingShare && !mutation.isPending) {
-      console.log("[ProjectSettingsPage] Auto-completing pending key share:", {
-        projectId,
-        shareId: pendingShare.id,
-      });
       mutation.mutate({
         projectId,
         shareId: pendingShare.id,
