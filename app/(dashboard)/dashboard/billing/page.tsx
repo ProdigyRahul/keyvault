@@ -18,6 +18,7 @@ import {
   PLANS,
   formatPrice,
   getPlanDisplayName,
+  canUpgrade,
   type PlanConfig,
 } from "@/lib/billing/plans";
 import type { PlanType } from "@/lib/generated/prisma";
@@ -295,7 +296,7 @@ export default function BillingPage() {
               billingCycle === "monthly" ? plan.monthlyPrice : plan.yearlyPrice;
             const isCurrentPlan = currentPlan === plan.id;
             const isFree = plan.id === "FREE";
-            const canUpgrade = !isCurrentPlan && !isFree;
+            const canUpgradeToThisPlan = !isCurrentPlan && canUpgrade(currentPlan, plan.id);
             const isCheckingThisPlan = isCheckingOut === plan.id;
 
             return (
@@ -365,7 +366,7 @@ export default function BillingPage() {
                       <Button variant="ghost" className="w-full" disabled>
                         {isCurrentPlan ? "Current" : "Free"}
                       </Button>
-                    ) : canUpgrade ? (
+                    ) : canUpgradeToThisPlan ? (
                       <Button
                         variant={plan.popular ? "default" : "outline"}
                         className="w-full"

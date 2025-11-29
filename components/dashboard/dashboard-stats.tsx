@@ -111,7 +111,7 @@ export function DashboardStats({ className }: DashboardStatsProps) {
           title="Recent Activity"
           value={recentLogs.length > 0 ? recentLogs.length : "—"}
           description={
-            recentLogs.length > 0 ? "Events today" : "No recent events"
+            recentLogs.length > 0 ? "Recent events" : "No recent events"
           }
           icon={Activity}
           iconColor="text-purple-500"

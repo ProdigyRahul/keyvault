@@ -119,7 +119,7 @@ export async function POST(request: NextRequest) {
         break;
 
       default:
-        // Unhandled event type - silently ignore
+        console.log(`[Webhook] Unhandled event type: ${eventType}`);
         break;
     }
 

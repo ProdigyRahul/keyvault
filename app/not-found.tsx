@@ -1,3 +1,6 @@
+"use client";
+
+import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import {
@@ -11,6 +14,8 @@ import {
 import { Home, ArrowLeft, Search } from "lucide-react";
 
 export default function NotFound() {
+  const router = useRouter();
+
   return (
     <div className="flex min-h-screen items-center justify-center p-4">
       <Card className="w-full max-w-md text-center">
@@ -27,11 +32,13 @@ export default function NotFound() {
           </p>
         </CardContent>
         <CardFooter className="flex gap-2">
-          <Button asChild variant="outline" className="flex-1">
-            <Link href="javascript:history.back()">
-              <ArrowLeft className="mr-2 h-4 w-4" />
-              Go back
-            </Link>
+          <Button
+            variant="outline"
+            className="flex-1"
+            onClick={() => router.back()}
+          >
+            <ArrowLeft className="mr-2 h-4 w-4" />
+            Go back
           </Button>
           <Button asChild className="flex-1">
             <Link href="/dashboard">
