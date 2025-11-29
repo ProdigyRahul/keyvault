@@ -2,12 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { useSearchParams } from "next/navigation";
-import {
-  Loader2,
-  Check,
-  ExternalLink,
-  ChevronRight,
-} from "lucide-react";
+import { Loader2, Check, ExternalLink, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -19,7 +14,12 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "sonner";
-import { PLANS, formatPrice, getPlanDisplayName, type PlanConfig } from "@/lib/billing/plans";
+import {
+  PLANS,
+  formatPrice,
+  getPlanDisplayName,
+  type PlanConfig,
+} from "@/lib/billing/plans";
 import type { PlanType } from "@/lib/generated/prisma";
 
 interface UsageData {
@@ -58,7 +58,9 @@ export default function BillingPage() {
   const searchParams = useSearchParams();
   const [isLoading, setIsLoading] = useState(true);
   const [usageData, setUsageData] = useState<UsageData | null>(null);
-  const [billingCycle, setBillingCycle] = useState<"monthly" | "yearly">("monthly");
+  const [billingCycle, setBillingCycle] = useState<"monthly" | "yearly">(
+    "monthly"
+  );
   const [isCheckingOut, setIsCheckingOut] = useState<string | null>(null);
   const [isOpeningPortal, setIsOpeningPortal] = useState(false);
 
@@ -90,7 +92,10 @@ export default function BillingPage() {
     fetchUsage();
   }, []);
 
-  const handleCheckout = async (plan: PlanConfig, cycle: "monthly" | "yearly") => {
+  const handleCheckout = async (
+    plan: PlanConfig,
+    cycle: "monthly" | "yearly"
+  ) => {
     const productSlug = plan.productSlugs[cycle];
     if (!productSlug) {
       toast.error("Checkout unavailable", {
@@ -187,21 +192,30 @@ export default function BillingPage() {
                     {usageData?.trial.daysRemaining} days left
                   </Badge>
                 )}
-                {hasActiveSubscription && !isOnTrial && usageData?.subscription.cancelAtPeriodEnd && (
-                  <Badge variant="destructive">Cancels soon</Badge>
-                )}
+                {hasActiveSubscription &&
+                  !isOnTrial &&
+                  usageData?.subscription.cancelAtPeriodEnd && (
+                    <Badge variant="destructive">Cancels soon</Badge>
+                  )}
               </div>
               {isOnTrial && usageData?.trial.endsAt && (
                 <p className="text-xs text-muted-foreground">
-                  Trial ends {new Date(usageData.trial.endsAt).toLocaleDateString()}
+                  Trial ends{" "}
+                  {new Date(usageData.trial.endsAt).toLocaleDateString()}
                 </p>
               )}
-              {hasActiveSubscription && !isOnTrial && usageData?.subscription.currentPeriodEnd && (
-                <p className="text-xs text-muted-foreground">
-                  {usageData.subscription.cancelAtPeriodEnd ? "Ends" : "Renews"}{" "}
-                  {new Date(usageData.subscription.currentPeriodEnd).toLocaleDateString()}
-                </p>
-              )}
+              {hasActiveSubscription &&
+                !isOnTrial &&
+                usageData?.subscription.currentPeriodEnd && (
+                  <p className="text-xs text-muted-foreground">
+                    {usageData.subscription.cancelAtPeriodEnd
+                      ? "Ends"
+                      : "Renews"}{" "}
+                    {new Date(
+                      usageData.subscription.currentPeriodEnd
+                    ).toLocaleDateString()}
+                  </p>
+                )}
             </div>
 
             {/* Usage Stats - Compact inline */}
@@ -209,19 +223,22 @@ export default function BillingPage() {
               <div>
                 <span className="text-muted-foreground">Organizations: </span>
                 <span className="font-medium">
-                  {usageData?.usage.organizations.current}/{formatMax(usageData?.usage.organizations.max)}
+                  {usageData?.usage.organizations.current}/
+                  {formatMax(usageData?.usage.organizations.max)}
                 </span>
               </div>
               <div>
                 <span className="text-muted-foreground">Projects: </span>
                 <span className="font-medium">
-                  {usageData?.usage.projects.current}/{formatMax(usageData?.usage.projects.max)}
+                  {usageData?.usage.projects.current}/
+                  {formatMax(usageData?.usage.projects.max)}
                 </span>
               </div>
               <div>
                 <span className="text-muted-foreground">Secrets: </span>
                 <span className="font-medium">
-                  {usageData?.usage.secrets.current}/{formatMax(usageData?.usage.secrets.max)}
+                  {usageData?.usage.secrets.current}/
+                  {formatMax(usageData?.usage.secrets.max)}
                 </span>
               </div>
             </div>
@@ -260,7 +277,9 @@ export default function BillingPage() {
             onValueChange={(v) => setBillingCycle(v as "monthly" | "yearly")}
           >
             <TabsList className="h-9">
-              <TabsTrigger value="monthly" className="text-sm">Monthly</TabsTrigger>
+              <TabsTrigger value="monthly" className="text-sm">
+                Monthly
+              </TabsTrigger>
               <TabsTrigger value="yearly" className="text-sm gap-1.5">
                 Yearly
                 <span className="text-xs text-primary font-medium">-35%</span>
@@ -272,7 +291,8 @@ export default function BillingPage() {
         {/* Plans Grid - 2x2 on desktop, 1 col on mobile */}
         <div className="grid gap-4 grid-cols-1 md:grid-cols-2">
           {PLANS.map((plan) => {
-            const price = billingCycle === "monthly" ? plan.monthlyPrice : plan.yearlyPrice;
+            const price =
+              billingCycle === "monthly" ? plan.monthlyPrice : plan.yearlyPrice;
             const isCurrentPlan = currentPlan === plan.id;
             const isFree = plan.id === "FREE";
             const canUpgrade = !isCurrentPlan && !isFree;
@@ -283,7 +303,7 @@ export default function BillingPage() {
                 key={plan.id}
                 className={`relative rounded-lg border p-5 transition-all ${
                   plan.popular
-                    ? "border-primary bg-primary/[0.02] shadow-sm"
+                    ? "border-primary bg-primary/2 shadow-sm"
                     : "border-border"
                 } ${isCurrentPlan ? "ring-2 ring-primary/20" : ""}`}
               >
@@ -300,7 +320,9 @@ export default function BillingPage() {
                       <div className="flex items-center gap-2">
                         <h3 className="font-semibold">{plan.name}</h3>
                         {isCurrentPlan && (
-                          <Badge variant="secondary" className="text-xs">Current</Badge>
+                          <Badge variant="secondary" className="text-xs">
+                            Current
+                          </Badge>
                         )}
                       </div>
                       <p className="text-sm text-muted-foreground mt-0.5">
@@ -310,7 +332,9 @@ export default function BillingPage() {
 
                     {/* Price */}
                     <div className="flex items-baseline gap-1">
-                      <span className="text-2xl font-bold">{formatPrice(price)}</span>
+                      <span className="text-2xl font-bold">
+                        {formatPrice(price)}
+                      </span>
                       {!isFree && (
                         <span className="text-sm text-muted-foreground">
                           /{billingCycle === "monthly" ? "month" : "year"}
@@ -320,8 +344,13 @@ export default function BillingPage() {
 
                     {/* Key Features - Compact list */}
                     <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
-                      <span>{formatLimit(plan.limits.maxOrgs)} org{plan.limits.maxOrgs !== 1 ? "s" : ""}</span>
-                      <span>{formatLimit(plan.limits.maxProjects)} projects</span>
+                      <span>
+                        {formatLimit(plan.limits.maxOrgs)} org
+                        {plan.limits.maxOrgs !== 1 ? "s" : ""}
+                      </span>
+                      <span>
+                        {formatLimit(plan.limits.maxProjects)} projects
+                      </span>
                       <span>
                         {plan.limits.maxMembers === 1
                           ? "Solo"
@@ -333,11 +362,7 @@ export default function BillingPage() {
                   {/* Action Button */}
                   <div className="sm:w-28 shrink-0">
                     {isFree ? (
-                      <Button
-                        variant="ghost"
-                        className="w-full"
-                        disabled
-                      >
+                      <Button variant="ghost" className="w-full" disabled>
                         {isCurrentPlan ? "Current" : "Free"}
                       </Button>
                     ) : canUpgrade ? (
@@ -386,22 +411,46 @@ export default function BillingPage() {
                   <div className="flex items-center gap-2">
                     <span className="font-medium">{plan.name}</span>
                     {plan.id === currentPlan && (
-                      <Badge variant="secondary" className="text-xs">Current</Badge>
+                      <Badge variant="secondary" className="text-xs">
+                        Current
+                      </Badge>
                     )}
                   </div>
                   <ChevronRight className="h-4 w-4 text-muted-foreground transition-transform group-open:rotate-90" />
                 </summary>
                 <div className="px-4 pb-4 space-y-2 text-sm">
-                  <FeatureItem label="Organizations" value={formatLimit(plan.limits.maxOrgs)} />
-                  <FeatureItem label="Projects" value={formatLimit(plan.limits.maxProjects)} />
-                  <FeatureItem label="Secrets" value={formatLimit(plan.limits.maxSecrets)} />
+                  <FeatureItem
+                    label="Organizations"
+                    value={formatLimit(plan.limits.maxOrgs)}
+                  />
+                  <FeatureItem
+                    label="Projects"
+                    value={formatLimit(plan.limits.maxProjects)}
+                  />
+                  <FeatureItem
+                    label="Secrets"
+                    value={formatLimit(plan.limits.maxSecrets)}
+                  />
                   <FeatureItem
                     label="Team Members"
-                    value={plan.limits.maxMembers === 1 ? "Solo" : `Up to ${plan.limits.maxMembers}`}
+                    value={
+                      plan.limits.maxMembers === 1
+                        ? "Solo"
+                        : `Up to ${plan.limits.maxMembers}`
+                    }
                   />
-                  <FeatureItem label="Audit Retention" value={`${plan.limits.auditRetentionDays} days`} />
-                  <FeatureItem label="Project Permissions" checked={plan.limits.hasProjectPermissions} />
-                  <FeatureItem label="Priority Support" checked={plan.limits.hasPrioritySupport} />
+                  <FeatureItem
+                    label="Audit Retention"
+                    value={`${plan.limits.auditRetentionDays} days`}
+                  />
+                  <FeatureItem
+                    label="Project Permissions"
+                    checked={plan.limits.hasProjectPermissions}
+                  />
+                  <FeatureItem
+                    label="Priority Support"
+                    checked={plan.limits.hasPrioritySupport}
+                  />
                 </div>
               </details>
             ))}
@@ -412,13 +461,23 @@ export default function BillingPage() {
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b bg-muted/30">
-                  <th className="text-left py-3 px-4 font-medium text-muted-foreground w-48">Feature</th>
+                  <th className="text-left py-3 px-4 font-medium text-muted-foreground w-48">
+                    Feature
+                  </th>
                   {PLANS.map((plan) => (
-                    <th key={plan.id} className="text-center py-3 px-4 font-medium">
+                    <th
+                      key={plan.id}
+                      className="text-center py-3 px-4 font-medium"
+                    >
                       <div className="flex flex-col items-center gap-1">
                         <span>{plan.name}</span>
                         {plan.id === currentPlan && (
-                          <Badge variant="secondary" className="text-xs font-normal">Current</Badge>
+                          <Badge
+                            variant="secondary"
+                            className="text-xs font-normal"
+                          >
+                            Current
+                          </Badge>
                         )}
                       </div>
                     </th>
@@ -426,18 +485,31 @@ export default function BillingPage() {
                 </tr>
               </thead>
               <tbody className="divide-y">
-                <TableRow label="Organizations" values={PLANS.map((p) => formatLimit(p.limits.maxOrgs))} />
-                <TableRow label="Projects" values={PLANS.map((p) => formatLimit(p.limits.maxProjects))} />
-                <TableRow label="Secrets" values={PLANS.map((p) => formatLimit(p.limits.maxSecrets))} />
+                <TableRow
+                  label="Organizations"
+                  values={PLANS.map((p) => formatLimit(p.limits.maxOrgs))}
+                />
+                <TableRow
+                  label="Projects"
+                  values={PLANS.map((p) => formatLimit(p.limits.maxProjects))}
+                />
+                <TableRow
+                  label="Secrets"
+                  values={PLANS.map((p) => formatLimit(p.limits.maxSecrets))}
+                />
                 <TableRow
                   label="Team Members"
                   values={PLANS.map((p) =>
-                    p.limits.maxMembers === 1 ? "Solo" : `Up to ${p.limits.maxMembers}`
+                    p.limits.maxMembers === 1
+                      ? "Solo"
+                      : `Up to ${p.limits.maxMembers}`
                   )}
                 />
                 <TableRow
                   label="Audit Retention"
-                  values={PLANS.map((p) => `${p.limits.auditRetentionDays} days`)}
+                  values={PLANS.map(
+                    (p) => `${p.limits.auditRetentionDays} days`
+                  )}
                 />
                 <TableRow
                   label="Project Permissions"
