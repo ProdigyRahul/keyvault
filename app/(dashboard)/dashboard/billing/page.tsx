@@ -161,8 +161,8 @@ export default function BillingPage() {
   const currentPlan = (usageData?.subscription.plan || "FREE") as PlanType;
   const currentPlanDisplay = getPlanDisplayName(currentPlan);
   const isOnTrial = usageData?.trial.isActive || false;
-  const hasActiveSubscription =
-    usageData?.subscription.status === "ACTIVE" && currentPlan !== "FREE";
+  const canAccessPortal =
+    usageData?.subscription.status != null && currentPlan !== "FREE";
 
   const formatMax = (max: number | null | undefined) => {
     if (max == null || max === Infinity) return "∞";
@@ -193,7 +193,7 @@ export default function BillingPage() {
                     {usageData?.trial.daysRemaining} days left
                   </Badge>
                 )}
-                {hasActiveSubscription &&
+                {canAccessPortal &&
                   !isOnTrial &&
                   usageData?.subscription.cancelAtPeriodEnd && (
                     <Badge variant="destructive">Cancels soon</Badge>
@@ -205,7 +205,7 @@ export default function BillingPage() {
                   {new Date(usageData.trial.endsAt).toLocaleDateString()}
                 </p>
               )}
-              {hasActiveSubscription &&
+              {canAccessPortal &&
                 !isOnTrial &&
                 usageData?.subscription.currentPeriodEnd && (
                   <p className="text-xs text-muted-foreground">
@@ -245,7 +245,7 @@ export default function BillingPage() {
             </div>
 
             {/* Manage Button */}
-            {hasActiveSubscription && (
+            {canAccessPortal && (
               <Button
                 variant="outline"
                 onClick={handleOpenPortal}
@@ -486,19 +486,19 @@ export default function BillingPage() {
                 </tr>
               </thead>
               <tbody className="divide-y">
-                <TableRow
+                <FeatureTableRow
                   label="Organizations"
                   values={PLANS.map((p) => formatLimit(p.limits.maxOrgs))}
                 />
-                <TableRow
+                <FeatureTableRow
                   label="Projects"
                   values={PLANS.map((p) => formatLimit(p.limits.maxProjects))}
                 />
-                <TableRow
+                <FeatureTableRow
                   label="Secrets"
                   values={PLANS.map((p) => formatLimit(p.limits.maxSecrets))}
                 />
-                <TableRow
+                <FeatureTableRow
                   label="Team Members"
                   values={PLANS.map((p) =>
                     p.limits.maxMembers === 1
@@ -506,18 +506,18 @@ export default function BillingPage() {
                       : `Up to ${p.limits.maxMembers}`
                   )}
                 />
-                <TableRow
+                <FeatureTableRow
                   label="Audit Retention"
                   values={PLANS.map(
                     (p) => `${p.limits.auditRetentionDays} days`
                   )}
                 />
-                <TableRow
+                <FeatureTableRow
                   label="Project Permissions"
                   values={PLANS.map((p) => p.limits.hasProjectPermissions)}
                   isBoolean
                 />
-                <TableRow
+                <FeatureTableRow
                   label="Priority Support"
                   values={PLANS.map((p) => p.limits.hasPrioritySupport)}
                   isBoolean
@@ -558,7 +558,7 @@ function FeatureItem({
   );
 }
 
-function TableRow({
+function FeatureTableRow({
   label,
   values,
   isBoolean = false,
