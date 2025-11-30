@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { X, Crown, Clock, AlertTriangle } from "lucide-react";
+import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useBilling } from "@/hooks/use-billing";
 
@@ -57,32 +57,20 @@ export function TrialBanner() {
   // Critical banner (1 day or less) - always shown, non-dismissible
   if (isCritical) {
     return (
-      <div className="bg-red-500/10 border-b border-red-500/20">
-        <div className="mx-auto max-w-7xl px-4 py-3 sm:px-6 lg:px-8">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-3">
-              <div className="flex size-8 items-center justify-center rounded-full bg-red-500/20">
-                <AlertTriangle className="size-4 text-red-600" />
-              </div>
-              <div className="flex flex-col sm:flex-row sm:items-center sm:gap-2">
-                <span className="font-medium text-red-900 dark:text-red-200">
-                  Your trial ends today!
-                </span>
-                <span className="text-sm text-red-700 dark:text-red-300">
-                  Your card will be charged $3 tomorrow unless you cancel
-                </span>
-              </div>
-            </div>
-            <div className="flex items-center gap-2">
-              <Button
-                onClick={handleManage}
-                size="sm"
-                className="bg-red-600 hover:bg-red-700 text-white"
-              >
-                Manage
-              </Button>
-            </div>
-          </div>
+      <div className="bg-red-500/10 border-b border-red-500/20 px-4 py-2">
+        <div className="flex items-center justify-between gap-4">
+          <p className="text-sm text-red-700 dark:text-red-300">
+            <span className="font-medium">Your trial ends today!</span>
+            <span className="mx-1.5">·</span>
+            Your card will be charged $3 tomorrow unless you cancel
+          </p>
+          <Button
+            onClick={handleManage}
+            size="sm"
+            className="shrink-0 bg-red-600 hover:bg-red-700 text-white h-7 px-3 text-xs"
+          >
+            Manage
+          </Button>
         </div>
       </div>
     );
@@ -91,44 +79,37 @@ export function TrialBanner() {
   // Urgent banner (3 days or less) - dismissible
   if (isUrgent && !isDismissed) {
     return (
-      <div className="bg-amber-500/10 border-b border-amber-500/20">
-        <div className="mx-auto max-w-7xl px-4 py-3 sm:px-6 lg:px-8">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-3">
-              <div className="flex size-8 items-center justify-center rounded-full bg-amber-500/20">
-                <Clock className="size-4 text-amber-600" />
-              </div>
-              <div className="flex flex-col sm:flex-row sm:items-center sm:gap-2">
-                <span className="font-medium text-amber-900 dark:text-amber-200">
-                  {trialDaysRemaining === 1
-                    ? "1 day left"
-                    : `${trialDaysRemaining} days left`}{" "}
-                  in your Pro trial
-                </span>
-                <span className="text-sm text-amber-700 dark:text-amber-300">
-                  {chargeDate && `Your card will be charged $3 on ${chargeDate}`}
-                </span>
-              </div>
-            </div>
-            <div className="flex items-center gap-2">
-              <Button
-                onClick={handleManage}
-                size="sm"
-                variant="outline"
-                className="border-amber-500 text-amber-700 hover:bg-amber-500/10"
-              >
-                Manage
-              </Button>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={handleDismiss}
-                className="text-amber-700 hover:text-amber-900 hover:bg-amber-500/20"
-                aria-label="Dismiss banner"
-              >
-                <X className="size-4" />
-              </Button>
-            </div>
+      <div className="bg-amber-500/10 border-b border-amber-500/20 px-4 py-2">
+        <div className="flex items-center justify-between gap-4">
+          <p className="text-sm text-amber-700 dark:text-amber-300">
+            <span className="font-medium">
+              {trialDaysRemaining === 1 ? "1 day left" : `${trialDaysRemaining} days left`} in your Pro trial
+            </span>
+            {chargeDate && (
+              <>
+                <span className="mx-1.5">·</span>
+                Your card will be charged $3 on {chargeDate}
+              </>
+            )}
+          </p>
+          <div className="flex items-center gap-2 shrink-0">
+            <Button
+              onClick={handleManage}
+              size="sm"
+              variant="outline"
+              className="h-7 px-3 text-xs border-amber-500 text-amber-700 hover:bg-amber-500/10"
+            >
+              Manage
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={handleDismiss}
+              className="h-7 w-7 p-0 text-amber-700 hover:text-amber-900 hover:bg-amber-500/20"
+              aria-label="Dismiss banner"
+            >
+              <X className="size-4" />
+            </Button>
           </div>
         </div>
       </div>
@@ -138,34 +119,22 @@ export function TrialBanner() {
   // Informational banner (more than 3 days) - dismissible
   if (!isDismissed) {
     return (
-      <div className="bg-blue-500/10 border-b border-blue-500/20">
-        <div className="mx-auto max-w-7xl px-4 py-3 sm:px-6 lg:px-8">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-3">
-              <div className="flex size-8 items-center justify-center rounded-full bg-blue-500/20">
-                <Crown className="size-4 text-blue-600" />
-              </div>
-              <div className="flex flex-col sm:flex-row sm:items-center sm:gap-2">
-                <span className="font-medium text-blue-900 dark:text-blue-200">
-                  Pro Trial Active
-                </span>
-                <span className="text-sm text-blue-700 dark:text-blue-300">
-                  {trialDaysRemaining} days remaining. Full access to all Pro features.
-                </span>
-              </div>
-            </div>
-            <div className="flex items-center gap-2">
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={handleDismiss}
-                className="text-blue-700 hover:text-blue-900 hover:bg-blue-500/20"
-                aria-label="Dismiss banner"
-              >
-                <X className="size-4" />
-              </Button>
-            </div>
-          </div>
+      <div className="bg-blue-500/10 border-b border-blue-500/20 px-4 py-2">
+        <div className="flex items-center justify-between gap-4">
+          <p className="text-sm text-blue-700 dark:text-blue-300">
+            <span className="font-medium">Pro Trial Active</span>
+            <span className="mx-1.5">·</span>
+            {trialDaysRemaining} days remaining. Full access to all Pro features.
+          </p>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={handleDismiss}
+            className="h-7 w-7 p-0 shrink-0 text-blue-700 hover:text-blue-900 hover:bg-blue-500/20"
+            aria-label="Dismiss banner"
+          >
+            <X className="size-4" />
+          </Button>
         </div>
       </div>
     );
