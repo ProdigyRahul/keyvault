@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { createId } from "@paralleldrive/cuid2";
+import { SecretGeneratorPopover } from "./secret-generator-popover";
 
 import {
   Dialog,
@@ -667,27 +668,39 @@ export function CreateSecretModal({
                             isProcessing || createSecretsMutation.isPending
                           }
                         />
-                        <Input
-                          ref={(el) => {
-                            if (el) {
-                              valueInputRefs.current.set(row.id, el);
-                            } else {
-                              valueInputRefs.current.delete(row.id);
+                        <div className="relative">
+                          <Input
+                            ref={(el) => {
+                              if (el) {
+                                valueInputRefs.current.set(row.id, el);
+                              } else {
+                                valueInputRefs.current.delete(row.id);
+                              }
+                            }}
+                            placeholder="your_secret_value"
+                            value={row.value}
+                            onChange={(e) =>
+                              updateRow(row.id, "value", e.target.value)
                             }
-                          }}
-                          placeholder="your_secret_value"
-                          value={row.value}
-                          onChange={(e) =>
-                            updateRow(row.id, "value", e.target.value)
-                          }
-                          onPaste={(e) => handlePaste(e, row.id, "value")}
-                          onKeyDown={(e) => handleValueBackspace(e, row.id)}
-                          className="font-mono"
-                          type={visibleValues.has(row.id) ? "text" : "password"}
-                          disabled={
-                            isProcessing || createSecretsMutation.isPending
-                          }
-                        />
+                            onPaste={(e) => handlePaste(e, row.id, "value")}
+                            onKeyDown={(e) => handleValueBackspace(e, row.id)}
+                            className="font-mono pr-8"
+                            type={visibleValues.has(row.id) ? "text" : "password"}
+                            disabled={
+                              isProcessing || createSecretsMutation.isPending
+                            }
+                          />
+                          <div className="absolute right-1 top-1/2 -translate-y-1/2">
+                            <SecretGeneratorPopover
+                              onGenerate={(value) => {
+                                updateRow(row.id, "value", value);
+                              }}
+                              disabled={
+                                isProcessing || createSecretsMutation.isPending
+                              }
+                            />
+                          </div>
+                        </div>
                         <div className="flex gap-1">
                           <Button
                             type="button"

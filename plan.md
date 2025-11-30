@@ -453,3 +453,13 @@ PBKDF2 mainly
 - [ ] Documentation site live
 - [ ] All security checks pass
 - [ ] Load test: 99th percentile < 500ms
+
+new featuress:
+
+1. genearte secret value
+2. free trial for 14 days only after next month subscription
+3. getting started guide on dashboard
+   setup your first project
+   setup you first secret
+   invite teammates
+   setup your account (cli features)
