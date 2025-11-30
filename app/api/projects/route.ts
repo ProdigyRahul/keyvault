@@ -8,7 +8,7 @@ import {
   extractRequestMetadata,
   AUDIT_ACTIONS,
 } from "@/lib/audit";
-import { canCreateProject } from "@/lib/billing/limits";
+import { canCreateProject, checkMemberLimitBlock } from "@/lib/billing/limits";
 
 const createProjectSchema = z.object({
   id: z.string().min(1), // Client-generated ID for AAD binding (CUID v2)
@@ -65,6 +65,20 @@ export async function GET(request: NextRequest) {
     if (!membership) {
       return NextResponse.json(
         { error: "Not a member of this organization" },
+        { status: 403 }
+      );
+    }
+
+    // Check if user is blocked due to organization being over member limit
+    const memberBlock = await checkMemberLimitBlock(session.user.id, organizationId);
+    if (memberBlock.blocked) {
+      return NextResponse.json(
+        {
+          error: "Access restricted",
+          reason: "organization_over_member_limit",
+          message: `Organization has ${memberBlock.status?.currentCount} members but the owner's plan allows ${memberBlock.status?.maxAllowed}. Contact the organization owner to upgrade.`,
+          upgradeRequired: true,
+        },
         { status: 403 }
       );
     }

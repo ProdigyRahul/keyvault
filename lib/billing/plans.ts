@@ -3,7 +3,7 @@
  *
  * Option B Pricing (Ultra-Cheap):
  * - Free: $0 - 1 org, 3 projects, 50 secrets, 1 user
- * - Pro: $3/mo or $29/yr - 3 orgs, unlimited projects/secrets, 1 user
+ * - Pro: $3/mo or $29/yr - 3 orgs, unlimited projects/secrets, up to 3 users
  * - Team: $9/mo or $79/yr - 5 orgs, unlimited, up to 10 users
  * - Team+: $19/mo or $149/yr - 10 orgs, unlimited, up to 25 users
  */
@@ -48,25 +48,14 @@ export const PLAN_LIMITS: Record<PlanType, PlanLimits> = {
     hasApiAccess: false,
     hasPrioritySupport: false,
   },
-  PRO_TRIAL: {
-    maxOrgs: 3,
-    maxProjects: Infinity,
-    maxSecrets: Infinity,
-    maxMembers: 1,
-    auditRetentionDays: 90,
-    hasProjectPermissions: false,
-    hasEnvironmentPermissions: false,
-    hasApiAccess: true,
-    hasPrioritySupport: false,
-  },
   PRO: {
     maxOrgs: 3,
     maxProjects: Infinity,
     maxSecrets: Infinity,
-    maxMembers: 1,
+    maxMembers: 3,
     auditRetentionDays: 90,
-    hasProjectPermissions: false,
-    hasEnvironmentPermissions: false,
+    hasProjectPermissions: true,
+    hasEnvironmentPermissions: true,
     hasApiAccess: true,
     hasPrioritySupport: true,
   },
@@ -118,7 +107,7 @@ export const PLANS: PlanConfig[] = [
   {
     id: "PRO",
     name: "Pro",
-    description: "For solo developers with multiple projects",
+    description: "For developers and small teams",
     monthlyPrice: 300, // $3.00
     yearlyPrice: 2900, // $29.00 (~20% off)
     limits: PLAN_LIMITS.PRO,
@@ -167,11 +156,55 @@ export function formatPrice(cents: number): string {
   return `$${(cents / 100).toFixed(0)}`;
 }
 
+// Trial period configuration (used at checkout time)
+export const TRIAL_PERIOD_DAYS = 14;
+
+export interface TrialState {
+  isOnTrial: boolean;
+  trialEndsAt: Date | null;
+  daysRemaining: number;
+}
+
+/**
+ * Get the trial state for a user with DodoPayments native trials.
+ * Trial is a subscription state, not a separate plan type.
+ * Users on trial are PRO with trialEndsAt set.
+ */
+export function getTrialState(user: {
+  trialEndsAt: Date | null;
+  subscriptionStatus: string | null;
+  currentPlan: PlanType;
+}): TrialState {
+  // No trial if not active subscription, no trial end date, or FREE plan
+  if (
+    user.subscriptionStatus !== 'ACTIVE' ||
+    !user.trialEndsAt ||
+    user.currentPlan === 'FREE'
+  ) {
+    return { isOnTrial: false, trialEndsAt: null, daysRemaining: 0 };
+  }
+
+  const now = new Date();
+  const trialEndsAt = new Date(user.trialEndsAt);
+  const isOnTrial = now < trialEndsAt;
+  const daysRemaining = isOnTrial
+    ? Math.ceil((trialEndsAt.getTime() - now.getTime()) / (1000 * 60 * 60 * 24))
+    : 0;
+
+  return { isOnTrial, trialEndsAt: isOnTrial ? trialEndsAt : null, daysRemaining };
+}
+
+/**
+ * @deprecated Use getTrialState() instead for DodoPayments native trials
+ */
 export function isTrialActive(trialEndsAt: Date | null): boolean {
   if (!trialEndsAt) return false;
   return new Date() < trialEndsAt;
 }
 
+/**
+ * @deprecated Use getTrialState() instead for DodoPayments native trials
+ */
 export function getTrialDaysRemaining(trialEndsAt: Date | null): number {
   if (!trialEndsAt) return 0;
   const now = new Date();
@@ -182,7 +215,6 @@ export function getTrialDaysRemaining(trialEndsAt: Date | null): number {
 // Plan hierarchy for upgrade/downgrade logic
 export const PLAN_HIERARCHY: PlanType[] = [
   "FREE",
-  "PRO_TRIAL",
   "PRO",
   "TEAM",
   "TEAM_PLUS",
@@ -198,14 +230,19 @@ export function canUpgrade(currentPlan: PlanType, targetPlan: PlanType): boolean
 export function canDowngrade(currentPlan: PlanType, targetPlan: PlanType): boolean {
   const currentIndex = PLAN_HIERARCHY.indexOf(currentPlan);
   const targetIndex = PLAN_HIERARCHY.indexOf(targetPlan);
-  return targetIndex < currentIndex && targetPlan !== "PRO_TRIAL";
+  return targetIndex < currentIndex;
 }
 
 /**
  * Check if a plan has team features (multiple members, team management)
  */
 export function hasTeamFeatures(planType: PlanType): boolean {
-  return planType === "TEAM" || planType === "TEAM_PLUS" || planType === "ENTERPRISE";
+  return (
+    planType === "PRO" ||
+    planType === "TEAM" ||
+    planType === "TEAM_PLUS" ||
+    planType === "ENTERPRISE"
+  );
 }
 
 /**
@@ -218,14 +255,13 @@ export function isPaidPlan(planType: PlanType): boolean {
 /**
  * Plans that allow team features
  */
-export const TEAM_PLANS: PlanType[] = ["TEAM", "TEAM_PLUS", "ENTERPRISE"];
+export const TEAM_PLANS: PlanType[] = ["PRO", "TEAM", "TEAM_PLUS", "ENTERPRISE"];
 
 /**
  * Display names for plans (user-friendly)
  */
 export const PLAN_DISPLAY_NAMES: Record<PlanType, string> = {
   FREE: "Free",
-  PRO_TRIAL: "Pro Trial",
   PRO: "Pro",
   TEAM: "Team",
   TEAM_PLUS: "Team+",

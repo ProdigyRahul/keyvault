@@ -19,9 +19,11 @@ import {
   formatPrice,
   getPlanDisplayName,
   canUpgrade,
+  TRIAL_PERIOD_DAYS,
   type PlanConfig,
 } from "@/lib/billing/plans";
 import type { PlanType } from "@/lib/generated/prisma";
+import { Crown } from "lucide-react";
 
 interface UsageData {
   plan: string;
@@ -50,9 +52,9 @@ interface UsageData {
   trial: {
     isActive: boolean;
     daysRemaining: number;
-    startsAt: string | null;
     endsAt: string | null;
   };
+  hasHadTrial: boolean;
 }
 
 export default function BillingPage() {
@@ -179,6 +181,40 @@ export default function BillingPage() {
         </p>
       </div>
 
+      {/* Trial CTA for FREE users who haven't trialed */}
+      {currentPlan === "FREE" && !usageData?.hasHadTrial && (
+        <Card className="border-primary/50 bg-primary/5">
+          <CardContent className="p-6">
+            <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+              <div>
+                <h3 className="text-lg font-semibold flex items-center gap-2">
+                  <Crown className="h-5 w-5 text-primary" />
+                  Try Pro Free for {TRIAL_PERIOD_DAYS} Days
+                </h3>
+                <p className="text-sm text-muted-foreground mt-1">
+                  Unlimited projects, 3 team members, and priority support.
+                  Your card will be charged $3/month after the trial unless you cancel.
+                </p>
+              </div>
+              <Button
+                onClick={() => {
+                  const proPlan = PLANS.find((p) => p.id === "PRO");
+                  if (proPlan) handleCheckout(proPlan, billingCycle);
+                }}
+                disabled={isCheckingOut === "PRO"}
+              >
+                {isCheckingOut === "PRO" ? (
+                  <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                ) : (
+                  <Crown className="h-4 w-4 mr-2" />
+                )}
+                Start Free Trial
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
       {/* Current Plan Overview */}
       <Card>
         <CardContent className="p-6">
@@ -189,8 +225,8 @@ export default function BillingPage() {
               <div className="flex items-center gap-3">
                 <span className="text-2xl font-bold">{currentPlanDisplay}</span>
                 {isOnTrial && (
-                  <Badge variant="secondary">
-                    {usageData?.trial.daysRemaining} days left
+                  <Badge variant="secondary" className="border-blue-500 text-blue-600">
+                    Trial: {usageData?.trial.daysRemaining} days left
                   </Badge>
                 )}
                 {canAccessPortal &&
@@ -201,7 +237,7 @@ export default function BillingPage() {
               </div>
               {isOnTrial && usageData?.trial.endsAt && (
                 <p className="text-xs text-muted-foreground">
-                  Trial ends{" "}
+                  Your card will be charged on{" "}
                   {new Date(usageData.trial.endsAt).toLocaleDateString()}
                 </p>
               )}

@@ -3,6 +3,7 @@ import { auth } from "@/lib/auth";
 import prisma from "@/lib/db";
 import { createAuditLog } from "@/lib/audit";
 import { checkRateLimit } from "@/lib/rate-limit";
+import { getOrgMemberLimitStatus } from "@/lib/billing/limits";
 
 /**
  * GET /api/invites/[token]
@@ -158,6 +159,19 @@ export async function POST(
         {
           error: "Please verify your email before accepting invitations",
           action: "verify-email",
+        },
+        { status: 403 }
+      );
+    }
+
+    // Check if organization is over member limit (downgrade scenario)
+    const memberLimitStatus = await getOrgMemberLimitStatus(invitation.organizationId);
+    if (memberLimitStatus.isOverLimit) {
+      return NextResponse.json(
+        {
+          error: "Organization at member limit",
+          message: `This organization has ${memberLimitStatus.currentCount} members but the owner's plan only allows ${memberLimitStatus.maxAllowed}. Contact the organization owner to upgrade their plan.`,
+          upgradeRequired: true,
         },
         { status: 403 }
       );

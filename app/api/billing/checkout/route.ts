@@ -1,7 +1,8 @@
 /**
  * Checkout Session API
  *
- * Creates a DodoPayments checkout session for plan upgrades
+ * Creates a DodoPayments checkout session for plan upgrades.
+ * Supports native trials via trial_period_days for eligible users.
  */
 
 import { NextRequest, NextResponse } from "next/server";
@@ -9,6 +10,7 @@ import { auth } from "@/lib/auth";
 import { headers } from "next/headers";
 import prisma from "@/lib/db";
 import { dodoClient, DODO_PRODUCTS, type ProductSlug } from "@/lib/billing/dodo-client";
+import { TRIAL_PERIOD_DAYS } from "@/lib/billing/plans";
 
 export async function POST(request: NextRequest) {
   try {
@@ -40,11 +42,25 @@ export async function POST(request: NextRequest) {
     // Get user from database
     const user = await prisma.user.findUnique({
       where: { id: session.user.id },
+      select: {
+        id: true,
+        email: true,
+        name: true,
+        dodoCustomerId: true,
+        hasHadTrial: true,
+        currentPlan: true,
+      },
     });
 
     if (!user) {
       return NextResponse.json({ error: "User not found" }, { status: 404 });
     }
+
+    // Determine if this checkout should have a trial
+    // Trial eligible: user hasn't had trial before AND is upgrading to PRO
+    const isProPlan = fullSlug.startsWith("pro-");
+    const shouldHaveTrial = !user.hasHadTrial && isProPlan;
+    const trialDays = shouldHaveTrial ? TRIAL_PERIOD_DAYS : 0;
 
     // Create or get DodoPayments customer
     let customerId = user.dodoCustomerId;
@@ -65,7 +81,7 @@ export async function POST(request: NextRequest) {
       });
     }
 
-    // Create checkout session
+    // Create checkout session with optional trial
     const checkoutSession = await dodoClient.checkoutSessions.create({
       customer: {
         customer_id: customerId,
@@ -76,10 +92,17 @@ export async function POST(request: NextRequest) {
           quantity: 1,
         },
       ],
+      // Add trial period for eligible users (DodoPayments native trial)
+      ...(trialDays > 0 && {
+        subscription_data: {
+          trial_period_days: trialDays,
+        },
+      }),
       return_url: `${process.env.NEXT_PUBLIC_APP_URL}/dashboard/billing?success=true`,
       metadata: {
         userId: user.id,
         productSlug: fullSlug,
+        hasTrial: shouldHaveTrial ? "true" : "false",
       },
     });
 

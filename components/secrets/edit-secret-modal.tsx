@@ -7,6 +7,7 @@ import * as z from "zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Loader2 } from "lucide-react";
+import { SecretGeneratorPopover } from "./secret-generator-popover";
 
 import {
   Dialog,
@@ -243,7 +244,15 @@ export function EditSecretModal({
                 name="value"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Secret value</FormLabel>
+                    <div className="flex items-center justify-between">
+                      <FormLabel>Secret value</FormLabel>
+                      <SecretGeneratorPopover
+                        onGenerate={(value) => {
+                          field.onChange(value);
+                        }}
+                        disabled={updateSecretMutation.isPending || isProcessing}
+                      />
+                    </div>
                     <FormControl>
                       <Textarea
                         placeholder="Your secret value"

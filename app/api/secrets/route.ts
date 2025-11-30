@@ -13,7 +13,7 @@ import {
   extractRequestMetadata,
   AUDIT_ACTIONS,
 } from "@/lib/audit";
-import { canCreateSecret } from "@/lib/billing/limits";
+import { canCreateSecret, checkMemberLimitBlock } from "@/lib/billing/limits";
 
 const createSecretSchema = z.object({
   id: z.string().min(20).max(32).regex(/^[a-z0-9]+$/), // Client-generated CUID2 for AAD binding
@@ -71,6 +71,30 @@ export async function GET(request: NextRequest) {
 
     // Check user has read access to environment (throws 403 if denied)
     await assertEnvironmentReadPermission(session.user.id, environmentId);
+
+    // Check member limit block before fetching secrets
+    const projectForLimit = await prisma.project.findUnique({
+      where: { id: projectId },
+      select: { organizationId: true },
+    });
+
+    if (projectForLimit) {
+      const memberBlock = await checkMemberLimitBlock(
+        session.user.id,
+        projectForLimit.organizationId
+      );
+      if (memberBlock.blocked) {
+        return NextResponse.json(
+          {
+            error: "Access restricted",
+            reason: "organization_over_member_limit",
+            message: `Organization has ${memberBlock.status?.currentCount} members but the owner's plan allows ${memberBlock.status?.maxAllowed}. Contact the organization owner to upgrade.`,
+            upgradeRequired: true,
+          },
+          { status: 403 }
+        );
+      }
+    }
 
     const project = await prisma.project.findUnique({
       where: { id: projectId },
@@ -210,6 +234,23 @@ export async function POST(request: NextRequest) {
 
     if (!project) {
       return NextResponse.json({ error: "Project not found" }, { status: 404 });
+    }
+
+    // Check member limit block before creating secret
+    const memberBlock = await checkMemberLimitBlock(
+      session.user.id,
+      project.organizationId
+    );
+    if (memberBlock.blocked) {
+      return NextResponse.json(
+        {
+          error: "Access restricted",
+          reason: "organization_over_member_limit",
+          message: `Organization has ${memberBlock.status?.currentCount} members but the owner's plan allows ${memberBlock.status?.maxAllowed}. Contact the organization owner to upgrade.`,
+          upgradeRequired: true,
+        },
+        { status: 403 }
+      );
     }
 
     // Check secret limit based on plan

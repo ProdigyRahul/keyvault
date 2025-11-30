@@ -9,7 +9,8 @@ import { auth } from "@/lib/auth";
 import { headers } from "next/headers";
 import { getUserUsageStats } from "@/lib/billing/limits";
 import prisma from "@/lib/db";
-import { getTrialDaysRemaining, isTrialActive } from "@/lib/billing/plans";
+import { getTrialState, hasTeamFeatures } from "@/lib/billing/plans";
+import { getOrgMemberLimitStatus } from "@/lib/billing/limits";
 
 export async function GET() {
   try {
@@ -33,8 +34,8 @@ export async function GET() {
       select: {
         currentPlan: true,
         planSeats: true,
-        trialStartedAt: true,
         trialEndsAt: true,
+        hasHadTrial: true,
         subscriptionStatus: true,
         subscriptionStartedAt: true,
         currentPeriodStart: true,
@@ -43,10 +44,27 @@ export async function GET() {
       },
     });
 
-    // Determine if user has a team plan
-    const hasTeamPlan = user?.currentPlan === "TEAM" ||
-                        user?.currentPlan === "TEAM_PLUS" ||
-                        user?.currentPlan === "ENTERPRISE";
+    // Determine if user has a team plan (now includes PRO)
+    const hasTeamPlan = hasTeamFeatures(user?.currentPlan || "FREE");
+
+    // Get trial state using new DodoPayments-based logic
+    const trialState = getTrialState({
+      trialEndsAt: user?.trialEndsAt || null,
+      subscriptionStatus: user?.subscriptionStatus || null,
+      currentPlan: user?.currentPlan || "FREE",
+    });
+
+    // Get member limit status for user's primary organization
+    const userOrg = await prisma.organizationMember.findFirst({
+      where: { userId: session.user.id, deletedAt: null },
+      select: { organizationId: true },
+      orderBy: { createdAt: "asc" },
+    });
+
+    let memberLimit = { isOverLimit: false, currentCount: 0, maxAllowed: 1, overBy: 0 };
+    if (userOrg) {
+      memberLimit = await getOrgMemberLimitStatus(userOrg.organizationId);
+    }
 
     return NextResponse.json({
       ...usageStats,
@@ -61,11 +79,12 @@ export async function GET() {
         hasTeamPlan,
       },
       trial: {
-        isActive: isTrialActive(user?.trialEndsAt || null),
-        daysRemaining: getTrialDaysRemaining(user?.trialEndsAt || null),
-        startsAt: user?.trialStartedAt,
-        endsAt: user?.trialEndsAt,
+        isActive: trialState.isOnTrial,
+        daysRemaining: trialState.daysRemaining,
+        endsAt: trialState.trialEndsAt,
       },
+      hasHadTrial: user?.hasHadTrial || false,
+      memberLimit,
     });
   } catch (error) {
     console.error("Usage stats error:", error);

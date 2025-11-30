@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import prisma from "@/lib/db";
+import { checkMemberLimitBlock } from "@/lib/billing/limits";
 
 /**
  * GET /api/organizations/[orgId]/members
@@ -44,6 +45,22 @@ export async function GET(
     if (!["OWNER", "ADMIN"].includes(membership.role)) {
       return NextResponse.json(
         { error: "Forbidden: Only OWNER or ADMIN can view team members" },
+        { status: 403 }
+      );
+    }
+
+    // Check member limit block (non-owners may be blocked if org is over limit)
+    const memberBlock = await checkMemberLimitBlock(session.user.id, orgId);
+    if (memberBlock.blocked) {
+      return NextResponse.json(
+        {
+          error: "Team features unavailable",
+          reason: "organization_over_member_limit",
+          message: `Organization has ${memberBlock.status?.currentCount} members but the owner's plan allows ${memberBlock.status?.maxAllowed}. Contact the organization owner to upgrade.`,
+          upgradeRequired: true,
+          memberCount: memberBlock.status?.currentCount,
+          maxAllowed: memberBlock.status?.maxAllowed,
+        },
         { status: 403 }
       );
     }

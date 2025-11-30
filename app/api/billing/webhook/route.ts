@@ -179,6 +179,19 @@ async function handleSubscriptionActive(payload: WebhookPayload) {
     ? new Date((data as Record<string, unknown>).next_billing_date as string)
     : null;
 
+  // Extract trial info from DodoPayments response (native trials)
+  const trialPeriodDays = (data as Record<string, unknown>).trial_period_days as number | undefined;
+  const subscriptionStartedAt = (data as Record<string, unknown>).created_at
+    ? new Date((data as Record<string, unknown>).created_at as string)
+    : now;
+
+  // Calculate trial end date if this subscription has a trial
+  let trialEndsAt: Date | null = null;
+  if (trialPeriodDays && trialPeriodDays > 0) {
+    trialEndsAt = new Date(subscriptionStartedAt);
+    trialEndsAt.setDate(trialEndsAt.getDate() + trialPeriodDays);
+  }
+
   // Update user's subscription status
   await prisma.user.update({
     where: { id: user.id },
@@ -187,11 +200,13 @@ async function handleSubscriptionActive(payload: WebhookPayload) {
       planSeats: seats,
       subscriptionId: subscriptionId || undefined,
       subscriptionStatus: "ACTIVE" as SubscriptionStatus,
-      subscriptionStartedAt: user.subscriptionStartedAt || now, // Only set if not already set
+      subscriptionStartedAt: user.subscriptionStartedAt || subscriptionStartedAt,
       currentPeriodStart: now,
       currentPeriodEnd: nextBillingDate || undefined,
-      trialStartedAt: null,
-      trialEndsAt: null,
+      // Trial tracking (DodoPayments native trials)
+      trialEndsAt: trialEndsAt,
+      // Mark user as having had a trial to prevent abuse
+      ...(trialPeriodDays && trialPeriodDays > 0 && { hasHadTrial: true }),
     },
   });
 
@@ -201,7 +216,11 @@ async function handleSubscriptionActive(payload: WebhookPayload) {
       userId: user.id,
       eventType: "subscription.active",
       dodoSubscriptionId: subscriptionId,
-      metadata: data as object,
+      metadata: {
+        ...data as object,
+        trialPeriodDays: trialPeriodDays || 0,
+        trialEndsAt: trialEndsAt?.toISOString() || null,
+      },
     },
   });
 }
@@ -227,6 +246,7 @@ async function handleSubscriptionRenewed(payload: WebhookPayload) {
     : null;
 
   // Update subscription status
+  // Clear trial end date - subscription has been renewed (trial converted to paid)
   await prisma.user.update({
     where: { id: user.id },
     data: {
@@ -234,6 +254,7 @@ async function handleSubscriptionRenewed(payload: WebhookPayload) {
       cancelAtPeriodEnd: false,
       currentPeriodStart: now,
       currentPeriodEnd: nextBillingDate || undefined,
+      trialEndsAt: null, // Trial is over, user is now a paying customer
     },
   });
 
@@ -331,6 +352,7 @@ async function handleSubscriptionExpired(payload: WebhookPayload) {
       subscriptionStatus: "EXPIRED",
       cancelAtPeriodEnd: false,
       currentPeriodEnd: null,
+      trialEndsAt: null, // Clear trial data on expiration
     },
   });
 
@@ -440,8 +462,7 @@ async function handlePaymentSucceeded(payload: WebhookPayload) {
           subscriptionStartedAt: user.subscriptionStartedAt || now,
           currentPeriodStart: now,
           currentPeriodEnd: oneMonthFromNow,
-          trialStartedAt: null,
-          trialEndsAt: null,
+          trialEndsAt: null, // Clear any trial state on successful payment
         },
       });
     }
