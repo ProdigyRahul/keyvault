@@ -304,14 +304,14 @@ export function SecretsTable({
       </div>
 
       {/* Table */}
-      <div className="rounded-md border">
-        <Table>
+      <div className="rounded-md border overflow-hidden">
+        <Table className="table-fixed w-full">
           <TableHeader>
             <TableRow>
-              <TableHead>Key</TableHead>
+              <TableHead className="w-[180px]">Key</TableHead>
               <TableHead>Value</TableHead>
-              <TableHead>Updated</TableHead>
-              <TableHead className="text-right">Actions</TableHead>
+              <TableHead className="w-[120px] text-right">Updated</TableHead>
+              <TableHead className="w-[100px] text-right">Actions</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -324,14 +324,16 @@ export function SecretsTable({
             ) : (
               filteredSecrets.map((secret) => (
                 <TableRow key={secret.id}>
-                  <TableCell className="font-mono font-medium">
-                    {secret.key}
+                  <TableCell className="font-mono font-medium w-[180px]">
+                    <span className="block truncate" title={secret.key}>
+                      {secret.key}
+                    </span>
                   </TableCell>
                   <TableCell className="font-mono">
                     <div className="flex items-center gap-2">
-                      <div className="flex-1">
+                      <div className="flex-1 min-w-0">
                         {revealedSecrets.has(secret.id) ? (
-                          <span className="select-all">
+                          <span className="block truncate select-all" title={revealedSecrets.get(secret.id)}>
                             {revealedSecrets.get(secret.id)}
                           </span>
                         ) : (
@@ -362,10 +364,10 @@ export function SecretsTable({
                       </Button>
                     </div>
                   </TableCell>
-                  <TableCell className="text-muted-foreground text-sm">
+                  <TableCell className="text-muted-foreground text-sm text-right w-[120px]">
                     {formatDistanceToNow(new Date(secret.updatedAt))} ago
                   </TableCell>
-                  <TableCell className="text-right">
+                  <TableCell className="text-right w-[100px]">
                     <div className="flex items-center justify-end gap-2">
                       <Button
                         variant="ghost"
