@@ -52,6 +52,8 @@ export default function ProjectsPage() {
   );
 
   const currentOrgId = currentOrganization?.id || null;
+  const currentUserRole = currentOrganization?.role || "";
+  const canCreateProject = currentUserRole === "OWNER" || currentUserRole === "ADMIN";
 
   // Fetch projects for current organization
   const {
@@ -223,10 +225,12 @@ export default function ProjectsPage() {
             Manage your projects and secrets
           </p>
         </div>
-        <Button onClick={() => setShowCreateModal(true)}>
-          <Plus className="mr-2 h-4 w-4" />
-          Create project
-        </Button>
+        {canCreateProject && (
+          <Button onClick={() => setShowCreateModal(true)}>
+            <Plus className="mr-2 h-4 w-4" />
+            Create project
+          </Button>
+        )}
       </div>
 
       {/* Projects Tabs */}
@@ -246,13 +250,16 @@ export default function ProjectsPage() {
               <FolderOpen className="h-12 w-12 text-muted-foreground mb-4" />
               <h3 className="text-lg font-semibold mb-2">No projects yet</h3>
               <p className="text-muted-foreground text-center mb-6 max-w-md">
-                Create your first project to start organizing and securing your
-                secrets.
+                {canCreateProject
+                  ? "Create your first project to start organizing and securing your secrets."
+                  : "No projects have been shared with you yet. Ask an admin to add you to a project."}
               </p>
-              <Button onClick={() => setShowCreateModal(true)}>
-                <Plus className="mr-2 h-4 w-4" />
-                Create your first project
-              </Button>
+              {canCreateProject && (
+                <Button onClick={() => setShowCreateModal(true)}>
+                  <Plus className="mr-2 h-4 w-4" />
+                  Create your first project
+                </Button>
+              )}
             </div>
           ) : (
             <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">

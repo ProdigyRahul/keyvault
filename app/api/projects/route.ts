@@ -207,6 +207,14 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    // Only OWNER and ADMIN can create projects
+    if (membership.role !== "OWNER" && membership.role !== "ADMIN") {
+      return NextResponse.json(
+        { error: "Only organization owners and admins can create projects" },
+        { status: 403 }
+      );
+    }
+
     // Check project limit based on plan
     const limitCheck = await canCreateProject(session.user.id);
     if (!limitCheck.allowed) {

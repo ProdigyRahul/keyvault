@@ -230,7 +230,7 @@ export function MembersTable({
                     ) : member.hasKeypair ? (
                       <Badge
                         variant="secondary"
-                        className="bg-gray-500/10 text-gray-700 border-gray-500/20"
+                        className="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20"
                       >
                         Ready
                       </Badge>
