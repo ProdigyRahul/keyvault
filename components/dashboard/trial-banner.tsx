@@ -54,8 +54,8 @@ export function TrialBanner() {
       })
     : null;
 
-  // Critical banner (1 day or less) - non-dismissible
-  if (isCritical && !isDismissed) {
+  // Critical banner (1 day or less) - always shown, non-dismissible
+  if (isCritical) {
     return (
       <div className="bg-red-500/10 border-b border-red-500/20">
         <div className="mx-auto max-w-7xl px-4 py-3 sm:px-6 lg:px-8">

@@ -106,7 +106,8 @@ export function SecretGeneratorPopover({
         }
         e.preventDefault();
         if (generatedValue && !isGenerating) {
-          handleUseValue();
+          onGenerate(generatedValue);
+          setOpen(false);
         }
       }
 
@@ -128,7 +129,7 @@ export function SecretGeneratorPopover({
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [open, generatedValue, isGenerating, regenerate]);
+  }, [open, generatedValue, isGenerating, regenerate, onGenerate]);
 
   // Reset state when closing
   const handleOpenChange = (newOpen: boolean) => {
