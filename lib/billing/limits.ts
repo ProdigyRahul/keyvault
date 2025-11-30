@@ -5,8 +5,8 @@
  */
 
 import prisma from "@/lib/db";
-import type { PlanType, User } from "@/lib/generated/prisma";
-import { getPlanLimits, isTrialActive } from "./plans";
+import type { PlanType } from "@/lib/generated/prisma";
+import { getPlanLimits } from "./plans";
 
 export interface LimitCheckResult {
   allowed: boolean;
@@ -17,22 +17,13 @@ export interface LimitCheckResult {
 }
 
 /**
- * Get the effective plan for a user (handles trial logic)
+ * Get the effective plan for a user.
+ * With DodoPayments native trials, trial users are PRO - no special handling needed.
+ * DodoPayments handles trial expiration by cancelling the subscription.
  */
 export function getEffectivePlan(user: {
   currentPlan: PlanType;
-  trialEndsAt: Date | null;
 }): PlanType {
-  // If user is on trial and trial is active, treat as PRO_TRIAL
-  if (user.currentPlan === "PRO_TRIAL" && isTrialActive(user.trialEndsAt)) {
-    return "PRO_TRIAL";
-  }
-
-  // If trial expired, treat as FREE
-  if (user.currentPlan === "PRO_TRIAL" && !isTrialActive(user.trialEndsAt)) {
-    return "FREE";
-  }
-
   return user.currentPlan;
 }
 
@@ -44,7 +35,7 @@ export async function canCreateOrganization(
 ): Promise<LimitCheckResult> {
   const user = await prisma.user.findUnique({
     where: { id: userId },
-    select: { currentPlan: true, trialEndsAt: true },
+    select: { currentPlan: true },
   });
 
   if (!user) {
@@ -77,7 +68,7 @@ export async function canCreateOrganization(
 export async function canCreateProject(userId: string): Promise<LimitCheckResult> {
   const user = await prisma.user.findUnique({
     where: { id: userId },
-    select: { currentPlan: true, trialEndsAt: true },
+    select: { currentPlan: true },
   });
 
   if (!user) {
@@ -118,7 +109,7 @@ export async function canCreateProject(userId: string): Promise<LimitCheckResult
 export async function canCreateSecret(userId: string): Promise<LimitCheckResult> {
   const user = await prisma.user.findUnique({
     where: { id: userId },
-    select: { currentPlan: true, trialEndsAt: true },
+    select: { currentPlan: true },
   });
 
   if (!user) {
@@ -162,7 +153,7 @@ export async function canInviteMember(
 ): Promise<LimitCheckResult> {
   const user = await prisma.user.findUnique({
     where: { id: userId },
-    select: { currentPlan: true, trialEndsAt: true },
+    select: { currentPlan: true },
   });
 
   if (!user) {
@@ -218,7 +209,7 @@ export async function canInviteMember(
 export async function getUserUsageStats(userId: string) {
   const user = await prisma.user.findUnique({
     where: { id: userId },
-    select: { currentPlan: true, trialEndsAt: true },
+    select: { currentPlan: true },
   });
 
   if (!user) {
@@ -260,4 +251,86 @@ export function getAuditLogRetentionDate(planType: PlanType): Date {
   const cutoffDate = new Date();
   cutoffDate.setDate(cutoffDate.getDate() - retentionDays);
   return cutoffDate;
+}
+
+/**
+ * Member limit status for downgrade blocking
+ */
+export interface MemberLimitStatus {
+  isOverLimit: boolean;
+  currentCount: number;
+  maxAllowed: number;
+  overBy: number;
+}
+
+/**
+ * Check if an organization is over its member limit based on owner's plan.
+ * Used for downgrade blocking - when owner's plan changes, non-owners may lose access.
+ */
+export async function getOrgMemberLimitStatus(
+  organizationId: string
+): Promise<MemberLimitStatus> {
+  const org = await prisma.organization.findUnique({
+    where: { id: organizationId },
+    select: {
+      owner: { select: { currentPlan: true } },
+    },
+  });
+
+  if (!org) {
+    return { isOverLimit: false, currentCount: 0, maxAllowed: 1, overBy: 0 };
+  }
+
+  const effectivePlan = getEffectivePlan(org.owner);
+  const limits = getPlanLimits(effectivePlan);
+
+  const currentMemberCount = await prisma.organizationMember.count({
+    where: { organizationId, deletedAt: null },
+  });
+
+  const isOverLimit = currentMemberCount > limits.maxMembers;
+  const overBy = Math.max(0, currentMemberCount - limits.maxMembers);
+
+  return {
+    isOverLimit,
+    currentCount: currentMemberCount,
+    maxAllowed: limits.maxMembers,
+    overBy,
+  };
+}
+
+/**
+ * Check if a user is blocked from organization access due to member limit.
+ * Owners are NEVER blocked - they need access to fix the situation.
+ *
+ * This is used for downgrade scenarios where a Pro user (with 3 members)
+ * downgrades to Free, and non-owner members should lose access.
+ */
+export async function checkMemberLimitBlock(
+  userId: string,
+  organizationId: string
+): Promise<{ blocked: boolean; status?: MemberLimitStatus; isOwner: boolean }> {
+  const org = await prisma.organization.findUnique({
+    where: { id: organizationId },
+    select: { ownerId: true },
+  });
+
+  if (!org) {
+    return { blocked: false, isOwner: false };
+  }
+
+  const isOwner = org.ownerId === userId;
+
+  // Owners are NEVER blocked - they need access to fix the situation
+  if (isOwner) {
+    return { blocked: false, isOwner: true };
+  }
+
+  const status = await getOrgMemberLimitStatus(organizationId);
+
+  return {
+    blocked: status.isOverLimit,
+    status,
+    isOwner: false,
+  };
 }

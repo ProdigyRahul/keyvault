@@ -66,9 +66,9 @@ model User {
   currentPlan        PlanType           @default(FREE)
   planSeats          Int                @default(1) // Number of seats for team plans
 
-  // Trial tracking
-  trialStartedAt     DateTime? // When trial started
-  trialEndsAt        DateTime? // When trial ends (14 days from start)
+  // Trial tracking (DodoPayments native trials)
+  trialEndsAt        DateTime? // Calculated from subscription start + trial_period_days
+  hasHadTrial        Boolean   @default(false) // Track if user ever had a trial (prevent abuse)
 
   // Subscription tracking
   subscriptionId      String?            @unique // DodoPayments subscription ID
@@ -111,7 +111,6 @@ model User {
 
 enum PlanType {
   FREE
-  PRO_TRIAL
   PRO
   TEAM
   TEAM_PLUS

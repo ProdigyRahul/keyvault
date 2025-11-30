@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import prisma from "@/lib/db";
 import { canAccessProject } from "@/lib/rbac";
+import { checkMemberLimitBlock } from "@/lib/billing/limits";
 
 /**
  * GET /api/projects/[projectId]/vault-key
@@ -28,6 +29,30 @@ export async function GET(
         { error: "Access denied to this project" },
         { status: 403 }
       );
+    }
+
+    // Check member limit block before returning vault key
+    const projectForLimit = await prisma.project.findUnique({
+      where: { id: projectId },
+      select: { organizationId: true },
+    });
+
+    if (projectForLimit) {
+      const memberBlock = await checkMemberLimitBlock(
+        session.user.id,
+        projectForLimit.organizationId
+      );
+      if (memberBlock.blocked) {
+        return NextResponse.json(
+          {
+            error: "Access restricted",
+            reason: "organization_over_member_limit",
+            message: `Organization has ${memberBlock.status?.currentCount} members but the owner's plan allows ${memberBlock.status?.maxAllowed}. Contact the organization owner to upgrade.`,
+            upgradeRequired: true,
+          },
+          { status: 403 }
+        );
+      }
     }
 
     // Try UserProjectKey first (for shared members)

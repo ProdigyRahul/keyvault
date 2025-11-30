@@ -80,7 +80,9 @@ Key models: `User`, `Organization`, `Project`, `Environment`, `Secret`, `UserPro
 
 ### Billing
 
-DodoPayments integration with plan tiers: FREE, PRO_TRIAL, PRO, TEAM, TEAM_PLUS, ENTERPRISE. Plans defined in `lib/billing/plans.ts` with limits in `lib/billing/limits.ts`.
+DodoPayments integration with plan tiers: FREE, PRO, TEAM, TEAM_PLUS, ENTERPRISE. Plans defined in `lib/billing/plans.ts` with limits in `lib/billing/limits.ts`.
+
+**Trials**: DodoPayments native trials (14 days, card required upfront). Trial users are PRO with `trialEndsAt` set. The `hasHadTrial` field prevents abuse.
 
 ### Tech Stack
 

@@ -5,6 +5,13 @@
 import { useQuery } from "@tanstack/react-query";
 import type { PlanType } from "@/lib/generated/prisma";
 
+export interface MemberLimitStatus {
+  isOverLimit: boolean;
+  currentCount: number;
+  maxAllowed: number;
+  overBy: number;
+}
+
 export interface BillingData {
   plan: PlanType;
   limits: {
@@ -32,9 +39,10 @@ export interface BillingData {
   trial: {
     isActive: boolean;
     daysRemaining: number;
-    startsAt: string | null;
     endsAt: string | null;
   };
+  hasHadTrial: boolean;
+  memberLimit?: MemberLimitStatus;
 }
 
 export function useBilling() {
@@ -53,6 +61,7 @@ export function useBilling() {
   const hasTeamPlan = data?.subscription?.hasTeamPlan || false;
   const isFreePlan = plan === "FREE";
   const isOnTrial = data?.trial?.isActive || false;
+  const isOverMemberLimit = data?.memberLimit?.isOverLimit || false;
 
   return {
     data,
@@ -66,5 +75,12 @@ export function useBilling() {
     isOnTrial,
     isPaidPlan: !isFreePlan && !isOnTrial,
     subscriptionStatus: data?.subscription?.status || null,
+    // Trial properties
+    trialDaysRemaining: data?.trial?.daysRemaining || 0,
+    trialEndsAt: data?.trial?.endsAt || null,
+    hasHadTrial: data?.hasHadTrial || false,
+    // Member limit properties
+    isOverMemberLimit,
+    memberLimitStatus: data?.memberLimit || null,
   };
 }

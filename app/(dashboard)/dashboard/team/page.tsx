@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Loader2, UserPlus, Users, Mail, Activity, Shield, FolderLock, ClipboardList, Headphones } from "lucide-react";
+import { Loader2, UserPlus, Users, Mail, Activity, Shield, FolderLock, ClipboardList, Headphones, AlertTriangle } from "lucide-react";
 import { useRouter } from "next/navigation";
 
 import { Button } from "@/components/ui/button";
@@ -29,7 +29,7 @@ export default function TeamPage() {
   const currentUserRole = currentOrganization?.role || "";
 
   // Get billing info for plan-based access control
-  const { hasTeamPlan, plan, isLoading: isLoadingBilling } = useBilling();
+  const { hasTeamPlan, plan, isLoading: isLoadingBilling, isOverMemberLimit, memberLimitStatus } = useBilling();
 
   const { members, isLoading: isLoadingMembers } = useTeamMembers(currentOrgId);
   const { invitations, isLoading: isLoadingInvitations } = useInvitations(currentOrgId);
@@ -98,13 +98,60 @@ export default function TeamPage() {
     );
   }
 
-  // Plan-based access control: Require TEAM or TEAM_PLUS plan for team features
+  // Check if organization is over member limit (downgrade scenario)
+  if (isOverMemberLimit) {
+    return (
+      <div className="flex flex-1 flex-col items-center justify-center min-h-[600px] p-4 md:p-6">
+        <div className="max-w-xl w-full">
+          <Card>
+            <CardHeader className="text-center pb-4">
+              <div className="mx-auto w-14 h-14 rounded-full bg-destructive/10 flex items-center justify-center mb-4">
+                <AlertTriangle className="h-7 w-7 text-destructive" />
+              </div>
+              <CardTitle className="text-2xl">Team Access Restricted</CardTitle>
+              <CardDescription className="text-base">
+                Your organization has more members than your current plan allows
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-6">
+              <Alert variant="destructive">
+                <AlertTitle>Member limit exceeded</AlertTitle>
+                <AlertDescription>
+                  Your organization has {memberLimitStatus?.currentCount} members,
+                  but your {getPlanDisplayName(plan as PlanType)} plan only allows {memberLimitStatus?.maxAllowed}.
+                  Team features are unavailable until this is resolved.
+                </AlertDescription>
+              </Alert>
+
+              <div className="space-y-2 text-sm text-muted-foreground">
+                <p><strong>To restore access:</strong></p>
+                <ul className="list-disc list-inside space-y-1">
+                  <li>Upgrade to a plan that supports more members</li>
+                  <li>Or ask the organization owner to remove members</li>
+                </ul>
+              </div>
+
+              <Button
+                size="lg"
+                className="w-full"
+                onClick={() => router.push("/dashboard/billing")}
+              >
+                View Upgrade Options
+              </Button>
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+    );
+  }
+
+  // Plan-based access control: Require team plan for team features
   if (!hasTeamPlan) {
     const teamFeatures = [
       {
         icon: Users,
         title: "Team Members",
-        description: "Invite 10-25 members",
+        description: "Invite 3-25 members",
       },
       {
         icon: Shield,
@@ -162,7 +209,7 @@ export default function TeamPage() {
               <Alert className="bg-primary/5 border-primary/20">
                 <AlertTitle>Your current plan: {getPlanDisplayName(plan as PlanType)}</AlertTitle>
                 <AlertDescription>
-                  Upgrade to a Team plan to unlock collaboration features and invite your teammates.
+                  Upgrade to Pro or Team to unlock collaboration features and invite your teammates.
                 </AlertDescription>
               </Alert>
 
@@ -172,10 +219,10 @@ export default function TeamPage() {
                   className="w-full"
                   onClick={() => router.push("/dashboard/billing")}
                 >
-                  Upgrade to Team Plan
+                  Start 14-Day Free Trial
                 </Button>
                 <p className="text-xs text-center text-muted-foreground">
-                  Starting at $9/month for up to 10 team members
+                  Then $3/month. Cancel anytime.
                 </p>
               </div>
             </CardContent>
@@ -221,7 +268,17 @@ export default function TeamPage() {
             <Users className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{members.length}</div>
+            <div className="text-2xl font-bold">
+              {members.length}
+              {memberLimitStatus?.maxAllowed && memberLimitStatus.maxAllowed !== Infinity && (
+                <span className="text-base font-normal text-muted-foreground">/{memberLimitStatus.maxAllowed}</span>
+              )}
+            </div>
+            {memberLimitStatus?.maxAllowed && memberLimitStatus.maxAllowed !== Infinity && (
+              <p className="text-xs text-muted-foreground">
+                {members.length >= memberLimitStatus.maxAllowed ? "Limit reached" : "Available seats"}
+              </p>
+            )}
           </CardContent>
         </Card>
 

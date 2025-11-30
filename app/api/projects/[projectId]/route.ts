@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import prisma from "@/lib/db";
 import { canAccessProject, getAccessibleEnvironmentIds, canManageProject } from "@/lib/rbac";
+import { checkMemberLimitBlock } from "@/lib/billing/limits";
 import {
   createAuditLog,
   extractRequestMetadata,
@@ -37,6 +38,30 @@ export async function GET(request: NextRequest, context: RouteContext) {
         { error: "Project not found" },
         { status: 404 }
       );
+    }
+
+    // Get project's organization for member limit check
+    const projectForLimit = await prisma.project.findUnique({
+      where: { id: projectId },
+      select: { organizationId: true },
+    });
+
+    if (projectForLimit) {
+      const memberBlock = await checkMemberLimitBlock(
+        session.user.id,
+        projectForLimit.organizationId
+      );
+      if (memberBlock.blocked) {
+        return NextResponse.json(
+          {
+            error: "Access restricted",
+            reason: "organization_over_member_limit",
+            message: `Organization has ${memberBlock.status?.currentCount} members but the owner's plan allows ${memberBlock.status?.maxAllowed}. Contact the organization owner to upgrade.`,
+            upgradeRequired: true,
+          },
+          { status: 403 }
+        );
+      }
     }
 
     // Get accessible environment IDs for environment filtering
