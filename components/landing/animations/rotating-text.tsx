@@ -16,10 +16,7 @@ import {
   type Target,
   type TargetAndTransition,
 } from "motion/react";
-
-function cn(...classes: (string | undefined | null | boolean)[]): string {
-  return classes.filter(Boolean).join(" ");
-}
+import { cn } from "@/lib/utils";
 
 export interface RotatingTextRef {
   next: () => void;
@@ -114,6 +111,26 @@ const RotatingText = forwardRef<RotatingTextRef, RotatingTextProps>(
       }));
     }, [texts, currentTextIndex, splitBy]);
 
+    // Generate a stable pseudo-random stagger index based on text index
+    // This ensures consistent animation within a text rotation while being
+    // deterministic (same text index = same stagger pattern), which is
+    // actually better for testing and predictability than true random
+    const getSeededRandom = useCallback((seed: number, max: number) => {
+      if (max <= 0) return 0;
+      // Simple hash-based pseudo-random for deterministic "randomness"
+      const hash = ((seed * 1664525 + 1013904223) >>> 0) / 4294967296;
+      return Math.floor(hash * max);
+    }, []);
+
+    const randomStaggerIndex = useMemo(() => {
+      if (staggerFrom !== "random") return 0;
+      const totalChars = elements.reduce(
+        (sum, word) => sum + word.characters.length,
+        0
+      );
+      return getSeededRandom(currentTextIndex, totalChars);
+    }, [staggerFrom, elements, currentTextIndex, getSeededRandom]);
+
     const getStaggerDelay = useCallback(
       (index: number, totalChars: number): number => {
         const total = totalChars;
@@ -125,12 +142,11 @@ const RotatingText = forwardRef<RotatingTextRef, RotatingTextProps>(
           return Math.abs(center - index) * staggerDuration;
         }
         if (staggerFrom === "random") {
-          const randomIndex = Math.floor(Math.random() * total);
-          return Math.abs(randomIndex - index) * staggerDuration;
+          return Math.abs(randomStaggerIndex - index) * staggerDuration;
         }
         return Math.abs((staggerFrom as number) - index) * staggerDuration;
       },
-      [staggerFrom, staggerDuration]
+      [staggerFrom, staggerDuration, randomStaggerIndex]
     );
 
     const handleIndexChange = useCallback(

@@ -34,7 +34,7 @@ export function ScrollToTop() {
       onClick={scrollToTop}
       aria-label="Scroll to top"
       className={cn(
-        "fixed bottom-6 right-6 z-50",
+        "group fixed bottom-6 right-6 z-50",
         "h-12 w-12 rounded-full",
         "bg-primary text-primary-foreground",
         "flex items-center justify-center",

@@ -44,7 +44,12 @@ export function SectionHeading({
         )}
       </h2>
       {description && (
-        <p className="text-lg text-muted-foreground max-w-2xl mx-auto">
+        <p
+          className={cn(
+            "text-lg text-muted-foreground max-w-2xl",
+            align === "center" && "mx-auto"
+          )}
+        >
           {description}
         </p>
       )}

@@ -12,7 +12,7 @@ export const GlowButton = forwardRef<HTMLButtonElement, GlowButtonProps>(
       <Button
         ref={ref}
         className={cn(
-          "relative overflow-hidden transition-all duration-300",
+          "group relative overflow-hidden transition-all duration-300",
           "hover:scale-[1.02] active:scale-[0.98]",
           "shadow-lg shadow-primary/20 hover:shadow-xl hover:shadow-primary/30",
           className
