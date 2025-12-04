@@ -308,7 +308,6 @@ export function CreateSecretModal({
     if (open) {
       const envId = form.getValues("environmentId");
       if (envId) {
-        setIsLoadingKeys(true);
         fetch(
           `/api/secrets?projectId=${projectId}&environmentId=${envId}&keysOnly=true`
         )
@@ -316,8 +315,7 @@ export function CreateSecretModal({
           .then((data) => setExistingKeys(new Set(data.keys)))
           .catch((error) =>
             console.error("Failed to fetch existing keys:", error)
-          )
-          .finally(() => setIsLoadingKeys(false));
+          );
       }
     } else {
       // Clear keys when modal closes
@@ -327,7 +325,6 @@ export function CreateSecretModal({
     // Watch for environment changes while modal is open
     const subscription = form.watch((value, { name }) => {
       if (name === "environmentId" && open && value.environmentId) {
-        setIsLoadingKeys(true);
         fetch(
           `/api/secrets?projectId=${projectId}&environmentId=${value.environmentId}&keysOnly=true`
         )
@@ -335,8 +332,7 @@ export function CreateSecretModal({
           .then((data) => setExistingKeys(new Set(data.keys)))
           .catch((error) =>
             console.error("Failed to fetch existing keys:", error)
-          )
-          .finally(() => setIsLoadingKeys(false));
+          );
       }
     });
 

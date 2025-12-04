@@ -6,6 +6,7 @@
 
 import prisma from "./db";
 import { NextRequest } from "next/server";
+import { Prisma } from "@/lib/generated/prisma";
 
 /**
  * Audit Action Constants
@@ -61,7 +62,7 @@ interface CreateAuditLogParams {
   action: string;
   entityType: string;
   entityId?: string | null;
-  metadata?: Record<string, unknown> | null;
+  metadata?: Prisma.InputJsonValue | null;
   ipAddress?: string | null;
   userAgent?: string | null;
 }

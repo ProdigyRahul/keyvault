@@ -145,7 +145,7 @@ export function exportAuditLogsToCsv(
     createdAt: log.createdAt,
   }));
 
-  const csvContent = auditLogsToCsv(exportLogs, organizationName);
+  const csvContent = auditLogsToCsv(exportLogs);
   const timestamp = new Date().toISOString().split("T")[0]; // YYYY-MM-DD
   const sanitizedOrgName = organizationName.replace(/[^a-z0-9]/gi, "-").toLowerCase();
   const filename = `audit-logs-${sanitizedOrgName}-${timestamp}`;
