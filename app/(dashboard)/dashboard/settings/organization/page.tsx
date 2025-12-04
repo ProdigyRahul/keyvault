@@ -167,7 +167,7 @@ export default function OrganizationSettingsPage() {
                   <strong>What happens when you leave:</strong>
                   <ul className="list-disc list-inside mt-2 space-y-1">
                     <li>Your access to all secrets will be revoked</li>
-                    <li>You'll be removed from all projects and environments</li>
+                    <li>You&apos;ll be removed from all projects and environments</li>
                     <li>Your vault key for this organization will be deleted</li>
                     <li>Secrets you created will remain visible to other members</li>
                     <li>You can be re-invited at any time</li>

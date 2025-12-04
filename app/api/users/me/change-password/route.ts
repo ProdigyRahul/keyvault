@@ -63,7 +63,7 @@ export async function POST(request: NextRequest) {
 
     // Use better-auth's changePassword API
     try {
-      const result = await auth.api.changePassword({
+      await auth.api.changePassword({
         body: {
           currentPassword,
           newPassword,

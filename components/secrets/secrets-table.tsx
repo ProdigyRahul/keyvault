@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useRef, useMemo, useCallback } from "react";
+import React, { useState, useEffect, useRef, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { formatDistanceToNow } from "date-fns";
 import {
@@ -136,8 +136,7 @@ export function SecretsTable({
     staleTime: 5 * 60 * 1000, // 5 minutes - secrets don't change frequently
   });
 
-  const secrets = secretsData?.secrets || [];
-  const projectData = secretsData?.project;
+  const secrets = useMemo(() => secretsData?.secrets ?? [], [secretsData?.secrets]);
 
   // Filter secrets by search query - memoized for performance
   const filteredSecrets = useMemo(

@@ -95,7 +95,7 @@ export async function unwrapOrgVaultKey(
     );
 
     return arrayBufferToBase64(unwrappedBuffer);
-  } catch (error) {
+  } catch {
     throw new Error(
       "Failed to unwrap organization vault key: Invalid personal vault key or tampered data"
     );

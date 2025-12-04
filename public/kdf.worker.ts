@@ -78,7 +78,6 @@ interface KDFUnwrapResponse {
 }
 
 type WorkerMessage = KDFWrapRequest | KDFUnwrapRequest;
-type WorkerResponse = KDFWrapResponse | KDFUnwrapResponse;
 
 // Utility: ArrayBuffer to Base64
 function arrayBufferToBase64(buffer: ArrayBuffer): string {
@@ -271,7 +270,7 @@ async function handleUnwrap(message: KDFUnwrapRequest) {
       type: 'unwrapped',
       vaultKey: arrayBufferToBase64(vaultKeyBuffer),
     } as KDFUnwrapResponse);
-  } catch (error) {
+  } catch {
     // Decryption failure = wrong password or tampered ciphertext
     self.postMessage({
       type: 'unwrapped',

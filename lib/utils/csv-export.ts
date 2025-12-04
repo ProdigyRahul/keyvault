@@ -44,10 +44,7 @@ interface RawAuditLog {
  * @param organizationName - Name of the organization (for filename context)
  * @returns CSV string
  */
-export function auditLogsToCsv(
-  logs: AuditLogExport[],
-  organizationName?: string
-): string {
+export function auditLogsToCsv(logs: AuditLogExport[]): string {
   if (logs.length === 0) {
     return "No audit logs to export";
   }
@@ -148,7 +145,7 @@ export function exportAuditLogsToCsv(
     createdAt: log.createdAt,
   }));
 
-  const csvContent = auditLogsToCsv(exportLogs, organizationName);
+  const csvContent = auditLogsToCsv(exportLogs);
   const timestamp = new Date().toISOString().split("T")[0]; // YYYY-MM-DD
   const sanitizedOrgName = organizationName.replace(/[^a-z0-9]/gi, "-").toLowerCase();
   const filename = `audit-logs-${sanitizedOrgName}-${timestamp}`;

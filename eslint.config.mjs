@@ -12,6 +12,10 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Generated files
+    "lib/generated/**",
+    // Worker bundles
+    "public/*.worker.js",
   ]),
 ]);
 

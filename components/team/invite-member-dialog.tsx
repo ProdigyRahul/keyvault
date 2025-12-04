@@ -83,7 +83,7 @@ export function InviteMemberDialog({
         <DialogHeader>
           <DialogTitle>Invite team member</DialogTitle>
           <DialogDescription>
-            Send an invitation to a new team member. They'll receive an email with instructions
+            Send an invitation to a new team member. They&apos;ll receive an email with instructions
             to join your organization.
           </DialogDescription>
         </DialogHeader>
@@ -105,7 +105,7 @@ export function InviteMemberDialog({
                     />
                   </FormControl>
                   <FormDescription>
-                    The person you're inviting must sign up with this exact email address
+                    The person you&apos;re inviting must sign up with this exact email address
                   </FormDescription>
                   <FormMessage />
                 </FormItem>

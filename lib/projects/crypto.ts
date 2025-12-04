@@ -158,9 +158,9 @@ export async function unwrapUserProjectKey(
 
     return arrayBufferToBase64(unwrappedBuffer);
   } catch (error) {
-    throw new Error(
-      "Failed to unwrap user project key: Invalid personal vault key or tampered data"
-    );
+    // Re-throw the original error to preserve error.name === "OperationError"
+    // This allows the hook to detect decryption failures for shared project keys
+    throw error;
   }
 }
 

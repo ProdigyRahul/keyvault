@@ -82,8 +82,6 @@ export async function POST(request: NextRequest) {
 
     // Handle different event types
     const eventType = payload.type;
-    const customerId = payload.data.customer?.customer_id;
-    const subscriptionId = payload.data.subscription_id;
 
     switch (eventType) {
       case "subscription.active":
@@ -124,7 +122,7 @@ export async function POST(request: NextRequest) {
     }
 
     return NextResponse.json({ received: true });
-  } catch (error) {
+  } catch {
     return NextResponse.json(
       { error: "Webhook processing failed" },
       { status: 500 }

@@ -21,7 +21,6 @@ import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
-  UserPlus,
   UserCheck,
   UserMinus,
   UserCog,
@@ -155,7 +154,10 @@ const ACTION_COLORS: Record<string, string> = {
 };
 
 function getActionMessage(log: AuditLog): string {
-  const metadata = log.metadata as any;
+  const metadata = log.metadata;
+  if (!metadata) {
+    return log.action;
+  }
 
   switch (log.action) {
     // Member events
@@ -222,7 +224,7 @@ function getActionMessage(log: AuditLog): string {
     case "environment.access_revoked":
       return `revoked ${metadata.userName}'s access to "${metadata.environmentName}"`;
     case "environment.bulk_access_granted":
-      return `granted access to ${metadata.environmentNames?.length || 0} environments`;
+      return `granted access to ${(metadata.environmentNames as string[] | undefined)?.length || 0} environments`;
 
     // Organization events
     case "organization.created":

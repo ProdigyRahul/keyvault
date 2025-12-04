@@ -194,7 +194,7 @@ export default function ProjectsPage() {
           <FolderOpen className="h-12 w-12 text-muted-foreground mx-auto" />
           <h3 className="text-lg font-semibold">No Organization Found</h3>
           <p className="text-muted-foreground max-w-md mx-auto">
-            Your account doesn't have an organization. This shouldn't happen after onboarding.
+            Your account doesn&apos;t have an organization. This shouldn&apos;t happen after onboarding.
             Please contact support or try refreshing the page.
           </p>
           <Button onClick={() => window.location.reload()} variant="outline">

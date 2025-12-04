@@ -58,7 +58,6 @@ export function OrganizationSwitcher() {
   }, [organizations.length]); // Refetch when org count changes
 
   const canCreateOrg = orgLimits ? orgLimits.current < orgLimits.max : true;
-  const isAtOrgLimit = orgLimits ? orgLimits.current >= orgLimits.max : false;
 
   if (isLoading) {
     return (

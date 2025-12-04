@@ -13,7 +13,7 @@ import { webcrypto } from "node:crypto";
 
 // Polyfill crypto for Node.js
 if (!globalThis.crypto) {
-  // @ts-ignore
+  // @ts-expect-error Node.js crypto polyfill
   globalThis.crypto = webcrypto;
 }
 
@@ -195,7 +195,7 @@ async function runCryptoFlowTest() {
     // All tests passed
     process.exit(0);
 
-  } catch (error) {
+  } catch {
     process.exit(1);
   }
 }

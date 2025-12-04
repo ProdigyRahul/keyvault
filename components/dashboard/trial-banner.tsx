@@ -25,7 +25,11 @@ export function TrialBanner() {
   // Check sessionStorage on mount
   useEffect(() => {
     const dismissed = sessionStorage.getItem(TRIAL_BANNER_DISMISSED_KEY);
-    setIsDismissed(dismissed === "true");
+    // Defer state update to avoid setState during render cascade
+    const frame = requestAnimationFrame(() => {
+      setIsDismissed(dismissed === "true");
+    });
+    return () => cancelAnimationFrame(frame);
   }, []);
 
   const handleDismiss = () => {
