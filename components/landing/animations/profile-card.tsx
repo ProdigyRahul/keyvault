@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useRef, useEffect, useState } from "react";
+import Image from "next/image";
 import { gsap } from "gsap";
 
 interface ProfileCardProps {
@@ -99,9 +100,12 @@ const ProfileCard: React.FC<ProfileCardProps> = ({
         <div className="flex justify-center mb-4">
           <div className="relative">
             <div className="absolute -inset-1 bg-primary/30 rounded-full blur-md" />
-            <img
+            <Image
               src={avatarUrl}
               alt={name}
+              width={96}
+              height={96}
+              unoptimized
               className="relative h-24 w-24 rounded-full object-cover border-2 border-primary/30"
             />
             {status && (
