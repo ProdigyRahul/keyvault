@@ -144,7 +144,7 @@ export default function VerifyInvitePage() {
             <CheckCircle2 className="h-16 w-16 text-green-500 mx-auto mb-4" />
             <CardTitle>Invitation accepted!</CardTitle>
             <CardDescription>
-              You've successfully joined the organization. Redirecting...
+              You&apos;ve successfully joined the organization. Redirecting...
             </CardDescription>
           </CardHeader>
         </Card>
@@ -182,9 +182,9 @@ export default function VerifyInvitePage() {
       <Card className="w-full max-w-md">
         <CardHeader className="text-center">
           <Mail className="h-12 w-12 text-primary mx-auto mb-4" />
-          <CardTitle>You've been invited!</CardTitle>
+          <CardTitle>You&apos;ve been invited!</CardTitle>
           <CardDescription>
-            You've been invited to join <strong>{inviteDetails?.organizationName}</strong>
+            You&apos;ve been invited to join <strong>{inviteDetails?.organizationName}</strong>
           </CardDescription>
         </CardHeader>
 

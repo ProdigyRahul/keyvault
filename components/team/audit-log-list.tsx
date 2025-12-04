@@ -21,7 +21,6 @@ import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
-  UserPlus,
   UserCheck,
   UserMinus,
   UserCog,
@@ -155,7 +154,7 @@ const ACTION_COLORS: Record<string, string> = {
 };
 
 function getActionMessage(log: AuditLog): string {
-  const metadata = log.metadata as any;
+  const metadata = log.metadata as Record<string, unknown> | null;
 
   switch (log.action) {
     // Member events

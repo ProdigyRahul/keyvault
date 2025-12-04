@@ -61,7 +61,7 @@ interface CreateAuditLogParams {
   action: string;
   entityType: string;
   entityId?: string | null;
-  metadata?: Record<string, any> | null;
+  metadata?: Record<string, unknown> | null;
   ipAddress?: string | null;
   userAgent?: string | null;
 }

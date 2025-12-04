@@ -6,10 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
-export interface PasswordInputProps
-  extends Omit<React.ComponentProps<typeof Input>, "type"> {
-  // Omit type since we control it internally
-}
+export type PasswordInputProps = Omit<React.ComponentProps<typeof Input>, "type">;
 
 const PasswordInput = forwardRef<HTMLInputElement, PasswordInputProps>(
   ({ className, ...props }, ref) => {

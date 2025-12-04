@@ -80,7 +80,7 @@ function EmailCodeContent() {
     setLoading(true);
 
     try {
-      const { data, error: verifyError } = await authClient.signIn.emailOtp({
+      const { error: verifyError } = await authClient.signIn.emailOtp({
         email,
         otp,
       });

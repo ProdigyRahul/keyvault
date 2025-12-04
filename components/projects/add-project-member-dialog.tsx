@@ -176,7 +176,7 @@ export function AddProjectMemberDialog({
                     : "Member added with no environment access";
                 toast.success(message);
               }
-            } catch (error) {
+            } catch {
               toast.error("Member added but environment access failed");
             }
 

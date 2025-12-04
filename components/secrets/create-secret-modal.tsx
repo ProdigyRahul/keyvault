@@ -13,8 +13,6 @@ import {
   Eye,
   EyeOff,
   AlertCircle,
-  CheckCircle,
-  AlertTriangle,
   Crown,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -90,8 +88,7 @@ export function CreateSecretModal({
 }: CreateSecretModalProps) {
   const queryClient = useQueryClient();
   const router = useRouter();
-  const { data: projectVaultKey, isLoading: isLoadingVaultKey } =
-    useProjectVaultKey(projectId);
+  const { data: projectVaultKey } = useProjectVaultKey(projectId);
 
   const [isProcessing, setIsProcessing] = useState(false);
   const [secretRows, setSecretRows] = useState<SecretRow[]>([
@@ -99,7 +96,6 @@ export function CreateSecretModal({
   ]);
   const [visibleValues, setVisibleValues] = useState<Set<string>>(new Set());
   const [existingKeys, setExistingKeys] = useState<Set<string>>(new Set());
-  const [isLoadingKeys, setIsLoadingKeys] = useState(false);
   const [lastAddedRowId, setLastAddedRowId] = useState<string | null>(null);
   const [upgradeRequired, setUpgradeRequired] = useState(false);
   const [limitError, setLimitError] = useState<string | null>(null);
@@ -431,8 +427,7 @@ export function CreateSecretModal({
 
   const handlePaste = (
     event: React.ClipboardEvent<HTMLInputElement>,
-    currentRowId: string,
-    field: "key" | "value"
+    currentRowId: string
   ) => {
     const pastedText = event.clipboardData.getData("text");
 
@@ -482,7 +477,7 @@ export function CreateSecretModal({
             }` + (invalidCount > 0 ? ` (${invalidCount} invalid skipped)` : "");
           toast.success(message);
         }
-      } catch (error) {
+      } catch {
         // If parsing fails, try to handle as single KEY=value
         if (pastedText.includes("=")) {
           const [key, ...valueParts] = pastedText.split("=");
@@ -643,7 +638,7 @@ export function CreateSecretModal({
                           onChange={(e) =>
                             updateRow(row.id, "key", e.target.value)
                           }
-                          onPaste={(e) => handlePaste(e, row.id, "key")}
+                          onPaste={(e) => handlePaste(e, row.id)}
                           onKeyDown={(e) => handleKeyDown(e, row.id)}
                           className={cn(
                             "font-mono",
@@ -682,7 +677,7 @@ export function CreateSecretModal({
                             onChange={(e) =>
                               updateRow(row.id, "value", e.target.value)
                             }
-                            onPaste={(e) => handlePaste(e, row.id, "value")}
+                            onPaste={(e) => handlePaste(e, row.id)}
                             onKeyDown={(e) => handleValueBackspace(e, row.id)}
                             className="font-mono pr-8"
                             type={visibleValues.has(row.id) ? "text" : "password"}

@@ -23,7 +23,7 @@ export async function POST(request: NextRequest) {
     }
 
     const body = await request.json();
-    const { productSlug, billingCycle = "monthly" } = body as {
+    const { productSlug } = body as {
       productSlug: string;
       billingCycle?: "monthly" | "yearly";
     };

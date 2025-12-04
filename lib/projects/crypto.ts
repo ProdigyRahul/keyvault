@@ -157,7 +157,7 @@ export async function unwrapUserProjectKey(
     );
 
     return arrayBufferToBase64(unwrappedBuffer);
-  } catch (error) {
+  } catch {
     throw new Error(
       "Failed to unwrap user project key: Invalid personal vault key or tampered data"
     );

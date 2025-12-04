@@ -44,10 +44,7 @@ interface RawAuditLog {
  * @param organizationName - Name of the organization (for filename context)
  * @returns CSV string
  */
-export function auditLogsToCsv(
-  logs: AuditLogExport[],
-  organizationName?: string
-): string {
+export function auditLogsToCsv(logs: AuditLogExport[]): string {
   if (logs.length === 0) {
     return "No audit logs to export";
   }

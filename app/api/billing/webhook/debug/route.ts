@@ -9,7 +9,7 @@
  * NOTE: Only accessible to authenticated admin users or in development mode.
  */
 
-import { NextRequest, NextResponse } from "next/server";
+import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { headers } from "next/headers";
 import {
@@ -19,7 +19,7 @@ import {
   validateBillingConfig,
 } from "@/lib/billing/dodo-client";
 
-export async function GET(request: NextRequest) {
+export async function GET() {
   // Only allow in development or for authenticated users
   const isDev = process.env.NODE_ENV !== "production";
   const debugEnabled = process.env.DEBUG_WEBHOOKS === "true";

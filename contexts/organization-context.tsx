@@ -6,12 +6,12 @@ import {
   useState,
   useEffect,
   useCallback,
+  useMemo,
   ReactNode,
 } from "react";
 import { useSession } from "@/lib/auth-client";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter, usePathname } from "next/navigation";
-import { isVaultUnlocked } from "@/lib/vault/session";
 import { toast } from "sonner";
 import { useOrgVaultKeySync, syncOrgVaultKey } from "@/hooks/use-org-vault-key-sync";
 
@@ -59,7 +59,7 @@ export function OrganizationProvider({ children }: { children: ReactNode }) {
     },
   });
 
-  const organizations = data?.organizations || [];
+  const organizations = useMemo(() => data?.organizations ?? [], [data?.organizations]);
   const currentOrganization =
     organizations.find((org) => org.id === currentOrgId) || organizations[0] || null;
 

@@ -94,7 +94,7 @@ function clearVaultCookie(): void {
     const isSecure = window.location.protocol === 'https:';
     const secureFlag = isSecure ? '; Secure' : '';
     document.cookie = `${VAULT_COOKIE_NAME}=; max-age=0; path=/${secureFlag}; SameSite=Strict`;
-  } catch (e) {
+  } catch {
     // Ignore errors when clearing
   }
 }

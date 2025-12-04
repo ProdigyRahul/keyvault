@@ -132,7 +132,7 @@ export const PLANS: PlanConfig[] = [
   {
     id: "TEAM_PLUS",
     name: "Team+",
-    description: "For growing teams up to 25 members",
+    description: "For teams up to 25 members",
     monthlyPrice: 1900, // $19.00
     yearlyPrice: 14900, // $149.00 (~35% off)
     limits: PLAN_LIMITS.TEAM_PLUS,

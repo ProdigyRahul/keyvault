@@ -456,8 +456,8 @@ PBKDF2 mainly
 
 new featuress:
 
-1. genearte secret value
-2. free trial for 14 days only after next month subscription
+1. genearte secret value (done)
+2. free trial for 14 days only after next month subscription (done)
 3. getting started guide on dashboard
    setup your first project
    setup you first secret

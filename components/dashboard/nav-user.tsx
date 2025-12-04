@@ -63,7 +63,6 @@ export function NavUser() {
 
   const user = session.user;
   const isFreePlan = currentPlan === "FREE";
-  const isPaidPlan = ["PRO", "TEAM", "TEAM_PLUS", "ENTERPRISE"].includes(currentPlan);
   const initials = user.name
     ? user.name
         .split(" ")

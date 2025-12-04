@@ -112,7 +112,7 @@ export async function decryptSecret(
     );
 
     return dec.decode(decryptedBuffer);
-  } catch (error) {
+  } catch {
     throw new Error(
       "Decryption failed: Invalid key or tampered ciphertext. The secret may have been moved to a different context."
     );

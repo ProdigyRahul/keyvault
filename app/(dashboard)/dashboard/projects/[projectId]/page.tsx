@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useMemo } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { Loader2, Plus, Upload, RefreshCw, ArrowLeft } from "lucide-react";
@@ -96,7 +96,7 @@ export default function ProjectDetailPage() {
       const res = await fetch(`/api/projects/${projectId}`);
       if (!res.ok) {
         const errorData = await res.json().catch(() => ({}));
-        const error: any = new Error(errorData.error || "Failed to fetch project");
+        const error = new Error(errorData.error || "Failed to fetch project") as Error & { status?: number };
         error.status = res.status; // Attach HTTP status to error
         throw error;
       }
@@ -114,7 +114,9 @@ export default function ProjectDetailPage() {
 
   // Use ref to avoid re-running effect when mutation object identity changes
   const completeShareRef = useRef(completeShare);
-  completeShareRef.current = completeShare;
+  useEffect(() => {
+    completeShareRef.current = completeShare;
+  });
 
   // Auto-complete pending key shares
   useEffect(() => {
@@ -170,7 +172,7 @@ export default function ProjectDetailPage() {
     hasEverMatched.current = false;
   }, [projectId]);
 
-  const environments = project?.environments || [];
+  const environments = useMemo(() => project?.environments ?? [], [project?.environments]);
 
   // Check if current user can manage environment access
   const orgRole = currentOrganization?.role;
@@ -195,7 +197,7 @@ export default function ProjectDetailPage() {
 
       return res.json();
     },
-    onSuccess: (_, secretId) => {
+    onSuccess: () => {
       // Invalidate secrets query
       queryClient.invalidateQueries({
         queryKey: ["secrets", projectId],
@@ -212,7 +214,11 @@ export default function ProjectDetailPage() {
   // Set default environment when project loads
   useEffect(() => {
     if (project && !selectedEnvId && environments.length > 0) {
-      setSelectedEnvId(environments[0].id);
+      // Defer state update to avoid setState during render cascade
+      const frame = requestAnimationFrame(() => {
+        setSelectedEnvId(environments[0].id);
+      });
+      return () => cancelAnimationFrame(frame);
     }
   }, [project, selectedEnvId, environments]);
 
@@ -247,7 +253,7 @@ export default function ProjectDetailPage() {
 
   // Handle error state
   if (isError) {
-    const errorStatus = (error as any)?.status;
+    const errorStatus = (error as Error & { status?: number })?.status;
     const is404 = errorStatus === 404;
 
     return (

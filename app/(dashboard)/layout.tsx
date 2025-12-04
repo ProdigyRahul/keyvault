@@ -61,7 +61,7 @@ export default function DashboardLayout({
           }
 
           setOnboardingChecked(true);
-        } catch (error) {
+        } catch {
           // Treat network error as incomplete onboarding
           setHasCompletedOnboarding(false);
           setOnboardingChecked(true);

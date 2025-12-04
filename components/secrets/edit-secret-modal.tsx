@@ -153,7 +153,7 @@ export function EditSecretModal({
 
       return res.json();
     },
-    onSuccess: (_, variables) => {
+    onSuccess: () => {
       // Invalidate queries for both old and new environments
       queryClient.invalidateQueries({
         queryKey: ["secrets", projectId],

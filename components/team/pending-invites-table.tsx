@@ -70,7 +70,7 @@ export function PendingInvitesTable({
         <Mail className="h-12 w-12 text-muted-foreground mb-4" />
         <h3 className="text-lg font-semibold mb-2">No pending invitations</h3>
         <p className="text-muted-foreground text-center max-w-md">
-          All invitations have been accepted or cancelled. Use the "Invite Team Member"
+          All invitations have been accepted or cancelled. Use the &quot;Invite Team Member&quot;
           button to send new invitations.
         </p>
       </div>

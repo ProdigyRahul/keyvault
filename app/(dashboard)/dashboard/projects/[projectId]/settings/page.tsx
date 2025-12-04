@@ -50,7 +50,6 @@ import {
 } from "@/components/ui/dialog";
 import {
   AlertDialog,
-  AlertDialogAction,
   AlertDialogCancel,
   AlertDialogContent,
   AlertDialogDescription,
@@ -137,7 +136,9 @@ export default function ProjectSettingsPage({
 
   // Use ref to avoid re-running effect when mutation object identity changes
   const completeShareRef = useRef(completeShare);
-  completeShareRef.current = completeShare;
+  useEffect(() => {
+    completeShareRef.current = completeShare;
+  });
 
   // Auto-complete pending key shares
   useEffect(() => {
@@ -173,9 +174,9 @@ export default function ProjectSettingsPage({
       const res = await fetch(`/api/projects/${projectId}`);
       if (!res.ok) {
         const errorData = await res.json().catch(() => ({}));
-        const error: any = new Error(
+        const error = new Error(
           errorData.error || "Failed to fetch project"
-        );
+        ) as Error & { status?: number };
         error.status = res.status; // Attach HTTP status to error
         throw error;
       }
@@ -274,7 +275,7 @@ export default function ProjectSettingsPage({
       }
       return res.json();
     },
-    onSuccess: (data) => {
+    onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["project", projectId] });
       queryClient.invalidateQueries({ queryKey: ["projects"] });
       toast.success("Project updated successfully");
@@ -349,7 +350,7 @@ export default function ProjectSettingsPage({
 
   // Handle error state
   if (isProjectError) {
-    const errorStatus = (projectError as any)?.status;
+    const errorStatus = (projectError as Error & { status?: number })?.status;
     const is404 = errorStatus === 404;
 
     return (
@@ -431,7 +432,7 @@ export default function ProjectSettingsPage({
 
     if (!result.success) {
       const errors: { name?: string; description?: string } = {};
-      result.error.issues.forEach((err: any) => {
+      result.error.issues.forEach((err: { path: (string | number)[]; message: string }) => {
         if (err.path[0] === "name") errors.name = err.message;
         if (err.path[0] === "description") errors.description = err.message;
       });
