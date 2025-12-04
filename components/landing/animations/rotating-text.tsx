@@ -84,7 +84,11 @@ const RotatingText = forwardRef<RotatingTextRef, RotatingTextProps>(
     };
 
     const elements = useMemo(() => {
-      const currentText: string = texts[currentTextIndex];
+      // Guard against empty texts array
+      if (!texts || texts.length === 0) {
+        return [];
+      }
+      const currentText: string = texts[currentTextIndex] ?? "";
       if (splitBy === "characters") {
         const words = currentText.split(" ");
         return words.map((word, i) => ({
@@ -111,6 +115,12 @@ const RotatingText = forwardRef<RotatingTextRef, RotatingTextProps>(
       }));
     }, [texts, currentTextIndex, splitBy]);
 
+    // Memoize total character count to avoid O(n²) recalculation in render loop
+    const totalChars = useMemo(
+      () => elements.reduce((sum, word) => sum + word.characters.length, 0),
+      [elements]
+    );
+
     // Generate a stable pseudo-random stagger index based on text index
     // This ensures consistent animation within a text rotation while being
     // deterministic (same text index = same stagger pattern), which is
@@ -124,12 +134,8 @@ const RotatingText = forwardRef<RotatingTextRef, RotatingTextProps>(
 
     const randomStaggerIndex = useMemo(() => {
       if (staggerFrom !== "random") return 0;
-      const totalChars = elements.reduce(
-        (sum, word) => sum + word.characters.length,
-        0
-      );
       return getSeededRandom(currentTextIndex, totalChars);
-    }, [staggerFrom, elements, currentTextIndex, getSeededRandom]);
+    }, [staggerFrom, totalChars, currentTextIndex, getSeededRandom]);
 
     const getStaggerDelay = useCallback(
       (index: number, totalChars: number): number => {
@@ -214,6 +220,11 @@ const RotatingText = forwardRef<RotatingTextRef, RotatingTextProps>(
       return () => clearInterval(intervalId);
     }, [next, rotationInterval, auto]);
 
+    // Early return for empty texts array (after all hooks)
+    if (!texts || texts.length === 0) {
+      return null;
+    }
+
     return (
       <motion.span
         className={cn(
@@ -258,10 +269,7 @@ const RotatingText = forwardRef<RotatingTextRef, RotatingTextProps>(
                         ...transition,
                         delay: getStaggerDelay(
                           previousCharsCount + charIndex,
-                          array.reduce(
-                            (sum, word) => sum + word.characters.length,
-                            0
-                          )
+                          totalChars
                         ),
                       }}
                       className={cn("inline-block", elementLevelClassName)}
