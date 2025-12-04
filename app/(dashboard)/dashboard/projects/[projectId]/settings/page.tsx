@@ -432,7 +432,7 @@ export default function ProjectSettingsPage({
 
     if (!result.success) {
       const errors: { name?: string; description?: string } = {};
-      result.error.issues.forEach((err: { path: (string | number)[]; message: string }) => {
+      result.error.issues.forEach((err) => {
         if (err.path[0] === "name") errors.name = err.message;
         if (err.path[0] === "description") errors.description = err.message;
       });
