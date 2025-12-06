@@ -3,9 +3,11 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Plus, Loader2, FolderOpen } from "lucide-react";
+import { Plus, Loader2, FolderOpen, Crown } from "lucide-react";
+import Link from "next/link";
 
 import { Button } from "@/components/ui/button";
+import { useBilling } from "@/hooks/use-billing";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   AlertDialog,
@@ -54,6 +56,12 @@ export default function ProjectsPage() {
   const currentOrgId = currentOrganization?.id || null;
   const currentUserRole = currentOrganization?.role || "";
   const canCreateProject = currentUserRole === "OWNER" || currentUserRole === "ADMIN";
+
+  // Fetch billing data to check plan limits
+  const { data: billingData } = useBilling();
+  const projectLimit = billingData?.limits?.maxProjects ?? Infinity;
+  const currentProjectCount = billingData?.usage?.projects?.current ?? 0;
+  const isAtProjectLimit = projectLimit !== Infinity && currentProjectCount >= projectLimit;
 
   // Fetch projects for current organization
   const {
@@ -226,10 +234,19 @@ export default function ProjectsPage() {
           </p>
         </div>
         {canCreateProject && (
-          <Button onClick={() => setShowCreateModal(true)}>
-            <Plus className="mr-2 h-4 w-4" />
-            Create project
-          </Button>
+          isAtProjectLimit ? (
+            <Button variant="outline" asChild>
+              <Link href="/dashboard/billing">
+                <Crown className="mr-2 h-4 w-4" />
+                Upgrade to create more
+              </Link>
+            </Button>
+          ) : (
+            <Button onClick={() => setShowCreateModal(true)}>
+              <Plus className="mr-2 h-4 w-4" />
+              Create project
+            </Button>
+          )
         )}
       </div>
 
@@ -255,10 +272,19 @@ export default function ProjectsPage() {
                   : "No projects have been shared with you yet. Ask an admin to add you to a project."}
               </p>
               {canCreateProject && (
-                <Button onClick={() => setShowCreateModal(true)}>
-                  <Plus className="mr-2 h-4 w-4" />
-                  Create your first project
-                </Button>
+                isAtProjectLimit ? (
+                  <Button variant="outline" asChild>
+                    <Link href="/dashboard/billing">
+                      <Crown className="mr-2 h-4 w-4" />
+                      Upgrade to create projects
+                    </Link>
+                  </Button>
+                ) : (
+                  <Button onClick={() => setShowCreateModal(true)}>
+                    <Plus className="mr-2 h-4 w-4" />
+                    Create your first project
+                  </Button>
+                )
               )}
             </div>
           ) : (

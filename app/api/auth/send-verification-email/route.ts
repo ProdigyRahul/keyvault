@@ -3,6 +3,7 @@ import * as Sentry from "@sentry/nextjs";
 import { sendEmail } from "@/lib/email";
 import { getEmailTemplate } from "@/lib/email-templates";
 import prisma from "@/lib/db";
+import { checkRateLimit } from "@/lib/rate-limit";
 
 export async function POST(request: Request) {
   try {
@@ -13,6 +14,16 @@ export async function POST(request: Request) {
       return Response.json(
         { error: "Email is required" },
         { status: 400 }
+      );
+    }
+
+    // Rate limit: 5 requests per hour per email to prevent enumeration attacks
+    const rateLimitKey = `verify-email:${email.toLowerCase()}`;
+    const rateLimitOk = await checkRateLimit(rateLimitKey, 5, 3600);
+    if (!rateLimitOk) {
+      return Response.json(
+        { error: "Too many requests. Please try again later." },
+        { status: 429 }
       );
     }
 

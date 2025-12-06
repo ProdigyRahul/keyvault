@@ -16,12 +16,16 @@ export function generateInviteToken(): string {
 
 /**
  * Generate a 6-digit invitation code (for hybrid invite approach)
+ * Uses crypto.getRandomValues for cryptographically secure randomness
  * Range: 100000-999999
- * 
+ *
  * @returns 6-digit string (e.g., "123456")
  */
 export function generateInviteCode(): string {
-  const code = Math.floor(100000 + Math.random() * 900000);
+  const bytes = crypto.getRandomValues(new Uint8Array(4));
+  const num = new DataView(bytes.buffer).getUint32(0);
+  // Map to range 100000-999999 (900000 possible values)
+  const code = 100000 + (num % 900000);
   return code.toString();
 }
 

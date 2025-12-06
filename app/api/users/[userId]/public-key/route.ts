@@ -6,6 +6,9 @@ import prisma from "@/lib/db";
  * GET /api/users/[userId]/public-key
  * Fetch a user's RSA public key for key wrapping
  * Used when adding members to projects
+ *
+ * Security: Only allows fetching public keys for users who share
+ * at least one organization with the requester (or self)
  */
 export async function GET(
   req: NextRequest,
@@ -27,6 +30,33 @@ export async function GET(
         { error: "User ID is required" },
         { status: 400 }
       );
+    }
+
+    // Allow fetching own public key
+    if (userId !== session.user.id) {
+      // Check if requester shares at least one organization with target user
+      const sharedOrg = await prisma.organizationMember.findFirst({
+        where: {
+          userId: userId,
+          deletedAt: null,
+          organization: {
+            members: {
+              some: {
+                userId: session.user.id,
+                deletedAt: null,
+              },
+            },
+          },
+        },
+        select: { id: true },
+      });
+
+      if (!sharedOrg) {
+        return NextResponse.json(
+          { error: "Access denied" },
+          { status: 403 }
+        );
+      }
     }
 
     // Fetch user's RSA public key from UserKeyPair table

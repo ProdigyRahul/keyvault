@@ -66,6 +66,7 @@ export default function BillingPage() {
   );
   const [isCheckingOut, setIsCheckingOut] = useState<string | null>(null);
   const [isOpeningPortal, setIsOpeningPortal] = useState(false);
+  const [isSyncing, setIsSyncing] = useState(false);
 
   const fetchUsage = async () => {
     try {
@@ -81,14 +82,45 @@ export default function BillingPage() {
     }
   };
 
+  // Sync subscription status from DodoPayments API
+  // Useful for local dev (no webhooks) and as fallback
+  const syncSubscription = async (showToast = true) => {
+    setIsSyncing(true);
+    try {
+      const response = await fetch("/api/billing/sync", { method: "POST" });
+      const data = await response.json();
+
+      if (response.ok && data.synced) {
+        if (showToast) {
+          toast.success("Welcome to your new plan!", {
+            description: `Your subscription has been activated. Plan: ${data.plan}`,
+          });
+        }
+        // Refresh usage data to reflect new plan
+        await fetchUsage();
+        return true;
+      } else if (showToast && data.message) {
+        toast.info(data.message);
+      }
+      return false;
+    } catch (error) {
+      console.error("Failed to sync subscription:", error);
+      if (showToast) {
+        toast.error("Failed to sync subscription");
+      }
+      return false;
+    } finally {
+      setIsSyncing(false);
+    }
+  };
+
   useEffect(() => {
     if (searchParams.get("success") === "true") {
-      toast.success("Welcome to your new plan!", {
-        description: "Your subscription has been activated.",
-      });
       window.history.replaceState({}, "", "/dashboard/billing");
-      fetchUsage();
+      // Sync subscription from DodoPayments API (works without webhooks)
+      syncSubscription(true);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchParams]);
 
   useEffect(() => {

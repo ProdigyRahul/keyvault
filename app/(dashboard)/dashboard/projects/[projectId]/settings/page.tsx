@@ -15,7 +15,7 @@ import {
   Package,
   Pencil,
 } from "lucide-react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useSession } from "@/lib/auth-client";
 import { toast } from "sonner";
 import { z } from "zod";
@@ -98,10 +98,14 @@ export default function ProjectSettingsPage({
 }) {
   const { projectId } = use(params);
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { data: session } = useSession();
   const { currentOrganization, switchOrganization, isSwitchingOrg } = useOrganization();
   const queryClient = useQueryClient();
   const { setBreadcrumb } = useBreadcrumb();
+
+  // Get initial tab from URL query parameter
+  const initialTab = searchParams.get("tab") === "members" ? "members" : "general";
 
   // State for edit dialog
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
@@ -497,7 +501,7 @@ export default function ProjectSettingsPage({
       </div>
 
       {/* Settings Tabs */}
-      <Tabs defaultValue="general" className="w-full">
+      <Tabs defaultValue={initialTab} className="w-full">
         <TabsList>
           <TabsTrigger value="general">
             <Settings className="mr-2 h-4 w-4" />

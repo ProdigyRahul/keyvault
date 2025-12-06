@@ -145,6 +145,106 @@ export async function canCreateSecret(userId: string): Promise<LimitCheckResult>
 }
 
 /**
+ * Atomically check limit and create a secret in a single transaction.
+ * Prevents race conditions where two concurrent requests could both pass the limit check.
+ */
+export async function createSecretWithLimitCheck(
+  userId: string,
+  secretData: {
+    id: string;
+    key: string;
+    encryptedValue: string;
+    encryptedValueIV: string;
+    projectId: string;
+    environmentId: string;
+  }
+): Promise<{
+  success: boolean;
+  secret?: {
+    id: string;
+    key: string;
+    encryptedValue: string;
+    encryptedValueIV: string;
+    projectId: string;
+    environmentId: string;
+    createdById: string;
+    createdAt: Date;
+    updatedAt: Date;
+  };
+  error?: string;
+  limitCheck?: LimitCheckResult;
+}> {
+  return prisma.$transaction(async (tx) => {
+    // Get user's plan
+    const user = await tx.user.findUnique({
+      where: { id: userId },
+      select: { currentPlan: true },
+    });
+
+    if (!user) {
+      return { success: false, error: "User not found" };
+    }
+
+    const effectivePlan = getEffectivePlan(user);
+    const limits = getPlanLimits(effectivePlan);
+
+    // Check limit (skip if unlimited)
+    if (limits.maxSecrets !== Infinity) {
+      const currentSecretCount = await tx.secret.count({
+        where: { createdById: userId },
+      });
+
+      if (currentSecretCount >= limits.maxSecrets) {
+        return {
+          success: false,
+          error: "Secret limit reached",
+          limitCheck: {
+            allowed: false,
+            reason: `Your ${effectivePlan} plan allows up to ${limits.maxSecrets} secret(s). Upgrade to create more.`,
+            currentCount: currentSecretCount,
+            maxAllowed: limits.maxSecrets,
+            upgradeRequired: true,
+          },
+        };
+      }
+    }
+
+    // Check for duplicate key
+    const existingSecret = await tx.secret.findUnique({
+      where: {
+        projectId_environmentId_key: {
+          projectId: secretData.projectId,
+          environmentId: secretData.environmentId,
+          key: secretData.key,
+        },
+      },
+    });
+
+    if (existingSecret) {
+      return {
+        success: false,
+        error: `Secret ${secretData.key} already exists in this environment`,
+      };
+    }
+
+    // Create the secret
+    const secret = await tx.secret.create({
+      data: {
+        id: secretData.id,
+        key: secretData.key,
+        encryptedValue: secretData.encryptedValue,
+        encryptedValueIV: secretData.encryptedValueIV,
+        projectId: secretData.projectId,
+        environmentId: secretData.environmentId,
+        createdById: userId,
+      },
+    });
+
+    return { success: true, secret };
+  });
+}
+
+/**
  * Check if user can invite a new member to an organization
  */
 export async function canInviteMember(

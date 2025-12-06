@@ -237,6 +237,18 @@ async function handleSubscriptionRenewed(payload: WebhookPayload) {
     return;
   }
 
+  // Idempotency check: skip if we already processed this renewal
+  const existingEvent = await prisma.billingEvent.findFirst({
+    where: {
+      userId: user.id,
+      eventType: "subscription.renewed",
+      dodoSubscriptionId: subscriptionId,
+    },
+  });
+  if (existingEvent) {
+    return;
+  }
+
   // Calculate new billing period
   const now = new Date();
   const nextBillingDate = (data as Record<string, unknown>).next_billing_date
@@ -279,6 +291,18 @@ async function handleSubscriptionOnHold(payload: WebhookPayload) {
 
   if (!user) return;
 
+  // Idempotency check: skip if we already processed this on_hold event
+  const existingEvent = await prisma.billingEvent.findFirst({
+    where: {
+      userId: user.id,
+      eventType: "subscription.on_hold",
+      dodoSubscriptionId: subscriptionId,
+    },
+  });
+  if (existingEvent) {
+    return;
+  }
+
   await prisma.user.update({
     where: { id: user.id },
     data: {
@@ -308,6 +332,18 @@ async function handleSubscriptionCancelled(payload: WebhookPayload) {
   });
 
   if (!user) return;
+
+  // Idempotency check: skip if we already processed this cancellation
+  const existingEvent = await prisma.billingEvent.findFirst({
+    where: {
+      userId: user.id,
+      eventType: "subscription.cancelled",
+      dodoSubscriptionId: subscriptionId,
+    },
+  });
+  if (existingEvent) {
+    return;
+  }
 
   await prisma.user.update({
     where: { id: user.id },
@@ -339,6 +375,18 @@ async function handleSubscriptionExpired(payload: WebhookPayload) {
   });
 
   if (!user) return;
+
+  // Idempotency check: skip if we already processed this expiration
+  const existingEvent = await prisma.billingEvent.findFirst({
+    where: {
+      userId: user.id,
+      eventType: "subscription.expired",
+      dodoSubscriptionId: subscriptionId,
+    },
+  });
+  if (existingEvent) {
+    return;
+  }
 
   // Downgrade to FREE
   await prisma.user.update({
@@ -378,6 +426,24 @@ async function handleSubscriptionPlanChanged(payload: WebhookPayload) {
   });
 
   if (!user) return;
+
+  // Idempotency check: skip if we already processed this plan change
+  // Note: We include productId in metadata to distinguish different plan changes
+  const existingEvent = await prisma.billingEvent.findFirst({
+    where: {
+      userId: user.id,
+      eventType: "subscription.plan_changed",
+      dodoSubscriptionId: subscriptionId,
+    },
+    orderBy: { createdAt: "desc" },
+  });
+  // Check if this exact plan change was already processed (same product)
+  if (existingEvent) {
+    const existingProductId = (existingEvent.metadata as Record<string, unknown>)?.product_id;
+    if (existingProductId === productId) {
+      return;
+    }
+  }
 
   // Determine new plan from product ID
   const planInfo = productId ? PRODUCT_TO_PLAN[productId] : null;

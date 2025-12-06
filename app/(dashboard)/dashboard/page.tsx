@@ -9,6 +9,7 @@ import { useSession, signOut } from "@/lib/auth-client";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { DashboardStats } from "@/components/dashboard/dashboard-stats";
+import { GettingStarted } from "@/components/dashboard/getting-started";
 import { clearAllOnboardingDataGlobal } from "@/lib/onboarding/storage";
 
 export default function DashboardPage() {
@@ -61,6 +62,9 @@ export default function DashboardPage() {
           Sign out
         </Button>
       </div>
+
+      {/* Getting Started Checklist */}
+      <GettingStarted />
 
       {/* Dashboard Stats */}
       <DashboardStats />
