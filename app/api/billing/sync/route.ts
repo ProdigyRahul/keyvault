@@ -171,6 +171,14 @@ export async function POST() {
     const createdAt = parseDate(activeSubscription.created_at);
     const trialEndsAt = isOnTrial ? nextBillingDate : null;
 
+    // Log when using fallback dates for observability
+    if (!createdAt || !prevBillingDate) {
+      console.warn(
+        `Using fallback dates for subscription ${activeSubscription.subscription_id}:`,
+        { hasCreatedAt: !!createdAt, hasPrevBillingDate: !!prevBillingDate }
+      );
+    }
+
     // Update user with subscription data
     const updatedUser = await prisma.user.update({
       where: { id: userId },
@@ -180,7 +188,7 @@ export async function POST() {
         subscriptionId: activeSubscription.subscription_id,
         subscriptionStatus,
         subscriptionStartedAt: createdAt ?? new Date(),
-        currentPeriodStart: prevBillingDate ?? new Date(),
+        currentPeriodStart: prevBillingDate ?? createdAt ?? new Date(),
         currentPeriodEnd: nextBillingDate,
         cancelAtPeriodEnd: activeSubscription.cancel_at_next_billing_date ?? false,
         trialEndsAt,
