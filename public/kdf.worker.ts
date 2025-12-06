@@ -58,6 +58,13 @@ interface KDFUnwrapRequest {
   kdfIterations: number;
 }
 
+interface KDFRewrapRequest {
+  type: 'rewrap';
+  vaultKey: string;        // Base64 existing vault key
+  newPassword: string;     // New master password
+  userId: string;
+}
+
 interface KDFWrapResponse {
   type: 'wrapped';
   vaultKey: string;                  // Base64 plaintext vault key (for immediate use)
@@ -77,7 +84,15 @@ interface KDFUnwrapResponse {
   error?: string;
 }
 
-type WorkerMessage = KDFWrapRequest | KDFUnwrapRequest;
+interface KDFRewrapResponse {
+  type: 'rewrapped';
+  wrappedVaultKey: string;  // Base64 - vault key wrapped with new password
+  wrappedKeyIV: string;     // Base64 - IV for new wrapping
+  kdfSalt: string;          // Base64 - new salt for new password
+  error?: string;
+}
+
+type WorkerMessage = KDFWrapRequest | KDFUnwrapRequest | KDFRewrapRequest;
 
 // Utility: ArrayBuffer to Base64
 function arrayBufferToBase64(buffer: ArrayBuffer): string {
@@ -107,6 +122,8 @@ self.onmessage = async (event: MessageEvent<WorkerMessage>) => {
     await handleDeriveAndWrap(message);
   } else if (message.type === 'unwrap') {
     await handleUnwrap(message);
+  } else if (message.type === 'rewrap') {
+    await handleRewrap(message);
   } else {
     self.postMessage({
       type: 'wrapped',
@@ -279,5 +296,66 @@ async function handleUnwrap(message: KDFUnwrapRequest) {
   }
 }
 
+// Handler: Rewrap Vault Key (for master password reset)
+async function handleRewrap(message: KDFRewrapRequest) {
+  const { vaultKey, newPassword, userId } = message;
+
+  try {
+    const enc = new TextEncoder();
+
+    // 1. Convert existing vault key from base64
+    const vaultKeyBuffer = base64ToArrayBuffer(vaultKey);
+
+    // 2. Generate new random salt for new password
+    const kdfSalt = crypto.getRandomValues(new Uint8Array(16));
+
+    // 3. Derive new KEK from new password
+    const passwordKey = await crypto.subtle.importKey(
+      'raw',
+      enc.encode(newPassword),
+      'PBKDF2',
+      false,
+      ['deriveKey']
+    );
+
+    const newKEK = await crypto.subtle.deriveKey(
+      {
+        name: 'PBKDF2',
+        salt: kdfSalt,
+        iterations: 600000,
+        hash: 'SHA-256',
+      },
+      passwordKey,
+      { name: 'AES-GCM', length: 256 },
+      false,
+      ['encrypt']
+    );
+
+    // 4. Generate new random IV
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+
+    // 5. Wrap vault key with new KEK (with AAD binding)
+    const aad = enc.encode(`user:${userId}`);
+    const wrappedVaultKeyBuffer = await crypto.subtle.encrypt(
+      { name: 'AES-GCM', iv, additionalData: aad },
+      newKEK,
+      vaultKeyBuffer
+    );
+
+    // 6. Send new wrapped materials back to main thread
+    self.postMessage({
+      type: 'rewrapped',
+      wrappedVaultKey: arrayBufferToBase64(wrappedVaultKeyBuffer),
+      wrappedKeyIV: arrayBufferToBase64(iv.buffer),
+      kdfSalt: arrayBufferToBase64(kdfSalt.buffer),
+    } as KDFRewrapResponse);
+  } catch (error) {
+    self.postMessage({
+      type: 'rewrapped',
+      error: error instanceof Error ? error.message : 'Unknown error during key rewrapping'
+    } as KDFRewrapResponse);
+  }
+}
+
 // Export types for main thread usage
-export type { KDFWrapRequest, KDFUnwrapRequest, KDFWrapResponse, KDFUnwrapResponse };
+export type { KDFWrapRequest, KDFUnwrapRequest, KDFRewrapRequest, KDFWrapResponse, KDFUnwrapResponse, KDFRewrapResponse };
