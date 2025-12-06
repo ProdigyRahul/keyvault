@@ -46,10 +46,6 @@ export async function GET(request: NextRequest) {
           where: { userId: session.user.id, deletedAt: null },
           select: { role: true },
         },
-        projects: {
-          where: { isArchived: false },
-          select: { id: true },
-        },
         _count: {
           select: {
             members: {
@@ -65,16 +61,54 @@ export async function GET(request: NextRequest) {
       },
     });
 
+    // SECURITY FIX: Calculate project count based on user's RBAC permissions
+    // OWNER/ADMIN see all projects, MEMBER/VIEWER see only accessible projects
+    const orgsWithCounts = await Promise.all(
+      organizations.map(async (org) => {
+        const userRole = org.members[0]?.role;
+        let projectCount: number;
+
+        if (userRole === "OWNER" || userRole === "ADMIN") {
+          // Org owners/admins can see all projects
+          projectCount = await prisma.project.count({
+            where: { organizationId: org.id, isArchived: false },
+          });
+        } else {
+          // Members/Viewers can only see:
+          // 1. Projects they're explicitly added to (ProjectMember record)
+          const explicitAccessCount = await prisma.projectMember.count({
+            where: {
+              userId: session.user.id,
+              project: { organizationId: org.id, isArchived: false },
+            },
+          });
+
+          // 2. Unrestricted projects (projects with no ProjectMember records)
+          const unrestrictedProjectCount = await prisma.project.count({
+            where: {
+              organizationId: org.id,
+              isArchived: false,
+              projectMembers: { none: {} },
+            },
+          });
+
+          projectCount = explicitAccessCount + unrestrictedProjectCount;
+        }
+
+        return {
+          id: org.id,
+          name: org.name,
+          ownerId: org.ownerId,
+          role: userRole,
+          projectCount,
+          memberCount: org._count.members,
+          createdAt: org.createdAt,
+        };
+      })
+    );
+
     return NextResponse.json({
-      organizations: organizations.map((org) => ({
-        id: org.id,
-        name: org.name,
-        ownerId: org.ownerId,
-        role: org.members[0]?.role,
-        projectCount: org.projects.length,
-        memberCount: org._count.members,
-        createdAt: org.createdAt,
-      })),
+      organizations: orgsWithCounts,
     });
   } catch (error) {
     console.error("Get organizations error:", error);

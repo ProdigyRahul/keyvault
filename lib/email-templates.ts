@@ -15,12 +15,12 @@ const cardStyle = `
 
 const buttonStyle = `
   display: inline-block;
-  padding: 12px 32px;
-  background-color: #ea580c;
+  padding: 14px 36px;
+  background-color: #3CB371;
   color: #ffffff;
   text-decoration: none;
-  border-radius: 6px;
-  font-weight: 500;
+  border-radius: 8px;
+  font-weight: 600;
   font-size: 16px;
 `;
 
@@ -209,7 +209,6 @@ export function getEmailTemplate(
 interface InviteEmailTemplateParams {
   orgName: string;
   inviterName: string;
-  role: string;
   inviteLink: string;
   code: string;
   expiresAt: Date;
@@ -218,7 +217,6 @@ interface InviteEmailTemplateParams {
 export function getInviteEmailTemplate({
   orgName,
   inviterName,
-  role,
   inviteLink,
   code,
   expiresAt,
@@ -244,12 +242,19 @@ export function getInviteEmailTemplate({
     <tr>
       <td style="padding: 40px 0; text-align: center;">
         <table role="presentation" style="${cardStyle}">
+          <!-- Logo -->
+          <tr>
+            <td style="padding: 32px 40px 0; text-align: center;">
+              <img src="https://keyvault.sh/logo.png" alt="KeyVault" width="56" height="56" style="display: block; margin: 0 auto;" />
+            </td>
+          </tr>
+
           <!-- Header -->
           <tr>
-            <td style="padding: 40px 40px 24px; text-align: center; border-bottom: 1px solid #e5e7eb;">
-              <h1 style="margin: 0; font-size: 28px; font-weight: 600; color: #111827;">You're invited! 🎉</h1>
-              <p style="margin: 8px 0 0; font-size: 16px; color: #6b7280;">
-                ${inviterName} invited you to join <strong>${orgName}</strong>
+            <td style="padding: 24px 40px 24px; text-align: center; border-bottom: 2px solid #3CB371;">
+              <h1 style="margin: 0; font-size: 26px; font-weight: 700; color: #111827;">You're Invited</h1>
+              <p style="margin: 12px 0 0; font-size: 16px; color: #4b5563;">
+                <strong style="color: #111827;">${inviterName}</strong> invited you to join <strong style="color: #3CB371;">${orgName}</strong>
               </p>
             </td>
           </tr>
@@ -257,12 +262,6 @@ export function getInviteEmailTemplate({
           <!-- Body -->
           <tr>
             <td style="padding: 32px 40px;">
-              <div style="background-color: #f3f4f6; padding: 16px; border-radius: 6px; margin-bottom: 24px;">
-                <p style="margin: 0; font-size: 14px; color: #4b5563;">
-                  <strong>Your Role:</strong> <span style="padding: 4px 8px; background-color: #ea580c; color: #ffffff; border-radius: 4px; font-size: 12px; font-weight: 500;">${role}</span>
-                </p>
-              </div>
-              
               <p style="margin: 0 0 24px; font-size: 16px; line-height: 24px; color: #4b5563;">
                 ${inviterName} has invited you to collaborate on <strong>${orgName}</strong> on KeyVault. 
                 You'll be able to securely manage API keys and secrets together with your team.
@@ -284,34 +283,34 @@ export function getInviteEmailTemplate({
               </table>
               
               <!-- Alternative: Code -->
-              <div style="background-color: #fef3c7; padding: 16px; border-radius: 6px; border-left: 4px solid #f59e0b; margin-top: 24px;">
-                <p style="margin: 0 0 8px; font-size: 14px; color: #92400e; font-weight: 500;">
+              <div style="background-color: #E8F5E9; padding: 20px; border-radius: 8px; border-left: 4px solid #3CB371; margin-top: 24px;">
+                <p style="margin: 0 0 8px; font-size: 14px; color: #1B5E3B; font-weight: 500;">
                   Can't click the button? Use this code instead:
                 </p>
-                <p style="margin: 0; font-size: 24px; font-weight: 700; color: #78350f; letter-spacing: 2px; font-family: monospace;">
+                <p style="margin: 0; font-size: 28px; font-weight: 700; color: #2E8B57; letter-spacing: 4px; font-family: 'SF Mono', Monaco, 'Courier New', monospace;">
                   ${code}
                 </p>
-                <p style="margin: 8px 0 0; font-size: 12px; color: #92400e;">
-                  Enter this code at <a href="${process.env.NEXT_PUBLIC_APP_URL}/verify-invite" style="color: #ea580c; text-decoration: underline;">keyvault.sh/verify-invite</a>
+                <p style="margin: 12px 0 0; font-size: 12px; color: #1B5E3B;">
+                  Enter this code at <a href="${process.env.NEXT_PUBLIC_APP_URL}/verify-invite" style="color: #3CB371; text-decoration: underline; font-weight: 500;">keyvault.sh/verify-invite</a>
                 </p>
               </div>
               
               <!-- Link fallback -->
-              <p style="margin: 24px 0 0; font-size: 12px; line-height: 18px; color: #9ca3af; word-break: break-all;">
+              <p style="margin: 24px 0 0; font-size: 12px; line-height: 18px; color: #6b7280; word-break: break-all;">
                 Or copy and paste this link into your browser:<br>
-                <a href="${inviteLink}" style="color: #ea580c; text-decoration: underline;">${inviteLink}</a>
+                <a href="${inviteLink}" style="color: #3CB371; text-decoration: underline;">${inviteLink}</a>
               </p>
               
-              <!-- Expiry warning -->
-              <p style="margin: 24px 0 0; font-size: 14px; line-height: 20px; color: #ef4444;">
-                ⚠️ This invitation expires on <strong>${expiryText}</strong>
+              <!-- Expiry notice -->
+              <p style="margin: 24px 0 0; font-size: 13px; line-height: 20px; color: #6b7280;">
+                This invitation expires on <strong style="color: #4b5563;">${expiryText}</strong>
               </p>
             </td>
           </tr>
           
           <!-- Footer -->
           <tr>
-            <td style="padding: 24px 40px; background-color: #f9fafb; border-top: 1px solid #e5e7eb; border-radius: 0 0 8px 8px;">
+            <td style="padding: 24px 40px; background-color: #f9fafb; border-top: 2px solid #3CB371; border-radius: 0 0 8px 8px;">
               <p style="margin: 0 0 8px; font-size: 12px; line-height: 16px; color: #6b7280; text-align: center;">
                 Not expecting this invitation? You can safely ignore this email.
               </p>

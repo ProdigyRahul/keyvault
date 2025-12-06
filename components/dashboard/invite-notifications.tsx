@@ -98,9 +98,6 @@ export function InviteNotifications() {
                     <p className="text-sm font-medium line-clamp-1">
                       {invite.organization?.name || "Organization"}
                     </p>
-                    <Badge variant="outline" className="text-xs shrink-0">
-                      {invite.role}
-                    </Badge>
                   </div>
 
                   <p className="text-xs text-muted-foreground">

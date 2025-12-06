@@ -72,13 +72,12 @@ export function useInvitations(orgId?: string) {
 
   // Create invitation mutation
   const createMutation = useMutation({
-    mutationFn: async (data: { orgId: string; inviteeEmail: string; role: string }) => {
+    mutationFn: async (data: { orgId: string; inviteeEmail: string }) => {
       const res = await fetch(`/api/organizations/${data.orgId}/invites`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           inviteeEmail: data.inviteeEmail,
-          role: data.role,
         }),
       });
 
