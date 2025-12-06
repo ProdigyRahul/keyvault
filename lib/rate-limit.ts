@@ -129,7 +129,7 @@ export async function getRateLimitInfo(
   }
 
   try {
-    const result = await limiter.limit(key);
+    const result = await limiter.getRemaining(key);
     return {
       remaining: result.remaining,
       reset: result.reset,

@@ -104,9 +104,6 @@ export default function ProjectSettingsPage({
   const queryClient = useQueryClient();
   const { setBreadcrumb } = useBreadcrumb();
 
-  // Get initial tab from URL query parameter
-  const initialTab = searchParams.get("tab") === "members" ? "members" : "general";
-
   // State for edit dialog
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
   const [editName, setEditName] = useState("");
@@ -501,7 +498,7 @@ export default function ProjectSettingsPage({
       </div>
 
       {/* Settings Tabs */}
-      <Tabs defaultValue={initialTab} className="w-full">
+      <Tabs defaultValue={canManageMembers && searchParams.get("tab") === "members" ? "members" : "general"} className="w-full">
         <TabsList>
           <TabsTrigger value="general">
             <Settings className="mr-2 h-4 w-4" />

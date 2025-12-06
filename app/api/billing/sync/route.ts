@@ -13,6 +13,7 @@ import { auth } from "@/lib/auth";
 import { headers } from "next/headers";
 import prisma from "@/lib/db";
 import { getDodoClient, PRODUCT_TO_PLAN } from "@/lib/billing/dodo-client";
+import { checkRateLimit } from "@/lib/rate-limit";
 import type { PlanType, SubscriptionStatus } from "@/lib/generated/prisma";
 
 export async function POST() {
@@ -23,6 +24,15 @@ export async function POST() {
     }
 
     const userId = session.user.id;
+
+    // Rate limit: 10 requests per minute per user
+    const allowed = await checkRateLimit(`billing-sync:${userId}`, 10, 60);
+    if (!allowed) {
+      return NextResponse.json(
+        { error: "Too many requests. Please try again later." },
+        { status: 429 }
+      );
+    }
 
     // Get user with DodoPayments customer ID
     const user = await prisma.user.findUnique({
@@ -63,13 +73,20 @@ export async function POST() {
       );
     }
 
-    // Find active or pending subscription
+    // Find active or pending subscription (most recent first if multiple exist)
     // Pending = just created, waiting for first payment confirmation
     // Active = confirmed and running
     // On_hold = payment issues but still valid
-    const activeSubscription = subscriptions.items?.find(
-      (sub) => sub.status === "active" || sub.status === "on_hold" || sub.status === "pending"
-    );
+    const activeSubscription = subscriptions.items
+      ?.filter(
+        (sub) => sub.status === "active" || sub.status === "on_hold" || sub.status === "pending"
+      )
+      ?.sort((a, b) => {
+        // Sort by created_at descending to get most recent
+        const dateA = a.created_at ? new Date(a.created_at).getTime() : 0;
+        const dateB = b.created_at ? new Date(b.created_at).getTime() : 0;
+        return dateB - dateA;
+      })[0];
 
     if (!activeSubscription) {
       // No active subscription - user might have cancelled or expired
@@ -128,7 +145,14 @@ export async function POST() {
       failed: "EXPIRED",
     };
 
-    const subscriptionStatus = statusMap[activeSubscription.status] || "ACTIVE";
+    const subscriptionStatus = statusMap[activeSubscription.status];
+    if (!subscriptionStatus) {
+      console.warn(`Unknown subscription status from DodoPayments: ${activeSubscription.status}`);
+      return NextResponse.json(
+        { error: `Unknown subscription status: ${activeSubscription.status}` },
+        { status: 400 }
+      );
+    }
 
     // Determine if this is a trial
     const trialDays = activeSubscription.trial_period_days ?? 0;

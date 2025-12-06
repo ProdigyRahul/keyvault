@@ -88,9 +88,17 @@ export default function BillingPage() {
     setIsSyncing(true);
     try {
       const response = await fetch("/api/billing/sync", { method: "POST" });
+
+      if (!response.ok) {
+        if (showToast) {
+          toast.error("Failed to sync subscription");
+        }
+        return false;
+      }
+
       const data = await response.json();
 
-      if (response.ok && data.synced) {
+      if (data.synced) {
         if (showToast) {
           toast.success("Welcome to your new plan!", {
             description: `Your subscription has been activated. Plan: ${data.plan}`,
@@ -99,8 +107,8 @@ export default function BillingPage() {
         // Refresh usage data to reflect new plan
         await fetchUsage();
         return true;
-      } else if (showToast && data.message) {
-        toast.info(data.message);
+      } else if (showToast) {
+        toast.info(data.message || "No changes detected");
       }
       return false;
     } catch (error) {
