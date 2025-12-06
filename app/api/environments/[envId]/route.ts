@@ -7,6 +7,7 @@ import {
   extractRequestMetadata,
   AUDIT_ACTIONS,
 } from "@/lib/audit";
+import { canManageProject } from "@/lib/rbac";
 
 interface RouteContext {
   params: Promise<{
@@ -86,6 +87,18 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
     // Check user is member of the organization
     if (environment.project.organization.members.length === 0) {
       return NextResponse.json({ error: "Access denied" }, { status: 403 });
+    }
+
+    // Check user has project management permission (ADMIN/OWNER at project or org level)
+    const canManage = await canManageProject(
+      session.user.id,
+      environment.projectId
+    );
+    if (!canManage) {
+      return NextResponse.json(
+        { error: "You need project admin permissions to update environments" },
+        { status: 403 }
+      );
     }
 
     // Store old values for audit log

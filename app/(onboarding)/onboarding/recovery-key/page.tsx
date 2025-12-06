@@ -195,7 +195,7 @@ export default function RecoveryKeyPage() {
         <p className="text-xs text-muted-foreground mb-3 uppercase tracking-wider font-medium">
           Your Recovery Key
         </p>
-        <p className="text-lg md:text-xl font-mono font-bold break-all select-all tracking-wide">
+        <p className="text-base md:text-lg font-mono font-semibold break-all select-all tracking-wider leading-relaxed">
           {recoveryKey}
         </p>
       </div>

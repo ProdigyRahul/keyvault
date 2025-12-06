@@ -6,6 +6,7 @@ import { sendEmail } from "@/lib/email";
 import { getInviteEmailTemplate } from "@/lib/email-templates";
 import { generateInviteToken, generateInviteCode } from "@/lib/crypto/tokens";
 import { createAuditLog } from "@/lib/audit";
+import { checkRateLimit } from "@/lib/rate-limit";
 
 /**
  * POST /api/organizations/[orgId]/invites/[inviteId]/resend
@@ -22,6 +23,15 @@ export async function POST(
   }
 
   const { orgId, inviteId } = await params;
+
+  // Rate limit: 5 resends per hour per user per invitation
+  const rateLimitKey = `invite-resend:${session.user.id}:${inviteId}`;
+  if (!(await checkRateLimit(rateLimitKey, 5, 3600))) {
+    return NextResponse.json(
+      { error: "Too many resend attempts. Please try again later." },
+      { status: 429 }
+    );
+  }
 
   try {
     // Check membership

@@ -307,10 +307,10 @@ export function SecretsTable({
         <Table className="table-fixed w-full">
           <TableHeader>
             <TableRow>
-              <TableHead className="w-[180px]">Key</TableHead>
+              <TableHead className="w-[200px]">Key</TableHead>
               <TableHead>Value</TableHead>
-              <TableHead className="w-[120px] text-right">Updated</TableHead>
-              <TableHead className="w-[100px] text-right">Actions</TableHead>
+              <TableHead className="w-[150px] text-right">Updated</TableHead>
+              <TableHead className="w-[48px]"></TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -323,13 +323,37 @@ export function SecretsTable({
             ) : (
               filteredSecrets.map((secret) => (
                 <TableRow key={secret.id}>
-                  <TableCell className="font-mono font-medium w-[180px]">
+                  <TableCell className="font-mono font-medium">
                     <span className="block truncate" title={secret.key}>
                       {secret.key}
                     </span>
                   </TableCell>
                   <TableCell className="font-mono">
                     <div className="flex items-center gap-2">
+                      {/* Buttons FIRST - on the left */}
+                      <div className="flex items-center shrink-0">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => handleReveal(secret)}
+                          aria-label={revealedSecrets.has(secret.id) ? "Hide secret value" : "Reveal secret value"}
+                        >
+                          {revealedSecrets.has(secret.id) ? (
+                            <EyeOff className="h-4 w-4" />
+                          ) : (
+                            <Eye className="h-4 w-4" />
+                          )}
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => handleCopy(secret)}
+                          aria-label="Copy secret value"
+                        >
+                          <Copy className="h-4 w-4" />
+                        </Button>
+                      </div>
+                      {/* Value SECOND - fills remaining space */}
                       <div className="flex-1 min-w-0">
                         {revealedSecrets.has(secret.id) ? (
                           <span className="block truncate select-all" title={revealedSecrets.get(secret.id)}>
@@ -341,64 +365,39 @@ export function SecretsTable({
                           </span>
                         )}
                       </div>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => handleReveal(secret)}
-                        aria-label={revealedSecrets.has(secret.id) ? "Hide secret value" : "Reveal secret value"}
-                      >
-                        {revealedSecrets.has(secret.id) ? (
-                          <EyeOff className="h-4 w-4" />
-                        ) : (
-                          <Eye className="h-4 w-4" />
-                        )}
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => handleCopy(secret)}
-                        aria-label="Copy secret value"
-                      >
-                        <Copy className="h-4 w-4" />
-                      </Button>
                     </div>
                   </TableCell>
-                  <TableCell className="text-muted-foreground text-sm text-right w-[120px]">
-                    {formatDistanceToNow(new Date(secret.updatedAt))} ago
+                  <TableCell className="text-muted-foreground text-sm text-right whitespace-nowrap">
+                    {formatDistanceToNow(new Date(secret.updatedAt), { addSuffix: true })}
                   </TableCell>
-                  <TableCell className="text-right w-[100px]">
-                    <div className="flex items-center justify-end gap-2">
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => handleCopyKeyValue(secret)}
-                        aria-label="Copy as KEY=value format"
-                      >
-                        <Copy className="h-4 w-4" />
-                      </Button>
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button variant="ghost" size="sm">
-                            <MoreVertical className="h-4 w-4" />
-                            <span className="sr-only">Open menu</span>
-                          </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
-                          <DropdownMenuItem onClick={() => onEdit?.(secret)}>
-                            <Pencil className="mr-2 h-4 w-4" />
-                            Edit
-                          </DropdownMenuItem>
-                          <DropdownMenuSeparator />
-                          <DropdownMenuItem
-                            onClick={() => onDelete?.(secret)}
-                            className="text-destructive focus:text-destructive"
-                          >
-                            <Trash2 className="mr-2 h-4 w-4" />
-                            Delete
-                          </DropdownMenuItem>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                    </div>
+                  <TableCell>
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button variant="ghost" size="sm">
+                          <MoreVertical className="h-4 w-4" />
+                          <span className="sr-only">Open menu</span>
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end">
+                        <DropdownMenuItem onClick={() => handleCopyKeyValue(secret)}>
+                          <Copy className="mr-2 h-4 w-4" />
+                          Copy as KEY=value
+                        </DropdownMenuItem>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem onClick={() => onEdit?.(secret)}>
+                          <Pencil className="mr-2 h-4 w-4" />
+                          Edit
+                        </DropdownMenuItem>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem
+                          onClick={() => onDelete?.(secret)}
+                          className="text-destructive focus:text-destructive"
+                        >
+                          <Trash2 className="mr-2 h-4 w-4" />
+                          Delete
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
                   </TableCell>
                 </TableRow>
               ))

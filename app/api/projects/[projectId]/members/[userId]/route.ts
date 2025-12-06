@@ -244,14 +244,40 @@ export async function DELETE(
       },
     });
 
-    // Delete project member (also cascades to environment members if they exist)
-    await prisma.projectMember.delete({
-      where: {
-        projectId_userId: {
-          projectId,
+    // Remove project member with proper cascade cleanup in transaction
+    // SECURITY FIX: EnvironmentMember records must be deleted when removing from project
+    // Otherwise user retains environment-level access after project removal
+    await prisma.$transaction(async (tx) => {
+      // 1. Delete all EnvironmentMember records for this user in this project's environments
+      await tx.environmentMember.deleteMany({
+        where: {
           userId,
+          environment: {
+            projectId,
+          },
         },
-      },
+      });
+
+      // 2. Soft-delete UserProjectKey (revoke access to project vault key)
+      await tx.userProjectKey.updateMany({
+        where: {
+          userId,
+          projectId,
+        },
+        data: {
+          deletedAt: new Date(),
+        },
+      });
+
+      // 3. Delete ProjectMember record
+      await tx.projectMember.delete({
+        where: {
+          projectId_userId: {
+            projectId,
+            userId,
+          },
+        },
+      });
     });
 
     // Audit log

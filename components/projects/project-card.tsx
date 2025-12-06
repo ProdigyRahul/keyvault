@@ -1,7 +1,7 @@
 "use client";
 
 import { formatDistanceToNow } from "date-fns";
-import { Folder, MoreVertical, Archive, Trash2 } from "lucide-react";
+import { Folder, MoreVertical, Archive, Trash2, Users } from "lucide-react";
 import Link from "next/link";
 
 import {
@@ -110,10 +110,19 @@ export function ProjectCard({
                   </DropdownMenuItem>
                 </>
               ) : (
-                <DropdownMenuItem onClick={() => onArchive?.(project.id)}>
-                  <Archive className="mr-2 h-4 w-4" />
-                  Archive project
-                </DropdownMenuItem>
+                <>
+                  <DropdownMenuItem asChild>
+                    <Link href={`/dashboard/projects/${project.id}/settings?tab=members`}>
+                      <Users className="mr-2 h-4 w-4" />
+                      Manage access
+                    </Link>
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onClick={() => onArchive?.(project.id)}>
+                    <Archive className="mr-2 h-4 w-4" />
+                    Archive project
+                  </DropdownMenuItem>
+                </>
               )}
             </DropdownMenuContent>
           </DropdownMenu>
@@ -143,14 +152,14 @@ export function ProjectCard({
         </div>
 
         {/* Stats */}
-        <div className="flex items-center justify-between text-sm">
-          <div className="flex items-center gap-4 text-muted-foreground">
-            <span>{secretCount} secrets</span>
-            <span>{environmentCount} environments</span>
+        <div className="flex items-center justify-between text-sm gap-2">
+          <div className="flex items-center gap-4 text-muted-foreground min-w-0">
+            <span className="whitespace-nowrap">{secretCount} secrets</span>
+            <span className="whitespace-nowrap">{environmentCount} environments</span>
           </div>
-          <div className="text-xs text-muted-foreground">
-            Updated {formatDistanceToNow(new Date(project.updatedAt))} ago
-          </div>
+          <span className="text-xs text-muted-foreground whitespace-nowrap shrink-0">
+            {formatDistanceToNow(new Date(project.updatedAt), { addSuffix: true })}
+          </span>
         </div>
       </CardContent>
     </Card>

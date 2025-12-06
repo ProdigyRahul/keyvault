@@ -12,6 +12,7 @@ import {
   AUDIT_ACTIONS,
 } from "@/lib/audit";
 import { getUserUsageStats } from "@/lib/billing/limits";
+import { checkRateLimit } from "@/lib/rate-limit";
 
 const bulkImportSchema = z.object({
   projectId: z.string().min(20).max(32).regex(/^[a-z0-9]+$/),
@@ -39,6 +40,15 @@ export async function POST(request: NextRequest) {
 
   if (!session?.user?.id) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  // Rate limit: 20 bulk imports per hour per user (heavy operation)
+  const rateLimitKey = `bulk-import:${session.user.id}`;
+  if (!(await checkRateLimit(rateLimitKey, 20, 3600))) {
+    return NextResponse.json(
+      { error: "Too many bulk import requests. Please try again later." },
+      { status: 429 }
+    );
   }
 
   try {

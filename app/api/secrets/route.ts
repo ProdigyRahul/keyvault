@@ -13,7 +13,7 @@ import {
   extractRequestMetadata,
   AUDIT_ACTIONS,
 } from "@/lib/audit";
-import { canCreateSecret, checkMemberLimitBlock } from "@/lib/billing/limits";
+import { createSecretWithLimitCheck, checkMemberLimitBlock } from "@/lib/billing/limits";
 
 const createSecretSchema = z.object({
   id: z.string().min(20).max(32).regex(/^[a-z0-9]+$/), // Client-generated CUID2 for AAD binding
@@ -253,21 +253,6 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Check secret limit based on plan
-    const limitCheck = await canCreateSecret(session.user.id);
-    if (!limitCheck.allowed) {
-      return NextResponse.json(
-        {
-          error: "Secret limit reached",
-          message: limitCheck.reason,
-          upgradeRequired: limitCheck.upgradeRequired,
-          currentCount: limitCheck.currentCount,
-          maxAllowed: limitCheck.maxAllowed,
-        },
-        { status: 403 }
-      );
-    }
-
     // Validate environment belongs to this project
     const environment = await prisma.environment.findFirst({
       where: {
@@ -287,74 +272,63 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Check for duplicate key in same project+environment
-    const existingSecret = await prisma.secret.findUnique({
-      where: {
-        projectId_environmentId_key: {
-          projectId: data.projectId,
-          environmentId: data.environmentId,
-          key: data.key,
-        },
-      },
+    // Atomically check limit and create secret in a single transaction
+    // This prevents race conditions where two concurrent requests could both pass the limit check
+    const result = await createSecretWithLimitCheck(session.user.id, {
+      id: data.id,
+      key: data.key,
+      encryptedValue: data.encryptedValue,
+      encryptedValueIV: data.encryptedValueIV,
+      projectId: data.projectId,
+      environmentId: data.environmentId,
     });
 
-    if (existingSecret) {
+    if (!result.success) {
+      // Handle limit exceeded
+      if (result.limitCheck) {
+        return NextResponse.json(
+          {
+            error: "Secret limit reached",
+            message: result.limitCheck.reason,
+            upgradeRequired: result.limitCheck.upgradeRequired,
+            currentCount: result.limitCheck.currentCount,
+            maxAllowed: result.limitCheck.maxAllowed,
+          },
+          { status: 403 }
+        );
+      }
+      // Handle duplicate key or other errors
       return NextResponse.json(
-        { error: `Secret ${data.key} already exists in this environment` },
+        { error: result.error || "Failed to create secret" },
         { status: 409 }
       );
     }
 
-    // Create secret
-    try {
-      const secret = await prisma.secret.create({
-        data: {
-          id: data.id, // Use client-generated ID (matches AAD binding)
-          key: data.key,
-          encryptedValue: data.encryptedValue,
-          encryptedValueIV: data.encryptedValueIV,
-          projectId: data.projectId,
-          environmentId: data.environmentId,
-          createdById: session.user.id,
-        },
-      });
+    // Audit log: Secret created
+    await createAuditLog({
+      organizationId: project.organizationId,
+      userId: session.user.id,
+      action: AUDIT_ACTIONS.SECRET_CREATED,
+      entityType: "secret",
+      entityId: result.secret!.id,
+      metadata: {
+        key: result.secret!.key,
+        projectId: project.id,
+        projectName: project.name,
+        environmentId: environment.id,
+        environmentName: environment.name,
+      },
+      ...extractRequestMetadata(request),
+    });
 
-      // Audit log: Secret created
-      await createAuditLog({
-        organizationId: project.organizationId,
-        userId: session.user.id,
-        action: AUDIT_ACTIONS.SECRET_CREATED,
-        entityType: "secret",
-        entityId: secret.id,
-        metadata: {
-          key: secret.key,
-          projectId: project.id,
-          projectName: project.name,
-          environmentId: environment.id,
-          environmentName: environment.name,
-        },
-        ...extractRequestMetadata(request),
-      });
-
-      return NextResponse.json({
-        success: true,
-        secret: {
-          id: secret.id,
-          key: secret.key,
-          environmentId: secret.environmentId,
-        },
-      });
-    } catch (createError: unknown) {
-      // Handle unique constraint violation (race condition)
-      if (createError && typeof createError === "object" && "code" in createError && createError.code === "P2002") {
-        return NextResponse.json(
-          { error: `Secret ${data.key} already exists in this environment` },
-          { status: 409 }
-        );
-      }
-      // Re-throw other errors to outer catch
-      throw createError;
-    }
+    return NextResponse.json({
+      success: true,
+      secret: {
+        id: result.secret!.id,
+        key: result.secret!.key,
+        environmentId: result.secret!.environmentId,
+      },
+    });
   } catch (error: unknown) {
     // Handle permission errors (403) from assertion helpers
     if (error instanceof Error && "status" in error && (error as { status: number }).status === 403) {
