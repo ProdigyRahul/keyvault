@@ -447,6 +447,16 @@
   mix-blend-mode: normal;
 }
 
+/* Fix: Ensure the view transition pseudo-elements render above fixed elements.
+   The dashboard sidebar uses `position: fixed; z-index: 10` which creates a
+   stacking context that paints above the default view-transition layer.
+   By setting a higher z-index on the ::view-transition pseudo-element,
+   the circular clip-path animation properly covers the entire viewport,
+   including the fixed sidebar. */
+::view-transition {
+  z-index: 100;
+}
+
 /* ========================================
    Landing Page Animations
    ======================================== */
