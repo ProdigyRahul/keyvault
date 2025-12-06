@@ -108,6 +108,15 @@ export async function POST(
     );
   }
 
+  // Rate limit: 10 accept attempts per hour per user
+  const rateLimitKey = `invite-accept:${session.user.id}`;
+  if (!(await checkRateLimit(rateLimitKey, 10, 3600))) {
+    return NextResponse.json(
+      { error: "Too many accept attempts. Please try again later." },
+      { status: 429 }
+    );
+  }
+
   try {
     const invitation = await prisma.invitation.findUnique({
       where: { token },
