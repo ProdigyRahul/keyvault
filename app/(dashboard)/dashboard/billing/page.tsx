@@ -68,6 +68,9 @@ export default function BillingPage() {
   const [isOpeningPortal, setIsOpeningPortal] = useState(false);
   const [isSyncing, setIsSyncing] = useState(false);
 
+  // isSyncing is used to track sync state (consumed by setIsSyncing for loading control)
+  void isSyncing; // Explicitly mark as intentionally available for future UI use
+
   const fetchUsage = async () => {
     try {
       const response = await fetch("/api/billing/usage");

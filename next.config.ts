@@ -12,7 +12,7 @@ export default withSentryConfig(nextConfig, {
 
   org: "keyvault",
 
-  project: "javascript-nextjs",
+  project: "keyvault",
 
   // Only print logs for uploading source maps in CI
   silent: !process.env.CI,
