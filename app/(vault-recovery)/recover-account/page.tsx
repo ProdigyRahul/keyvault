@@ -458,17 +458,20 @@ export default function RecoverAccountPage() {
 
   // Main recovery page with tabs
   return (
-    <>
-      <TopBar />
-      <div className="flex flex-col gap-6">
-        {/* Back link */}
-        <Link
-        href="/unlock"
-        className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors w-fit"
-      >
-        <ArrowLeft className="h-4 w-4" />
-        Back to unlock
-      </Link>
+    <div className="min-h-dvh flex flex-col md:flex-row font-sans w-full overflow-hidden bg-background text-foreground">
+      {/* Left column: Recovery content (50%) */}
+      <section className="flex-1 flex items-center justify-center p-6 md:p-8 relative z-10 min-h-dvh md:min-h-0">
+        <TopBar />
+        <div className="w-full max-w-md">
+          <div className="flex flex-col gap-6">
+            {/* Back link */}
+            <Link
+              href="/unlock"
+              className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors w-fit"
+            >
+              <ArrowLeft className="h-4 w-4" />
+              Back to unlock
+            </Link>
 
       {/* Heading */}
       <div>
@@ -602,9 +605,18 @@ export default function RecoverAccountPage() {
               </Button>
             </>
           )}
-        </TabsContent>
-      </Tabs>
-      </div>
-    </>
+            </TabsContent>
+          </Tabs>
+          </div>
+        </div>
+      </section>
+
+      {/* Right column: Animated Spotlight (50%) - hidden on mobile */}
+      <section className="hidden md:flex flex-1 relative p-4 overflow-hidden">
+        <div className="animate-slide-right animate-delay-300 w-full h-full">
+          <AnimatedSpotlight />
+        </div>
+      </section>
+    </div>
   );
 }
