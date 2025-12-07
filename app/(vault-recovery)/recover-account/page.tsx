@@ -351,108 +351,128 @@ export default function RecoverAccountPage() {
   // Success step
   if (currentStep === "success") {
     return (
-      <>
-        <TopBar />
-        <div className="flex flex-col gap-6">
-          <div className="flex flex-col items-center text-center gap-4">
-            <div className="flex h-16 w-16 items-center justify-center rounded-full bg-green-500/10">
-              <CheckCircle2 className="h-8 w-8 text-green-500" />
-            </div>
-            <div>
-              <h1 className="text-3xl md:text-4xl font-serif font-semibold leading-tight tracking-tight">
-                Password Reset Complete
-              </h1>
-              <p className="mt-2 text-muted-foreground">
-                Your master password has been successfully reset.
-              </p>
+      <div className="min-h-dvh flex flex-col md:flex-row font-sans w-full overflow-hidden bg-background text-foreground">
+        <section className="flex-1 flex items-center justify-center p-6 md:p-8 relative z-10 min-h-dvh md:min-h-0">
+          <TopBar />
+          <div className="w-full max-w-md">
+            <div className="flex flex-col gap-6">
+              <div className="flex flex-col items-center text-center gap-4">
+                <div className="flex h-16 w-16 items-center justify-center rounded-full bg-green-500/10">
+                  <CheckCircle2 className="h-8 w-8 text-green-500" />
+                </div>
+                <div>
+                  <h1 className="text-3xl md:text-4xl font-serif font-semibold leading-tight tracking-tight">
+                    Password Reset Complete
+                  </h1>
+                  <p className="mt-2 text-muted-foreground">
+                    Your master password has been successfully reset.
+                  </p>
+                </div>
+              </div>
+
+              <Button
+                onClick={() => router.push("/unlock")}
+                className="w-full rounded-2xl py-6 font-medium text-base shadow-lg shadow-primary/20 hover:scale-[1.02] active:scale-[0.98] transition-all"
+              >
+                Go to Unlock
+              </Button>
             </div>
           </div>
+        </section>
 
-          <Button
-            onClick={() => router.push("/unlock")}
-            className="w-full rounded-2xl py-6 font-medium text-base shadow-lg shadow-primary/20 hover:scale-[1.02] active:scale-[0.98] transition-all"
-          >
-            Go to Unlock
-          </Button>
-        </div>
-      </>
+        <section className="hidden md:flex flex-1 relative p-4 overflow-hidden">
+          <div className="animate-slide-right animate-delay-300 w-full h-full">
+            <AnimatedSpotlight />
+          </div>
+        </section>
+      </div>
     );
   }
 
   // Set new password step
   if (currentStep === "set-password") {
     return (
-      <>
-        <TopBar />
-        <div className="flex flex-col gap-6">
-          <div>
-            <h1 className="text-3xl md:text-4xl font-serif font-semibold leading-tight tracking-tight">
-              Set New Password
-            </h1>
-            <p className="mt-2 text-muted-foreground">
-              Create a new master password for your vault.
-            </p>
-          </div>
+      <div className="min-h-dvh flex flex-col md:flex-row font-sans w-full overflow-hidden bg-background text-foreground">
+        <section className="flex-1 flex items-center justify-center p-6 md:p-8 relative z-10 min-h-dvh md:min-h-0">
+          <TopBar />
+          <div className="w-full max-w-md">
+            <div className="flex flex-col gap-6">
+              <div>
+                <h1 className="text-3xl md:text-4xl font-serif font-semibold leading-tight tracking-tight">
+                  Set New Password
+                </h1>
+                <p className="mt-2 text-muted-foreground">
+                  Create a new master password for your vault.
+                </p>
+              </div>
 
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            handleSetNewPassword();
-          }}
-          className="space-y-4"
-        >
-          <div className="space-y-2">
-            <Label className="text-sm font-medium">New Master Password</Label>
-            <PasswordInput
-              value={newPassword}
-              onChange={(e) => setNewPassword(e.target.value)}
-              placeholder="Enter a strong password"
-              disabled={resettingPassword}
-              autoComplete="new-password"
-              className="rounded-xl"
-            />
-            <PasswordStrengthMeter password={newPassword} />
-          </div>
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  handleSetNewPassword();
+                }}
+                className="space-y-4"
+              >
+                <div className="space-y-2">
+                  <Label className="text-sm font-medium">New Master Password</Label>
+                  <PasswordInput
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    placeholder="Enter a strong password"
+                    disabled={resettingPassword}
+                    autoComplete="new-password"
+                    className="rounded-xl"
+                  />
+                  <PasswordStrengthMeter password={newPassword} />
+                </div>
 
-          <div className="space-y-2">
-            <Label className="text-sm font-medium">Confirm Password</Label>
-            <PasswordInput
-              value={confirmPassword}
-              onChange={(e) => setConfirmPassword(e.target.value)}
-              placeholder="Re-enter your password"
-              disabled={resettingPassword}
-              autoComplete="new-password"
-              className="rounded-xl"
-            />
-          </div>
+                <div className="space-y-2">
+                  <Label className="text-sm font-medium">Confirm Password</Label>
+                  <PasswordInput
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    placeholder="Re-enter your password"
+                    disabled={resettingPassword}
+                    autoComplete="new-password"
+                    className="rounded-xl"
+                  />
+                </div>
 
-          {passwordErrors.length > 0 && (
-            <div className="rounded-xl bg-destructive/10 border border-destructive/20 p-3 text-sm text-destructive">
-              <ul className="list-disc list-inside space-y-1">
-                {passwordErrors.map((error, index) => (
-                  <li key={index}>{error}</li>
-                ))}
-              </ul>
+                {passwordErrors.length > 0 && (
+                  <div className="rounded-xl bg-destructive/10 border border-destructive/20 p-3 text-sm text-destructive">
+                    <ul className="list-disc list-inside space-y-1">
+                      {passwordErrors.map((error, index) => (
+                        <li key={index}>{error}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                <Button
+                  type="submit"
+                  disabled={resettingPassword || !newPassword || !confirmPassword}
+                  className="w-full rounded-2xl py-6 font-medium text-base shadow-lg shadow-primary/20 hover:scale-[1.02] active:scale-[0.98] transition-all"
+                >
+                  {resettingPassword ? (
+                    <>
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                      Resetting password...
+                    </>
+                  ) : (
+                    "Reset Password"
+                  )}
+                </Button>
+              </form>
             </div>
-          )}
+          </div>
+        </section>
 
-          <Button
-            type="submit"
-            disabled={resettingPassword || !newPassword || !confirmPassword}
-            className="w-full rounded-2xl py-6 font-medium text-base shadow-lg shadow-primary/20 hover:scale-[1.02] active:scale-[0.98] transition-all"
-          >
-            {resettingPassword ? (
-              <>
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                Resetting password...
-              </>
-            ) : (
-              "Reset Password"
-            )}
-          </Button>
-        </form>
-        </div>
-      </>
+        <section className="hidden md:flex flex-1 relative p-4 overflow-hidden">
+          <div className="animate-slide-right animate-delay-300 w-full h-full">
+            <AnimatedSpotlight />
+          </div>
+        </section>
+      </div>
     );
   }
 
