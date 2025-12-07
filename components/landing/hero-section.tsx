@@ -68,8 +68,8 @@ export function HeroSection() {
 
       {/* Gradient Orbs */}
       <div className="absolute inset-0 -z-10">
-        <div className="absolute top-1/4 left-1/4 w-[500px] h-[500px] bg-primary/20 rounded-full blur-[120px] animate-pulse" />
-        <div className="absolute bottom-1/4 right-1/4 w-[400px] h-[400px] bg-primary/10 rounded-full blur-[100px] animate-pulse delay-1000" />
+        <div className="absolute top-1/4 left-1/4 w-[200px] h-[200px] sm:w-[300px] sm:h-[300px] md:w-[400px] md:h-[400px] lg:w-[500px] lg:h-[500px] bg-primary/20 rounded-full blur-[120px] animate-pulse" />
+        <div className="absolute bottom-1/4 right-1/4 w-[150px] h-[150px] sm:w-[250px] sm:h-[250px] md:w-[300px] md:h-[300px] lg:w-[400px] lg:h-[400px] bg-primary/10 rounded-full blur-[100px] animate-pulse delay-1000" />
 
         {/* Grid Pattern */}
         <div
@@ -94,7 +94,7 @@ export function HeroSection() {
         opacity={0.8}
       />
 
-      <div className="container mx-auto px-4 md:px-6 pt-32 pb-20">
+      <div className="container mx-auto px-4 md:px-6 pt-24 md:pt-32 pb-16 md:pb-20">
         <motion.div
           variants={containerVariants}
           initial="hidden"
@@ -119,22 +119,22 @@ export function HeroSection() {
 
             {/* Headline with BlurText */}
             <motion.div variants={itemVariants}>
-              <h1 className="text-4xl sm:text-5xl md:text-6xl lg:text-7xl font-serif font-semibold leading-[1.1] tracking-tight">
+              <h1 className="text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-serif font-semibold leading-[1.15] tracking-tight">
                 <BlurText
-                  text="Your API keys"
+                  text="Your API keys "
                   delay={100}
                   animateBy="words"
                   direction="top"
                   className="inline"
                 />
-                <br className="hidden sm:block" />
+                <br className="hidden md:block" />
                 <BlurText
-                  text="deserve"
+                  text="deserve "
                   delay={200}
                   animateBy="words"
                   direction="top"
                   className="inline"
-                />{" "}
+                />
                 <motion.span
                   className="font-serif italic"
                   initial={{ opacity: 0, filter: "blur(10px)", y: -20 }}
@@ -180,7 +180,7 @@ export function HeroSection() {
             <div className="absolute inset-0 bg-primary/20 blur-[60px] rounded-3xl" />
 
             {/* Main Card */}
-            <div className="relative bg-card/80 backdrop-blur-xl border border-border/50 rounded-2xl p-6 shadow-2xl">
+            <div className="relative bg-card/80 backdrop-blur-xl border border-border/50 rounded-2xl p-4 sm:p-6 shadow-2xl overflow-hidden">
               {/* Header */}
               <div className="flex items-center justify-between mb-6">
                 <div className="flex items-center gap-3">
