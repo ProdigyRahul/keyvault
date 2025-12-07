@@ -123,7 +123,7 @@ export function PricingSection() {
     setIsYearly(Number.parseInt(value) === 1);
 
   return (
-    <section id="pricing" className="py-24 md:py-32 relative" ref={pricingRef}>
+    <section id="pricing" className="py-24 md:py-32 relative overflow-hidden" ref={pricingRef}>
       {/* Background */}
       <div className="absolute inset-0 -z-10">
         <div className="absolute inset-0 bg-linear-to-b from-transparent via-primary/2 to-transparent" />
