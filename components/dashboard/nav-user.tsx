@@ -7,7 +7,6 @@ import {
   ChevronsUpDown,
   CreditCard,
   LogOut,
-  Sparkles,
   Crown,
 } from "lucide-react";
 
@@ -134,7 +133,6 @@ export function NavUser() {
             <DropdownMenuGroup>
               {isFreePlan ? (
                 <DropdownMenuItem onClick={() => router.push("/dashboard/billing")}>
-                  <Sparkles className="mr-2 size-4 text-amber-500" />
                   Upgrade to Pro
                 </DropdownMenuItem>
               ) : (
