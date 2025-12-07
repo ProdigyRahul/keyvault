@@ -15,6 +15,7 @@ export * from "./gradient-text";
 export * from "./section-heading";
 export * from "./glow-button";
 export * from "./scroll-to-top";
+export * from "./contact-dialog";
 
 // Animation components
 export * from "./animations";

@@ -11,6 +11,7 @@ import { VerticalCutReveal } from "@/components/ui/vertical-cut-reveal";
 import { cn } from "@/lib/utils";
 import NumberFlow from "@number-flow/react";
 import { PLANS, TRIAL_PERIOD_DAYS } from "@/lib/billing/plans";
+import { ContactDialog } from "./contact-dialog";
 
 const containerVariants = {
   hidden: { opacity: 0 },
@@ -366,12 +367,11 @@ export function PricingSection() {
         >
           <p className="text-muted-foreground">
             Need more?{" "}
-            <Link
-              href="/contact"
-              className="text-primary hover:underline font-medium"
-            >
-              Contact us for Enterprise pricing
-            </Link>
+            <ContactDialog>
+              <button className="text-primary hover:underline font-medium">
+                Contact us for Enterprise pricing
+              </button>
+            </ContactDialog>
           </p>
         </motion.div>
       </div>

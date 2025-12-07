@@ -327,3 +327,128 @@ export function getInviteEmailTemplate({
 </html>
   `;
 }
+
+// ============================================
+// CONTACT FORM EMAIL
+// ============================================
+
+interface ContactFormEmailParams {
+  name: string;
+  email: string;
+  phone?: string;
+  message: string;
+}
+
+export function getContactFormEmailTemplate({
+  name,
+  email,
+  phone,
+  message,
+}: ContactFormEmailParams): string {
+  const timestamp = new Date().toLocaleString('en-US', {
+    weekday: 'long',
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: 'numeric',
+    timeZoneName: 'short',
+  });
+
+  return `
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>New Contact Form Submission</title>
+</head>
+<body style="${baseStyle}">
+  <table role="presentation" style="width: 100%; border-collapse: collapse;">
+    <tr>
+      <td style="padding: 40px 0; text-align: center;">
+        <table role="presentation" style="${cardStyle}">
+          <!-- Header -->
+          <tr>
+            <td style="padding: 32px 40px 24px; text-align: center; border-bottom: 2px solid #3CB371;">
+              <h1 style="margin: 0; font-size: 24px; font-weight: 700; color: #111827;">New Contact Form Submission</h1>
+              <p style="margin: 12px 0 0; font-size: 14px; color: #6b7280;">
+                Received on ${timestamp}
+              </p>
+            </td>
+          </tr>
+
+          <!-- Contact Details -->
+          <tr>
+            <td style="padding: 32px 40px;">
+              <!-- Name -->
+              <div style="margin-bottom: 20px;">
+                <p style="margin: 0 0 4px; font-size: 12px; font-weight: 600; color: #6b7280; text-transform: uppercase; letter-spacing: 0.5px;">
+                  Name
+                </p>
+                <p style="margin: 0; font-size: 16px; color: #111827; font-weight: 500;">
+                  ${name}
+                </p>
+              </div>
+
+              <!-- Email -->
+              <div style="margin-bottom: 20px;">
+                <p style="margin: 0 0 4px; font-size: 12px; font-weight: 600; color: #6b7280; text-transform: uppercase; letter-spacing: 0.5px;">
+                  Email
+                </p>
+                <p style="margin: 0; font-size: 16px; color: #111827;">
+                  <a href="mailto:${email}" style="color: #3CB371; text-decoration: none;">${email}</a>
+                </p>
+              </div>
+
+              ${phone ? `
+              <!-- Phone -->
+              <div style="margin-bottom: 20px;">
+                <p style="margin: 0 0 4px; font-size: 12px; font-weight: 600; color: #6b7280; text-transform: uppercase; letter-spacing: 0.5px;">
+                  Phone
+                </p>
+                <p style="margin: 0; font-size: 16px; color: #111827;">
+                  <a href="tel:${phone}" style="color: #3CB371; text-decoration: none;">${phone}</a>
+                </p>
+              </div>
+              ` : ''}
+
+              <!-- Message -->
+              <div style="margin-top: 24px; padding: 20px; background-color: #f9fafb; border-radius: 8px; border-left: 4px solid #3CB371;">
+                <p style="margin: 0 0 8px; font-size: 12px; font-weight: 600; color: #6b7280; text-transform: uppercase; letter-spacing: 0.5px;">
+                  Message
+                </p>
+                <p style="margin: 0; font-size: 15px; line-height: 24px; color: #374151; white-space: pre-wrap;">
+${message}
+                </p>
+              </div>
+
+              <!-- Quick Reply Button -->
+              <table role="presentation" style="width: 100%;">
+                <tr>
+                  <td style="text-align: center; padding: 32px 0 0;">
+                    <a href="mailto:${email}?subject=Re: Your KeyVault Inquiry" style="${buttonStyle}">
+                      Reply to ${name}
+                    </a>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+
+          <!-- Footer -->
+          <tr>
+            <td style="padding: 24px 40px; background-color: #f9fafb; border-top: 1px solid #e5e7eb; border-radius: 0 0 8px 8px;">
+              <p style="margin: 0; font-size: 12px; line-height: 16px; color: #6b7280; text-align: center;">
+                This message was sent from the KeyVault contact form.
+              </p>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>
+  `;
+}
