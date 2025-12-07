@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { GradientText } from "./gradient-text";
 import { ShinyText, GradualBlur } from "./animations";
 import { TRIAL_PERIOD_DAYS } from "@/lib/billing/plans";
+import { ContactDialog } from "./contact-dialog";
 
 export function CTASection() {
   return (
@@ -98,14 +99,15 @@ export function CTASection() {
                 <ArrowRight className="ml-2 h-5 w-5 group-hover:translate-x-1 transition-transform" />
               </Link>
             </Button>
-            <Button
-              variant="outline"
-              size="lg"
-              asChild
-              className="h-14 px-8 text-base"
-            >
-              <Link href="/contact">Talk to Sales</Link>
-            </Button>
+            <ContactDialog>
+              <Button
+                variant="outline"
+                size="lg"
+                className="h-14 px-8 text-base"
+              >
+                Talk to Sales
+              </Button>
+            </ContactDialog>
           </div>
 
           {/* Trust note */}

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { SiGithub, SiX } from "@icons-pack/react-simple-icons";
+import { ContactDialog } from "./contact-dialog";
 
 function LinkedInIcon({ className }: { className?: string }) {
   return (
@@ -133,9 +134,17 @@ export function Footer() {
             <ul className="space-y-3">
               {footerLinks.company.map((link) => (
                 <li key={link.label}>
-                  <span className="text-sm text-muted-foreground hover:text-foreground transition-colors cursor-default">
-                    {link.label}
-                  </span>
+                  {link.label === "Contact" ? (
+                    <ContactDialog>
+                      <button className="text-sm text-muted-foreground hover:text-foreground transition-colors">
+                        {link.label}
+                      </button>
+                    </ContactDialog>
+                  ) : (
+                    <span className="text-sm text-muted-foreground hover:text-foreground transition-colors cursor-default">
+                      {link.label}
+                    </span>
+                  )}
                 </li>
               ))}
             </ul>
