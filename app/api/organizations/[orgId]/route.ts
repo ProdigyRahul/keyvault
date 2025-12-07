@@ -262,12 +262,8 @@ export async function DELETE(request: NextRequest, context: RouteContext) {
       );
     }
 
-    // Delete organization (cascade will delete members, projects, secrets, etc.)
-    await prisma.organization.delete({
-      where: { id: orgId },
-    });
-
-    // Audit log: Organization deleted
+    // Audit log: Organization deleted (must be created BEFORE deletion
+    // because the audit log has a foreign key to the organization)
     await createAuditLog({
       organizationId: orgId,
       userId: session.user.id,
@@ -282,6 +278,11 @@ export async function DELETE(request: NextRequest, context: RouteContext) {
         ownerUserId: session.user.id,
       },
       ...extractRequestMetadata(request),
+    });
+
+    // Delete organization (cascade will delete members, projects, secrets, audit logs, etc.)
+    await prisma.organization.delete({
+      where: { id: orgId },
     });
 
     return NextResponse.json({ success: true });
