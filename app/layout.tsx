@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { ThemeProvider } from "@/components/theme-provider";
@@ -16,8 +16,123 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "KeyVault - Secure API Key Management",
-  description: "Zero-knowledge API key management for teams",
+  metadataBase: new URL("https://keyvault.sh"),
+
+  title: {
+    default: "KeyVault - Zero-Knowledge API Key Management",
+    template: "%s | KeyVault",
+  },
+
+  description:
+    "KeyVault by Rahul Mistry - Zero-knowledge secrets management platform. Secure your API keys with client-side encryption. Built for developers and teams who take security seriously.",
+
+  keywords: [
+    "KeyVault",
+    "Keyvault",
+    "Keyvault rahul mistry",
+    "Keyvault api",
+    "api vault",
+    "API key management",
+    "secrets management",
+    "zero knowledge encryption",
+    "zero knowledge secrets management",
+    "client-side encryption",
+    "developer tools",
+    "team collaboration",
+    "security",
+    "environment variables",
+    "secure secrets storage",
+    "encrypted vault",
+    "API secrets",
+    "secrets manager",
+  ],
+
+  authors: [
+    {
+      name: "Rahul Mistry",
+      url: "https://github.com/prodigyrahul",
+    },
+  ],
+  creator: "Rahul Mistry",
+  publisher: "KeyVault",
+
+  robots: {
+    index: true,
+    follow: true,
+    googleBot: {
+      index: true,
+      follow: true,
+      "max-video-preview": -1,
+      "max-image-preview": "large",
+      "max-snippet": -1,
+    },
+  },
+
+  openGraph: {
+    type: "website",
+    locale: "en_US",
+    url: "https://keyvault.sh",
+    siteName: "KeyVault",
+    title: "KeyVault - Zero-Knowledge API Key Management",
+    description:
+      "Secure your API keys with client-side encryption. Zero-knowledge architecture means we literally cannot see your secrets. Built for developers and teams who take security seriously.",
+    images: [
+      {
+        url: "/og.png",
+        width: 1200,
+        height: 630,
+        alt: "KeyVault - Zero-Knowledge Secrets Management Platform",
+        type: "image/png",
+      },
+    ],
+  },
+
+  twitter: {
+    card: "summary_large_image",
+    site: "@_rahulmistry",
+    creator: "@_rahulmistry",
+    title: "KeyVault - Zero-Knowledge API Key Management",
+    description:
+      "Secure your API keys with client-side encryption. Zero-knowledge architecture means we literally cannot see your secrets.",
+    images: ["/og.png"],
+  },
+
+  icons: {
+    icon: [
+      { url: "/keyvault.svg", type: "image/svg+xml" },
+      { url: "/logo.png", type: "image/png", sizes: "32x32" },
+    ],
+    apple: [{ url: "/logo.png", sizes: "180x180", type: "image/png" }],
+    shortcut: "/logo.png",
+  },
+
+  manifest: "/manifest.json",
+
+  applicationName: "KeyVault",
+  referrer: "origin-when-cross-origin",
+  category: "technology",
+
+  alternates: {
+    canonical: "https://keyvault.sh",
+  },
+
+  other: {
+    "msapplication-TileColor": "#000000",
+    "apple-mobile-web-app-capable": "yes",
+    "apple-mobile-web-app-status-bar-style": "black-translucent",
+    "apple-mobile-web-app-title": "KeyVault",
+  },
+};
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  maximumScale: 5,
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
+    { media: "(prefers-color-scheme: dark)", color: "#000000" },
+  ],
+  colorScheme: "dark light",
 };
 
 export default function RootLayout({

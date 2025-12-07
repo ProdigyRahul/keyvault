@@ -6,11 +6,7 @@ import { ArrowRight, Play, Shield, Users, Lock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { GradientText } from "./gradient-text";
-import {
-  BlurText,
-  Noise,
-  GradualBlur,
-} from "./animations";
+import { BlurText, Noise, GradualBlur } from "./animations";
 
 const containerVariants = {
   hidden: { opacity: 0 },
@@ -53,7 +49,7 @@ export function HeroSection() {
         />
 
         {/* Top fade */}
-        <div className="absolute inset-x-0 top-0 h-40 bg-gradient-to-b from-background to-transparent" />
+        <div className="absolute inset-x-0 top-0 h-40 bg-linear-to-b from-background to-transparent" />
       </div>
 
       {/* Gradual blur at bottom */}
@@ -110,7 +106,11 @@ export function HeroSection() {
                   className="font-serif italic"
                   initial={{ opacity: 0, filter: "blur(10px)", y: -20 }}
                   animate={{ opacity: 1, filter: "blur(0px)", y: 0 }}
-                  transition={{ duration: 0.6, delay: 0.5, ease: [0.2, 0.8, 0.2, 1] as const }}
+                  transition={{
+                    duration: 0.6,
+                    delay: 0.5,
+                    ease: [0.2, 0.8, 0.2, 1] as const,
+                  }}
                 >
                   <GradientText>better protection</GradientText>
                 </motion.span>
@@ -127,7 +127,10 @@ export function HeroSection() {
             </motion.p>
 
             {/* CTAs */}
-            <motion.div variants={itemVariants} className="flex flex-wrap gap-4">
+            <motion.div
+              variants={itemVariants}
+              className="flex flex-wrap gap-4"
+            >
               <Button
                 size="lg"
                 asChild
@@ -161,14 +164,15 @@ export function HeroSection() {
                   {[1, 2, 3, 4].map((i) => (
                     <div
                       key={i}
-                      className="h-8 w-8 rounded-full border-2 border-background bg-gradient-to-br from-primary/60 to-primary/40 flex items-center justify-center text-[10px] font-medium text-primary-foreground"
+                      className="h-8 w-8 rounded-full border-2 border-background bg-linear-to-br from-primary/60 to-primary/40 flex items-center justify-center text-[10px] font-medium text-primary-foreground"
                     >
                       {String.fromCharCode(64 + i)}
                     </div>
                   ))}
                 </div>
                 <span className="text-sm text-muted-foreground">
-                  <span className="font-medium text-foreground">500+</span> teams
+                  <span className="font-medium text-foreground">500+</span>{" "}
+                  teams
                 </span>
               </div>
               <div className="h-4 w-px bg-border" />
@@ -208,8 +212,16 @@ export function HeroSection() {
               {/* Secrets List */}
               <div className="space-y-3">
                 {[
-                  { key: "STRIPE_SECRET_KEY", type: "API Key", env: "Production" },
-                  { key: "DATABASE_URL", type: "Connection", env: "Production" },
+                  {
+                    key: "STRIPE_SECRET_KEY",
+                    type: "API Key",
+                    env: "Production",
+                  },
+                  {
+                    key: "DATABASE_URL",
+                    type: "Connection",
+                    env: "Production",
+                  },
                   { key: "JWT_SECRET", type: "Secret", env: "All" },
                 ].map((secret, i) => (
                   <motion.div
@@ -259,7 +271,9 @@ export function HeroSection() {
                 </div>
                 <div>
                   <p className="text-xs font-medium">Encrypted</p>
-                  <p className="text-[10px] text-muted-foreground">AES-256-GCM</p>
+                  <p className="text-[10px] text-muted-foreground">
+                    AES-256-GCM
+                  </p>
                 </div>
               </div>
             </div>
@@ -282,7 +296,7 @@ export function HeroSection() {
       </div>
 
       {/* Bottom Gradient */}
-      <div className="absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-background to-transparent pointer-events-none" />
+      <div className="absolute inset-x-0 bottom-0 h-40 bg-linear-to-t from-background to-transparent pointer-events-none" />
     </section>
   );
 }
