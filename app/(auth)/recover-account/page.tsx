@@ -32,7 +32,19 @@ import {
   AlertTriangle,
   ArrowLeft,
   CheckCircle2,
+  LogOut,
 } from "lucide-react";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { signOut } from "@/lib/auth-client";
+import { lockVault } from "@/lib/vault/session";
 
 // KDF Worker response types
 type KDFUnwrapResponse = {
@@ -75,6 +87,20 @@ export default function RecoverAccountPage() {
   const [supportMessage, setSupportMessage] = useState("");
   const [submittingSupport, setSubmittingSupport] = useState(false);
   const [supportSubmitted, setSupportSubmitted] = useState(false);
+
+  // Compute user initials for avatar
+  const initials = session?.user?.name
+    ?.split(" ")
+    .map((n) => n[0])
+    .join("")
+    .toUpperCase()
+    .slice(0, 2) || "?";
+
+  // Handle sign out
+  const handleSignOut = async () => {
+    lockVault();
+    await signOut();
+  };
 
   // Redirect if not authenticated
   if (!isPending && !session) {
@@ -276,6 +302,40 @@ export default function RecoverAccountPage() {
     }
   };
 
+  // User profile dropdown component (positioned next to layout's ThemeToggle)
+  const UserProfileDropdown = () => (
+    <div className="absolute top-4 right-14 z-50">
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <button className="rounded-full focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 focus:ring-offset-background">
+            <Avatar className="h-8 w-8 border-2 border-primary/20 hover:border-primary/50 transition-colors">
+              <AvatarImage src={session?.user?.image || ""} alt={session?.user?.name || ""} />
+              <AvatarFallback className="bg-primary/10 text-primary font-medium text-xs">
+                {initials}
+              </AvatarFallback>
+            </Avatar>
+          </button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-56 rounded-xl">
+          <DropdownMenuLabel className="font-normal">
+            <div className="flex flex-col space-y-1">
+              <p className="text-sm font-medium">{session?.user?.name || "User"}</p>
+              <p className="text-xs text-muted-foreground truncate">{session?.user?.email}</p>
+            </div>
+          </DropdownMenuLabel>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem
+            onClick={handleSignOut}
+            className="cursor-pointer text-destructive focus:text-destructive focus:bg-destructive/10"
+          >
+            <LogOut className="mr-2 h-4 w-4" />
+            Sign out
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </div>
+  );
+
   // Loading state
   if (isPending) {
     return (
@@ -288,43 +348,48 @@ export default function RecoverAccountPage() {
   // Success step
   if (currentStep === "success") {
     return (
-      <div className="flex flex-col gap-6">
-        <div className="flex flex-col items-center text-center gap-4">
-          <div className="flex h-16 w-16 items-center justify-center rounded-full bg-green-500/10">
-            <CheckCircle2 className="h-8 w-8 text-green-500" />
+      <>
+        <UserProfileDropdown />
+        <div className="flex flex-col gap-6">
+          <div className="flex flex-col items-center text-center gap-4">
+            <div className="flex h-16 w-16 items-center justify-center rounded-full bg-green-500/10">
+              <CheckCircle2 className="h-8 w-8 text-green-500" />
+            </div>
+            <div>
+              <h1 className="text-3xl md:text-4xl font-serif font-semibold leading-tight tracking-tight">
+                Password Reset Complete
+              </h1>
+              <p className="mt-2 text-muted-foreground">
+                Your master password has been successfully reset.
+              </p>
+            </div>
           </div>
-          <div>
-            <h1 className="text-3xl md:text-4xl font-serif font-semibold leading-tight tracking-tight">
-              Password Reset Complete
-            </h1>
-            <p className="mt-2 text-muted-foreground">
-              Your master password has been successfully reset.
-            </p>
-          </div>
-        </div>
 
-        <Button
-          onClick={() => router.push("/unlock")}
-          className="w-full rounded-2xl py-6 font-medium text-base shadow-lg shadow-primary/20 hover:scale-[1.02] active:scale-[0.98] transition-all"
-        >
-          Go to Unlock
-        </Button>
-      </div>
+          <Button
+            onClick={() => router.push("/unlock")}
+            className="w-full rounded-2xl py-6 font-medium text-base shadow-lg shadow-primary/20 hover:scale-[1.02] active:scale-[0.98] transition-all"
+          >
+            Go to Unlock
+          </Button>
+        </div>
+      </>
     );
   }
 
   // Set new password step
   if (currentStep === "set-password") {
     return (
-      <div className="flex flex-col gap-6">
-        <div>
-          <h1 className="text-3xl md:text-4xl font-serif font-semibold leading-tight tracking-tight">
-            Set New Password
-          </h1>
-          <p className="mt-2 text-muted-foreground">
-            Create a new master password for your vault.
-          </p>
-        </div>
+      <>
+        <UserProfileDropdown />
+        <div className="flex flex-col gap-6">
+          <div>
+            <h1 className="text-3xl md:text-4xl font-serif font-semibold leading-tight tracking-tight">
+              Set New Password
+            </h1>
+            <p className="mt-2 text-muted-foreground">
+              Create a new master password for your vault.
+            </p>
+          </div>
 
         <form
           onSubmit={(e) => {
@@ -383,15 +448,18 @@ export default function RecoverAccountPage() {
             )}
           </Button>
         </form>
-      </div>
+        </div>
+      </>
     );
   }
 
   // Main recovery page with tabs
   return (
-    <div className="flex flex-col gap-6">
-      {/* Back link */}
-      <Link
+    <>
+      <UserProfileDropdown />
+      <div className="flex flex-col gap-6">
+        {/* Back link */}
+        <Link
         href="/unlock"
         className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors w-fit"
       >
@@ -533,6 +601,7 @@ export default function RecoverAccountPage() {
           )}
         </TabsContent>
       </Tabs>
-    </div>
+      </div>
+    </>
   );
 }
