@@ -24,24 +24,24 @@ const footerLinks = {
     { label: "Features", href: "#features" },
     { label: "Pricing", href: "#pricing" },
     { label: "Security", href: "#security" },
-    { label: "Changelog", href: "/changelog" },
+    { label: "Changelog", href: "#" },
   ],
   resources: [
-    { label: "Documentation", href: "https://docs.keyvault.sh", external: true },
-    { label: "API Reference", href: "https://docs.keyvault.sh/api", external: true },
-    { label: "Status", href: "https://status.keyvault.sh", external: true },
-    { label: "Support", href: "/support" },
+    { label: "Documentation", href: "#" },
+    { label: "API Reference", href: "#" },
+    { label: "Status", href: "#" },
+    { label: "Support", href: "#" },
   ],
   company: [
-    { label: "About", href: "/about" },
-    { label: "Blog", href: "/blog" },
-    { label: "Careers", href: "/careers" },
-    { label: "Contact", href: "/contact" },
+    { label: "About", href: "#" },
+    { label: "Blog", href: "#" },
+    { label: "Careers", href: "#" },
+    { label: "Contact", href: "#" },
   ],
   legal: [
-    { label: "Privacy Policy", href: "/privacy" },
-    { label: "Terms of Service", href: "/terms" },
-    { label: "Cookie Policy", href: "/cookies" },
+    { label: "Privacy Policy", href: "#" },
+    { label: "Terms of Service", href: "#" },
+    { label: "Cookie Policy", href: "#" },
   ],
 };
 
@@ -118,15 +118,10 @@ export function Footer() {
             <h4 className="font-medium text-sm mb-4">Resources</h4>
             <ul className="space-y-3">
               {footerLinks.resources.map((link) => (
-                <li key={link.href}>
-                  <Link
-                    href={link.href}
-                    target={link.external ? "_blank" : undefined}
-                    rel={link.external ? "noopener noreferrer" : undefined}
-                    className="text-sm text-muted-foreground hover:text-foreground transition-colors"
-                  >
+                <li key={link.label}>
+                  <span className="text-sm text-muted-foreground hover:text-foreground transition-colors cursor-default">
                     {link.label}
-                  </Link>
+                  </span>
                 </li>
               ))}
             </ul>
@@ -137,13 +132,10 @@ export function Footer() {
             <h4 className="font-medium text-sm mb-4">Company</h4>
             <ul className="space-y-3">
               {footerLinks.company.map((link) => (
-                <li key={link.href}>
-                  <Link
-                    href={link.href}
-                    className="text-sm text-muted-foreground hover:text-foreground transition-colors"
-                  >
+                <li key={link.label}>
+                  <span className="text-sm text-muted-foreground hover:text-foreground transition-colors cursor-default">
                     {link.label}
-                  </Link>
+                  </span>
                 </li>
               ))}
             </ul>
@@ -154,13 +146,10 @@ export function Footer() {
             <h4 className="font-medium text-sm mb-4">Legal</h4>
             <ul className="space-y-3">
               {footerLinks.legal.map((link) => (
-                <li key={link.href}>
-                  <Link
-                    href={link.href}
-                    className="text-sm text-muted-foreground hover:text-foreground transition-colors"
-                  >
+                <li key={link.label}>
+                  <span className="text-sm text-muted-foreground hover:text-foreground transition-colors cursor-default">
                     {link.label}
-                  </Link>
+                  </span>
                 </li>
               ))}
             </ul>

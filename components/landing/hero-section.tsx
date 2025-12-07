@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import Link from "next/link";
-import { ArrowRight, Play, Shield, Users, Lock, Eye, EyeOff, Copy, Check } from "lucide-react";
+import { ArrowRight, Users, Lock, Eye, EyeOff, Copy, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { GradientText } from "./gradient-text";
@@ -159,60 +159,18 @@ export function HeroSection() {
               Built for teams who take security seriously.
             </motion.p>
 
-            {/* CTAs */}
-            <motion.div
-              variants={itemVariants}
-              className="flex flex-wrap gap-4"
-            >
+            {/* CTA */}
+            <motion.div variants={itemVariants}>
               <Button
                 size="lg"
                 asChild
-                className="group h-12 px-6 text-base shadow-lg shadow-primary/25 hover:shadow-xl hover:shadow-primary/30 transition-all"
+                className="group h-12 px-8 text-base shadow-lg shadow-primary/25 hover:shadow-xl hover:shadow-primary/30 transition-all"
               >
                 <Link href="/sign-up">
-                  Start Free
+                  Get Started Free
                   <ArrowRight className="ml-2 h-4 w-4 group-hover:translate-x-0.5 transition-transform" />
                 </Link>
               </Button>
-              <Button
-                variant="outline"
-                size="lg"
-                asChild
-                className="h-12 px-6 text-base group"
-              >
-                <Link href="#demo">
-                  <Play className="mr-2 h-4 w-4 group-hover:scale-110 transition-transform" />
-                  Watch Demo
-                </Link>
-              </Button>
-            </motion.div>
-
-            {/* Social Proof */}
-            <motion.div
-              variants={itemVariants}
-              className="flex flex-wrap items-center gap-6 pt-4"
-            >
-              <div className="flex items-center gap-2">
-                <div className="flex -space-x-2">
-                  {[1, 2, 3, 4].map((i) => (
-                    <div
-                      key={i}
-                      className="h-8 w-8 rounded-full border-2 border-background bg-linear-to-br from-primary/60 to-primary/40 flex items-center justify-center text-[10px] font-medium text-primary-foreground"
-                    >
-                      {String.fromCharCode(64 + i)}
-                    </div>
-                  ))}
-                </div>
-                <span className="text-sm text-muted-foreground">
-                  <span className="font-medium text-foreground">500+</span>{" "}
-                  teams
-                </span>
-              </div>
-              <div className="h-4 w-px bg-border" />
-              <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                <Shield className="h-4 w-4 text-primary" />
-                <span>SOC 2 Ready</span>
-              </div>
             </motion.div>
           </div>
 

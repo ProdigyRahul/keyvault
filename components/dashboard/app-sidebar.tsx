@@ -10,6 +10,7 @@ import {
   CreditCard,
   Users,
   ChevronRight,
+  Bug,
   type LucideIcon,
 } from "lucide-react";
 
@@ -73,6 +74,11 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   ];
 
   const secondaryNav: NavItem[] = [
+    {
+      title: "Report Bug/Feature",
+      url: "/dashboard/feedback",
+      icon: Bug,
+    },
     {
       title: "Settings",
       url: "/dashboard/settings",
