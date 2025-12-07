@@ -48,19 +48,19 @@ const footerLinks = {
 export function Footer() {
   return (
     <footer className="border-t border-border bg-background">
-      <div className="container mx-auto px-4 md:px-6 py-12 md:py-16">
-        <div className="grid grid-cols-2 md:grid-cols-6 gap-8 lg:gap-12">
+      <div className="container mx-auto px-4 md:px-6 py-8 md:py-12 lg:py-16">
+        <div className="grid grid-cols-2 md:grid-cols-6 gap-6 sm:gap-8 lg:gap-12">
           {/* Brand Column */}
           <div className="col-span-2">
-            <Link href="/" className="flex items-center gap-3 group mb-4">
+            <Link href="/" className="flex items-center gap-2 sm:gap-3 group mb-4">
               <Image
                 src="/keyvault.svg"
                 alt="KeyVault"
                 width={36}
                 height={36}
-                className="h-9 w-9"
+                className="h-7 w-7 sm:h-9 sm:w-9"
               />
-              <span className="font-bold text-[22px] tracking-tight">KeyVault</span>
+              <span className="font-bold text-lg sm:text-xl md:text-[22px] tracking-tight">KeyVault</span>
             </Link>
             <p className="text-sm text-muted-foreground mb-6 max-w-xs">
               Zero-knowledge secrets management for teams who take security seriously.
