@@ -51,7 +51,7 @@ export function TestimonialsSection() {
     <section className="py-24 md:py-32 relative overflow-hidden">
       {/* Background */}
       <div className="absolute inset-0 -z-10">
-        <div className="absolute inset-0 bg-gradient-to-b from-transparent via-primary/[0.02] to-transparent" />
+        <div className="absolute inset-0 bg-linear-to-b from-transparent via-primary/2 to-transparent" />
       </div>
 
       <div className="container mx-auto px-4 md:px-6">
@@ -106,7 +106,7 @@ export function TestimonialsSection() {
 
                     {/* Author */}
                     <div className="flex items-center gap-3">
-                      <div className="h-10 w-10 rounded-full bg-gradient-to-br from-primary/60 to-primary/40 flex items-center justify-center text-primary-foreground font-medium text-sm">
+                      <div className="h-10 w-10 rounded-full bg-linear-to-br from-primary/60 to-primary/40 flex items-center justify-center text-primary-foreground font-medium text-sm">
                         {testimonial.author
                           .split(" ")
                           .map((n) => n[0])
