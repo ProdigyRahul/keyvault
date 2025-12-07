@@ -1,7 +1,7 @@
 {
   "name": "KeyVault - Zero-Knowledge Secrets Management",
   "short_name": "KeyVault",
-  "description": "Secure your API keys with client-side encryption. Zero-knowledge architecture means we literally cannot see your secrets. Built for developers and teams who take security seriously.",
+  "description": "Secure your API keys with client-side encryption. Zero-knowledge architecture means we literally cannot see your secrets.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#000000",
@@ -9,13 +9,13 @@
   "orientation": "portrait-primary",
   "icons": [
     {
-      "src": "/logo.png",
+      "src": "/android-chrome-192x192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/logo.png",
+      "src": "/android-chrome-512x512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any maskable"
