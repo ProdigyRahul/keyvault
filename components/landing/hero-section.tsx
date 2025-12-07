@@ -182,21 +182,21 @@ export function HeroSection() {
             {/* Main Card */}
             <div className="relative bg-card/80 backdrop-blur-xl border border-border/50 rounded-2xl p-4 sm:p-6 shadow-2xl overflow-hidden">
               {/* Header */}
-              <div className="flex items-center justify-between mb-6">
-                <div className="flex items-center gap-3">
-                  <div className="h-10 w-10 rounded-lg bg-primary/10 flex items-center justify-center">
-                    <Lock className="h-5 w-5 text-primary" />
+              <div className="flex items-center justify-between mb-4 sm:mb-6 gap-2">
+                <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+                  <div className="h-8 w-8 sm:h-10 sm:w-10 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">
+                    <Lock className="h-4 w-4 sm:h-5 sm:w-5 text-primary" />
                   </div>
-                  <div>
-                    <p className="font-medium text-sm">Production Secrets</p>
-                    <p className="text-xs text-muted-foreground">
+                  <div className="min-w-0">
+                    <p className="font-medium text-xs sm:text-sm truncate">Production Secrets</p>
+                    <p className="text-[10px] sm:text-xs text-muted-foreground">
                       12 secrets encrypted
                     </p>
                   </div>
                 </div>
-                <Badge variant="secondary" className="text-xs">
-                  <span className="h-1.5 w-1.5 rounded-full bg-green-500 mr-1.5" />
-                  Vault Unlocked
+                <Badge variant="secondary" className="text-[10px] sm:text-xs shrink-0">
+                  <span className="h-1.5 w-1.5 rounded-full bg-green-500 mr-1 sm:mr-1.5" />
+                  <span className="hidden xs:inline">Vault </span>Unlocked
                 </Badge>
               </div>
 
