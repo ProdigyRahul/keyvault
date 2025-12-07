@@ -110,7 +110,6 @@ export async function POST(
         html: getInviteEmailTemplate({
           orgName: invitation.organization.name,
           inviterName: session.user.name || session.user.email,
-          role: invitation.role,
           inviteLink: `${process.env.NEXT_PUBLIC_APP_URL}/verify-invite/${newToken}`,
           code: newCode,
           expiresAt: updatedInvitation.expiresAt,

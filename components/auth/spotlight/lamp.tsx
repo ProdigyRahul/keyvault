@@ -1,7 +1,6 @@
 "use client"
 
 import { motion, type MotionValue } from "framer-motion"
-import Image from "next/image"
 
 interface LampProps {
   x: MotionValue<number>
@@ -44,12 +43,10 @@ export function Lamp({ x, y, rotation, anchor, onPointerDown }: LampProps) {
         onPointerDown={onPointerDown}
       >
         {/* Lamp image */}
-        <Image
+        <img
           src="/lumi2.png"
           alt="Hanging lamp"
-          fill
-          sizes="120px"
-          className="absolute top-[-38px] inset-0 object-contain pointer-events-none z-10"
+          className="absolute top-[-38px] inset-0 w-full h-full object-contain pointer-events-none z-10"
         />
 
         {/* Pull cord hotspot */}

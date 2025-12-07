@@ -13,7 +13,6 @@ import { z } from "zod";
 
 const createInviteSchema = z.object({
   inviteeEmail: z.string().email(),
-  role: z.enum(["OWNER", "ADMIN", "MEMBER", "VIEWER"]).default("MEMBER"),
 });
 
 /**
@@ -43,7 +42,8 @@ export async function POST(
       );
     }
 
-    const { inviteeEmail, role } = validation.data;
+    const { inviteeEmail } = validation.data;
+    const role = "MEMBER"; // All new invites join as MEMBER - real permissions happen at project level
 
     // Check membership and permissions
     const membership = await prisma.organizationMember.findUnique({
@@ -199,7 +199,6 @@ export async function POST(
         html: getInviteEmailTemplate({
           orgName: organization.name,
           inviterName: session.user.name || session.user.email,
-          role,
           inviteLink: `${process.env.NEXT_PUBLIC_APP_URL}/verify-invite/${token}`,
           code,
           expiresAt: invitation.expiresAt,

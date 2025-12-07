@@ -22,20 +22,12 @@ import {
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { useInvitations } from "@/hooks/use-invitations";
 
 const formSchema = z.object({
   inviteeEmail: z.string().email("Invalid email address"),
-  role: z.enum(["OWNER", "ADMIN", "MEMBER", "VIEWER"]),
 });
 
 type FormValues = z.infer<typeof formSchema>;
@@ -57,7 +49,6 @@ export function InviteMemberDialog({
     resolver: zodResolver(formSchema),
     defaultValues: {
       inviteeEmail: "",
-      role: "MEMBER",
     },
   });
 
@@ -66,7 +57,6 @@ export function InviteMemberDialog({
       {
         orgId: organizationId,
         inviteeEmail: values.inviteeEmail,
-        role: values.role,
       },
       {
         onSuccess: () => {
@@ -106,37 +96,6 @@ export function InviteMemberDialog({
                   </FormControl>
                   <FormDescription>
                     The person you&apos;re inviting must sign up with this exact email address
-                  </FormDescription>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-
-            <FormField
-              control={form.control}
-              name="role"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Role</FormLabel>
-                  <Select
-                    value={field.value}
-                    onValueChange={field.onChange}
-                    disabled={isCreating}
-                  >
-                    <FormControl>
-                      <SelectTrigger>
-                        <SelectValue placeholder="Select a role" />
-                      </SelectTrigger>
-                    </FormControl>
-                    <SelectContent>
-                      <SelectItem value="VIEWER">Viewer</SelectItem>
-                      <SelectItem value="MEMBER">Member</SelectItem>
-                      <SelectItem value="ADMIN">Admin</SelectItem>
-                      <SelectItem value="OWNER">Owner</SelectItem>
-                    </SelectContent>
-                  </Select>
-                  <FormDescription>
-                    Choose the level of access for this team member
                   </FormDescription>
                   <FormMessage />
                 </FormItem>

@@ -115,7 +115,6 @@ export function PendingInvitesTable({
           <TableHeader>
             <TableRow>
               <TableHead>Email</TableHead>
-              <TableHead>Role</TableHead>
               <TableHead>Invited By</TableHead>
               <TableHead>Sent</TableHead>
               <TableHead>Expires</TableHead>
@@ -136,9 +135,6 @@ export function PendingInvitesTable({
                       </Avatar>
                       <span className="font-medium">{invite.inviteeEmail}</span>
                     </div>
-                  </TableCell>
-                  <TableCell>
-                    <Badge variant="outline">{invite.role}</Badge>
                   </TableCell>
                   <TableCell>
                     <span className="text-sm text-muted-foreground">

@@ -2,14 +2,24 @@
 
 import { useState, useEffect, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useSession } from '@/lib/auth-client';
+import Link from 'next/link';
+import { useSession, signOut } from '@/lib/auth-client';
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import { setVaultUnlocked } from '@/lib/vault/session';
+import { setVaultUnlocked, lockVault } from '@/lib/vault/session';
 import { toast } from 'sonner';
-import { Loader2, Lock, AlertCircle, Eye, EyeOff } from 'lucide-react';
+import { Loader2, Lock, AlertCircle, Eye, EyeOff, LogOut } from 'lucide-react';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { AnimatedSpotlight } from '@/components/auth/spotlight';
 import { GlassInputWrapper } from '@/components/auth/glass-input-wrapper';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 
 // Web Worker response type
 type KDFUnwrapResponse = {
@@ -61,6 +71,29 @@ function UnlockPageContent() {
     }, 1000);
     return () => clearInterval(interval);
   }, [locked, lockoutRemaining]);
+
+  // User info for avatar dropdown
+  const user = session?.user;
+  const initials = user?.name
+    ? user.name
+        .split(' ')
+        .map((n) => n[0])
+        .join('')
+        .toUpperCase()
+        .slice(0, 2)
+    : user?.email?.slice(0, 2).toUpperCase() || 'U';
+
+  // Sign out handler
+  const handleSignOut = async () => {
+    lockVault();
+    try {
+      await signOut();
+    } catch (error) {
+      console.error('Failed to sign out:', error);
+    } finally {
+      router.push('/sign-in');
+    }
+  };
 
   const handleUnlock = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -245,9 +278,39 @@ function UnlockPageContent() {
     <div className="min-h-dvh flex flex-col md:flex-row font-sans w-full overflow-hidden bg-background text-foreground">
       {/* Left column: Unlock content (50%) */}
       <section className="flex-1 flex items-center justify-center p-6 md:p-8 relative z-10 min-h-dvh md:min-h-0">
-        {/* Theme toggle in top-right of left panel */}
-        <div className="absolute top-4 right-4 z-50">
+        {/* Top bar - Theme toggle and user dropdown */}
+        <div className="absolute top-4 right-4 z-50 flex items-center gap-3">
           <ThemeToggle />
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button className="rounded-full focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 focus:ring-offset-background">
+                <Avatar className="h-8 w-8 border-2 border-primary/20 hover:border-primary/50 transition-colors">
+                  <AvatarImage src={user?.image || ''} alt={user?.name || ''} />
+                  <AvatarFallback className="bg-primary/10 text-primary font-medium text-xs">
+                    {initials}
+                  </AvatarFallback>
+                </Avatar>
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-56 rounded-xl">
+              <DropdownMenuLabel className="font-normal">
+                <div className="flex flex-col space-y-1">
+                  <p className="text-sm font-medium">{user?.name || 'User'}</p>
+                  <p className="text-xs text-muted-foreground truncate">
+                    {user?.email}
+                  </p>
+                </div>
+              </DropdownMenuLabel>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                onClick={handleSignOut}
+                className="cursor-pointer text-destructive focus:text-destructive focus:bg-destructive/10"
+              >
+                <LogOut className="mr-2 h-4 w-4" />
+                Sign out
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
 
         <div className="w-full max-w-md">
@@ -343,6 +406,16 @@ function UnlockPageContent() {
                 )}
               </button>
             </form>
+
+            {/* Forgot password link */}
+            <div className="animate-element animate-delay-400 text-center">
+              <Link
+                href="/recover-account"
+                className="text-sm text-muted-foreground hover:text-primary transition-colors"
+              >
+                Forgot your master password?
+              </Link>
+            </div>
           </div>
         </div>
       </section>
