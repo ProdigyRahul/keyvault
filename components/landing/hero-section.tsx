@@ -1,8 +1,9 @@
 "use client";
 
-import { motion } from "framer-motion";
+import { useState } from "react";
+import { motion, AnimatePresence } from "framer-motion";
 import Link from "next/link";
-import { ArrowRight, Play, Shield, Users, Lock } from "lucide-react";
+import { ArrowRight, Users, Lock, Eye, EyeOff, Copy, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { GradientText } from "./gradient-text";
@@ -25,7 +26,39 @@ const itemVariants = {
   },
 };
 
+const fakeRevealedValues: Record<string, string> = {
+  STRIPE_SECRET_KEY: "sk_live_51Hb••••••••",
+  DATABASE_URL: "postgres://user:••••",
+  JWT_SECRET: "eyJhbGciOiJIUzI1••••",
+};
+
 export function HeroSection() {
+  const [revealedSecrets, setRevealedSecrets] = useState<Set<number>>(new Set());
+  const [copiedSecrets, setCopiedSecrets] = useState<Set<number>>(new Set());
+
+  const toggleReveal = (index: number) => {
+    setRevealedSecrets((prev) => {
+      const next = new Set(prev);
+      if (next.has(index)) {
+        next.delete(index);
+      } else {
+        next.add(index);
+      }
+      return next;
+    });
+  };
+
+  const handleCopy = (index: number) => {
+    setCopiedSecrets((prev) => new Set(prev).add(index));
+    setTimeout(() => {
+      setCopiedSecrets((prev) => {
+        const next = new Set(prev);
+        next.delete(index);
+        return next;
+      });
+    }, 1500);
+  };
+
   return (
     <section className="relative min-h-screen flex items-center justify-center overflow-hidden">
       {/* Noise overlay - static for performance */}
@@ -126,60 +159,18 @@ export function HeroSection() {
               Built for teams who take security seriously.
             </motion.p>
 
-            {/* CTAs */}
-            <motion.div
-              variants={itemVariants}
-              className="flex flex-wrap gap-4"
-            >
+            {/* CTA */}
+            <motion.div variants={itemVariants}>
               <Button
                 size="lg"
                 asChild
-                className="group h-12 px-6 text-base shadow-lg shadow-primary/25 hover:shadow-xl hover:shadow-primary/30 transition-all"
+                className="group h-12 px-8 text-base shadow-lg shadow-primary/25 hover:shadow-xl hover:shadow-primary/30 transition-all"
               >
                 <Link href="/sign-up">
-                  Start Free
+                  Get Started Free
                   <ArrowRight className="ml-2 h-4 w-4 group-hover:translate-x-0.5 transition-transform" />
                 </Link>
               </Button>
-              <Button
-                variant="outline"
-                size="lg"
-                asChild
-                className="h-12 px-6 text-base group"
-              >
-                <Link href="#demo">
-                  <Play className="mr-2 h-4 w-4 group-hover:scale-110 transition-transform" />
-                  Watch Demo
-                </Link>
-              </Button>
-            </motion.div>
-
-            {/* Social Proof */}
-            <motion.div
-              variants={itemVariants}
-              className="flex flex-wrap items-center gap-6 pt-4"
-            >
-              <div className="flex items-center gap-2">
-                <div className="flex -space-x-2">
-                  {[1, 2, 3, 4].map((i) => (
-                    <div
-                      key={i}
-                      className="h-8 w-8 rounded-full border-2 border-background bg-linear-to-br from-primary/60 to-primary/40 flex items-center justify-center text-[10px] font-medium text-primary-foreground"
-                    >
-                      {String.fromCharCode(64 + i)}
-                    </div>
-                  ))}
-                </div>
-                <span className="text-sm text-muted-foreground">
-                  <span className="font-medium text-foreground">500+</span>{" "}
-                  teams
-                </span>
-              </div>
-              <div className="h-4 w-px bg-border" />
-              <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                <Shield className="h-4 w-4 text-primary" />
-                <span>SOC 2 Ready</span>
-              </div>
             </motion.div>
           </div>
 
@@ -246,9 +237,66 @@ export function HeroSection() {
                       <span className="text-xs px-2 py-0.5 rounded bg-primary/10 text-primary">
                         {secret.env}
                       </span>
-                      <span className="font-mono text-xs text-muted-foreground">
-                        ••••••••
-                      </span>
+                      <AnimatePresence mode="wait">
+                        <motion.span
+                          key={revealedSecrets.has(i) ? "revealed" : "hidden"}
+                          initial={{ opacity: 0, y: 4 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          exit={{ opacity: 0, y: -4 }}
+                          transition={{ duration: 0.15 }}
+                          className="font-mono text-xs text-muted-foreground min-w-[90px] text-right"
+                        >
+                          {revealedSecrets.has(i)
+                            ? fakeRevealedValues[secret.key]
+                            : "••••••••"}
+                        </motion.span>
+                      </AnimatePresence>
+                      <motion.button
+                        onClick={() => toggleReveal(i)}
+                        whileHover={{ scale: 1.1 }}
+                        whileTap={{ scale: 0.95 }}
+                        className="p-1.5 rounded-md hover:bg-muted transition-colors"
+                        aria-label={revealedSecrets.has(i) ? "Hide secret" : "Reveal secret"}
+                      >
+                        <AnimatePresence mode="wait">
+                          <motion.div
+                            key={revealedSecrets.has(i) ? "eyeoff" : "eye"}
+                            initial={{ opacity: 0, scale: 0.8 }}
+                            animate={{ opacity: 1, scale: 1 }}
+                            exit={{ opacity: 0, scale: 0.8 }}
+                            transition={{ duration: 0.12 }}
+                          >
+                            {revealedSecrets.has(i) ? (
+                              <EyeOff className="h-3.5 w-3.5 text-muted-foreground" />
+                            ) : (
+                              <Eye className="h-3.5 w-3.5 text-muted-foreground" />
+                            )}
+                          </motion.div>
+                        </AnimatePresence>
+                      </motion.button>
+                      <motion.button
+                        onClick={() => handleCopy(i)}
+                        whileHover={{ scale: 1.1 }}
+                        whileTap={{ scale: 0.9 }}
+                        className="p-1.5 rounded-md hover:bg-muted transition-colors"
+                        aria-label="Copy secret"
+                      >
+                        <AnimatePresence mode="wait">
+                          <motion.div
+                            key={copiedSecrets.has(i) ? "check" : "copy"}
+                            initial={{ opacity: 0, scale: 0.8 }}
+                            animate={{ opacity: 1, scale: 1 }}
+                            exit={{ opacity: 0, scale: 0.8 }}
+                            transition={{ duration: 0.12 }}
+                          >
+                            {copiedSecrets.has(i) ? (
+                              <Check className="h-3.5 w-3.5 text-green-500" />
+                            ) : (
+                              <Copy className="h-3.5 w-3.5 text-muted-foreground" />
+                            )}
+                          </motion.div>
+                        </AnimatePresence>
+                      </motion.button>
                     </div>
                   </motion.div>
                 ))}
@@ -263,20 +311,6 @@ export function HeroSection() {
               </div>
             </div>
 
-            {/* Floating Card - hidden on smaller screens, positioned far outside card */}
-            <div className="hidden 2xl:block absolute -left-40 -bottom-8 bg-card border border-border/50 rounded-xl p-3 shadow-lg backdrop-blur-sm cursor-pointer hover-float-up">
-              <div className="flex items-center gap-2">
-                <div className="h-8 w-8 rounded-lg bg-primary/10 flex items-center justify-center">
-                  <Lock className="h-4 w-4 text-primary" />
-                </div>
-                <div>
-                  <p className="text-xs font-medium">Zero-Knowledge</p>
-                  <p className="text-[10px] text-muted-foreground">
-                    We can&apos;t see your keys
-                  </p>
-                </div>
-              </div>
-            </div>
           </motion.div>
         </motion.div>
       </div>

@@ -14,34 +14,34 @@ import {
 const testimonials = [
   {
     quote:
+      "The UI is incredibly intuitive. KeyVault nails the balance between security and usability. Managing secrets has never looked this good.",
+    author: "Pratham Patel",
+    role: "UI/UX Developer",
+    company: null,
+    rating: 5,
+  },
+  {
+    quote:
       "KeyVault replaced our scattered .env files and Slack messages. The zero-knowledge architecture means we finally have real security, not security theater.",
-    author: "Sarah Chen",
-    role: "CTO",
-    company: "TechStartup",
+    author: "Aum Tamboli",
+    role: "Full Stack Developer",
+    company: "TenderX",
     rating: 5,
   },
   {
     quote:
-      "Onboarding new developers used to be a nightmare of finding and sharing API keys. Now it's just sending an invite link. Game changer.",
-    author: "Marcus Johnson",
-    role: "Engineering Lead",
-    company: "DevAgency",
-    rating: 5,
-  },
-  {
-    quote:
-      "The audit logs saved us during our SOC 2 audit. Having a complete trail of who accessed what secrets and when made compliance straightforward.",
-    author: "Priya Patel",
-    role: "Security Engineer",
-    company: "FinSecure",
+      "As a founder, I need tools that just work. KeyVault gives me peace of mind knowing our API keys are secure without adding complexity to our workflow.",
+    author: "Nilay Shah",
+    role: "Founder",
+    company: null,
     rating: 5,
   },
   {
     quote:
       "Finally, a secrets manager that doesn't require a PhD to set up. We were up and running in under 10 minutes with the entire team.",
-    author: "Alex Rivera",
+    author: "Manthan Kapadia",
     role: "Full Stack Developer",
-    company: "Indie Labs",
+    company: null,
     rating: 5,
   },
 ];
@@ -115,7 +115,7 @@ export function TestimonialsSection() {
                       <div>
                         <p className="font-medium text-sm">{testimonial.author}</p>
                         <p className="text-xs text-muted-foreground">
-                          {testimonial.role} at {testimonial.company}
+                          {testimonial.role}{testimonial.company ? ` at ${testimonial.company}` : ""}
                         </p>
                       </div>
                     </div>

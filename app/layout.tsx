@@ -99,14 +99,16 @@ export const metadata: Metadata = {
 
   icons: {
     icon: [
+      { url: "/favicon.ico", sizes: "48x48" },
+      { url: "/favicon-32x32.png", type: "image/png", sizes: "32x32" },
+      { url: "/favicon-16x16.png", type: "image/png", sizes: "16x16" },
       { url: "/keyvault.svg", type: "image/svg+xml" },
-      { url: "/logo.png", type: "image/png", sizes: "32x32" },
     ],
-    apple: [{ url: "/logo.png", sizes: "180x180", type: "image/png" }],
-    shortcut: "/logo.png",
+    apple: [{ url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
+    shortcut: "/favicon.ico",
   },
 
-  manifest: "/manifest.json",
+  manifest: "/site.webmanifest",
 
   applicationName: "KeyVault",
   referrer: "origin-when-cross-origin",

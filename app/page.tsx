@@ -2,7 +2,7 @@ import { Metadata } from "next";
 import {
   Navbar,
   HeroSection,
-  TrustBar,
+  // TrustBar, // Commented out - no company logos yet
   FeaturesSection,
   SecuritySection,
   PricingSection,
@@ -205,7 +205,7 @@ export default function LandingPage() {
       <Navbar />
       <main>
         <HeroSection />
-        <TrustBar />
+        {/* <TrustBar /> */}
         <FeaturesSection />
         <SecuritySection />
         <PricingSection />
