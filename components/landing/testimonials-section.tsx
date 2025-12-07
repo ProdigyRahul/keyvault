@@ -87,8 +87,8 @@ export function TestimonialsSection() {
           >
             <CarouselContent className="-ml-4">
               {testimonials.map((testimonial, i) => (
-                <CarouselItem key={i} className="pl-4 md:basis-1/2 lg:basis-1/2">
-                  <div className="h-full p-6 rounded-2xl border border-border/50 bg-card/50 backdrop-blur-sm hover:border-primary/20 transition-colors">
+                <CarouselItem key={i} className="pl-4 basis-full md:basis-1/2">
+                  <div className="h-full p-4 sm:p-6 rounded-2xl border border-border/50 bg-card/50 backdrop-blur-sm hover:border-primary/20 transition-colors">
                     {/* Quote Icon */}
                     <div className="flex items-center justify-between mb-4">
                       <Quote className="h-8 w-8 text-primary/30" />
