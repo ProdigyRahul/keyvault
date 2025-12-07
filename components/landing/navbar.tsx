@@ -9,11 +9,18 @@ import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { cn } from "@/lib/utils";
 
-const navLinks = [
+type NavLink = {
+  href: string;
+  label: string;
+  external?: boolean;
+  comingSoon?: boolean;
+};
+
+const navLinks: NavLink[] = [
   { href: "#features", label: "Features" },
   { href: "#security", label: "Security" },
   { href: "#pricing", label: "Pricing" },
-  { href: "https://docs.keyvault.sh", label: "Docs", external: true },
+  { href: "#", label: "Docs", comingSoon: true },
 ];
 
 export function Navbar() {
@@ -55,18 +62,31 @@ export function Navbar() {
 
             {/* Desktop Navigation */}
             <div className="hidden md:flex items-center gap-1">
-              {navLinks.map((link) => (
-                <Link
-                  key={link.href}
-                  href={link.href}
-                  target={link.external ? "_blank" : undefined}
-                  rel={link.external ? "noopener noreferrer" : undefined}
-                  className="relative px-4 py-2 text-[15px] font-medium text-muted-foreground hover:text-foreground transition-colors group"
-                >
-                  {link.label}
-                  <span className="absolute inset-x-4 -bottom-px h-px bg-primary scale-x-0 group-hover:scale-x-100 transition-transform origin-left" />
-                </Link>
-              ))}
+              {navLinks.map((link) =>
+                link.comingSoon ? (
+                  <button
+                    key={link.href}
+                    className="relative px-4 py-2 text-[15px] font-medium text-muted-foreground cursor-not-allowed group flex items-center gap-2"
+                    title="Coming Soon"
+                  >
+                    {link.label}
+                    <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-primary/10 text-primary">
+                      Soon
+                    </span>
+                  </button>
+                ) : (
+                  <Link
+                    key={link.href}
+                    href={link.href}
+                    target={link.external ? "_blank" : undefined}
+                    rel={link.external ? "noopener noreferrer" : undefined}
+                    className="relative px-4 py-2 text-[15px] font-medium text-muted-foreground hover:text-foreground transition-colors group"
+                  >
+                    {link.label}
+                    <span className="absolute inset-x-4 -bottom-px h-px bg-primary scale-x-0 group-hover:scale-x-100 transition-transform origin-left" />
+                  </Link>
+                )
+              )}
             </div>
 
             {/* Desktop CTA */}
@@ -115,18 +135,30 @@ export function Navbar() {
           >
             <div className="bg-background/95 backdrop-blur-lg border-b border-border p-4 shadow-lg">
               <div className="flex flex-col gap-2">
-                {navLinks.map((link) => (
-                  <Link
-                    key={link.href}
-                    href={link.href}
-                    target={link.external ? "_blank" : undefined}
-                    rel={link.external ? "noopener noreferrer" : undefined}
-                    onClick={() => setIsMobileMenuOpen(false)}
-                    className="px-4 py-3 text-sm font-medium text-muted-foreground hover:text-foreground hover:bg-muted rounded-lg transition-colors"
-                  >
-                    {link.label}
-                  </Link>
-                ))}
+                {navLinks.map((link) =>
+                  link.comingSoon ? (
+                    <button
+                      key={link.href}
+                      className="px-4 py-3 text-sm font-medium text-muted-foreground cursor-not-allowed rounded-lg flex items-center justify-between w-full"
+                    >
+                      <span>{link.label}</span>
+                      <span className="text-[10px] px-2 py-0.5 rounded-full bg-primary/10 text-primary">
+                        Coming Soon
+                      </span>
+                    </button>
+                  ) : (
+                    <Link
+                      key={link.href}
+                      href={link.href}
+                      target={link.external ? "_blank" : undefined}
+                      rel={link.external ? "noopener noreferrer" : undefined}
+                      onClick={() => setIsMobileMenuOpen(false)}
+                      className="px-4 py-3 text-sm font-medium text-muted-foreground hover:text-foreground hover:bg-muted rounded-lg transition-colors"
+                    >
+                      {link.label}
+                    </Link>
+                  )
+                )}
                 <div className="flex flex-col gap-2 pt-4 border-t border-border mt-2">
                   <Button variant="outline" asChild className="w-full">
                     <Link href="/sign-in">Sign In</Link>
