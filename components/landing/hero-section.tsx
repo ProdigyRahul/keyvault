@@ -263,21 +263,7 @@ export function HeroSection() {
               </div>
             </div>
 
-            {/* Floating Cards - hidden on smaller screens, positioned far outside card */}
-            <div className="hidden 2xl:block absolute -right-40 -top-8 bg-card border border-border/50 rounded-xl p-3 shadow-lg backdrop-blur-sm cursor-pointer hover-float-up">
-              <div className="flex items-center gap-2">
-                <div className="h-8 w-8 rounded-lg bg-green-500/10 flex items-center justify-center">
-                  <Shield className="h-4 w-4 text-green-500" />
-                </div>
-                <div>
-                  <p className="text-xs font-medium">Encrypted</p>
-                  <p className="text-[10px] text-muted-foreground">
-                    AES-256-GCM
-                  </p>
-                </div>
-              </div>
-            </div>
-
+            {/* Floating Card - hidden on smaller screens, positioned far outside card */}
             <div className="hidden 2xl:block absolute -left-40 -bottom-8 bg-card border border-border/50 rounded-xl p-3 shadow-lg backdrop-blur-sm cursor-pointer hover-float-up">
               <div className="flex items-center gap-2">
                 <div className="h-8 w-8 rounded-lg bg-primary/10 flex items-center justify-center">
