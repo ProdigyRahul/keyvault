@@ -45,6 +45,8 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { signOut } from "@/lib/auth-client";
 import { lockVault } from "@/lib/vault/session";
+import { ThemeToggle } from "@/components/theme-toggle";
+import { AnimatedSpotlight } from "@/components/auth/spotlight";
 
 // KDF Worker response types
 type KDFUnwrapResponse = {
@@ -302,9 +304,10 @@ export default function RecoverAccountPage() {
     }
   };
 
-  // User profile dropdown component (positioned next to layout's ThemeToggle)
-  const UserProfileDropdown = () => (
-    <div className="absolute top-4 right-14 z-50">
+  // Top bar component - EXACT SAME AS UNLOCK PAGE
+  const TopBar = () => (
+    <div className="absolute top-4 right-4 z-50 flex items-center gap-3">
+      <ThemeToggle />
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <button className="rounded-full focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 focus:ring-offset-background">
@@ -349,7 +352,7 @@ export default function RecoverAccountPage() {
   if (currentStep === "success") {
     return (
       <>
-        <UserProfileDropdown />
+        <TopBar />
         <div className="flex flex-col gap-6">
           <div className="flex flex-col items-center text-center gap-4">
             <div className="flex h-16 w-16 items-center justify-center rounded-full bg-green-500/10">
@@ -380,7 +383,7 @@ export default function RecoverAccountPage() {
   if (currentStep === "set-password") {
     return (
       <>
-        <UserProfileDropdown />
+        <TopBar />
         <div className="flex flex-col gap-6">
           <div>
             <h1 className="text-3xl md:text-4xl font-serif font-semibold leading-tight tracking-tight">
@@ -456,7 +459,7 @@ export default function RecoverAccountPage() {
   // Main recovery page with tabs
   return (
     <>
-      <UserProfileDropdown />
+      <TopBar />
       <div className="flex flex-col gap-6">
         {/* Back link */}
         <Link
