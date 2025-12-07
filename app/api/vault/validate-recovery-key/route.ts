@@ -3,7 +3,9 @@
  * Validate recovery key against stored hash
  * Returns recovery materials if valid (for client-side vault unlock)
  *
- * SECURITY: Same rate limiting as master password unlock (3 attempts, 5-min lockout)
+ * SECURITY: Same rate limiting as master password unlock (5 attempts, 5-min lockout)
+ * Implements time-based reset - if the lockout window has expired,
+ * the attempt counter resets to give the user fresh attempts.
  * Recovery key is never stored - only its hash is compared
  */
 
@@ -11,9 +13,11 @@ import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
 import prisma from '@/lib/db';
 import { createHash } from 'crypto';
-
-const LOCKOUT_DURATION_MS = 5 * 60 * 1000; // 5 minutes
-const MAX_FAILED_ATTEMPTS = 3;
+import {
+  MAX_FAILED_ATTEMPTS,
+  LOCKOUT_DURATION_MS,
+  LOCKOUT_DURATION_SECONDS,
+} from '@/lib/vault/rate-limit';
 
 export async function POST(request: NextRequest) {
   try {
@@ -56,7 +60,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'User not found' }, { status: 404 });
     }
 
-    // Check if account is locked (shares lockout with master password)
+    // Check if account is currently locked
     if (user.lockedUntil && new Date(user.lockedUntil) > new Date()) {
       const remainingSeconds = Math.ceil(
         (new Date(user.lockedUntil).getTime() - Date.now()) / 1000
@@ -70,6 +74,16 @@ export async function POST(request: NextRequest) {
         },
         { status: 429 }
       );
+    }
+
+    // TIME-BASED RESET: If lockout has expired, reset the counter.
+    // This fixes the "sticky lockout" bug where users would get immediately
+    // locked again on their first attempt after the lockout period expired.
+    let currentAttempts = user.failedUnlockAttempts || 0;
+
+    if (user.lockedUntil && new Date(user.lockedUntil) <= new Date()) {
+      // Lockout has expired - reset the counter for fresh attempts
+      currentAttempts = 0;
     }
 
     // Check if recovery key was set up
@@ -89,8 +103,8 @@ export async function POST(request: NextRequest) {
     const isValid = recoveryKeyHash === user.recoveryKeyHash;
 
     if (!isValid) {
-      // Increment failed attempts (shares counter with master password)
-      const newFailedAttempts = (user.failedUnlockAttempts || 0) + 1;
+      // Increment failed attempts using reset-aware counter
+      const newFailedAttempts = currentAttempts + 1;
 
       if (newFailedAttempts >= MAX_FAILED_ATTEMPTS) {
         const lockedUntil = new Date(Date.now() + LOCKOUT_DURATION_MS);
@@ -109,16 +123,20 @@ export async function POST(request: NextRequest) {
             error: 'Too many failed attempts. Account locked for 5 minutes.',
             locked: true,
             lockedUntil,
-            remainingSeconds: Math.ceil(LOCKOUT_DURATION_MS / 1000),
+            remainingSeconds: LOCKOUT_DURATION_SECONDS,
           },
           { status: 429 }
         );
       }
 
+      // Increment failed attempts (not locked yet)
+      // Also clear expired lockedUntil if we reset the counter
       await prisma.user.update({
         where: { id: session.user.id },
         data: {
           failedUnlockAttempts: newFailedAttempts,
+          // Clear expired lockout timestamp for clean state
+          lockedUntil: currentAttempts === 0 ? null : undefined,
         },
       });
 

@@ -2,6 +2,9 @@
  * GET /api/vault/get-wrapped-key
  * Retrieve wrapped vault key and KDF parameters for unlock
  * Used by unlock modal to get encrypted materials for client-side decryption
+ *
+ * SECURITY: If lockout has expired, resets the attempt counter and clears
+ * the lockout timestamp to give the user fresh attempts.
  */
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -28,6 +31,7 @@ export async function GET(request: NextRequest) {
         kdfIterations: true,
         hasSetMasterPassword: true,
         lockedUntil: true,
+        failedUnlockAttempts: true,
       },
     });
 
@@ -42,7 +46,7 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    // Check if account is locked
+    // Check if account is currently locked
     if (user.lockedUntil && new Date(user.lockedUntil) > new Date()) {
       const remainingSeconds = Math.ceil(
         (new Date(user.lockedUntil).getTime() - Date.now()) / 1000
@@ -55,6 +59,18 @@ export async function GET(request: NextRequest) {
         },
         { status: 429 }
       );
+    }
+
+    // TIME-BASED RESET: If lockout has expired, proactively reset the counter.
+    // This gives users a clean state when they load the unlock page after lockout expires.
+    if (user.lockedUntil && new Date(user.lockedUntil) <= new Date()) {
+      await prisma.user.update({
+        where: { id: session.user.id },
+        data: {
+          failedUnlockAttempts: 0,
+          lockedUntil: null,
+        },
+      });
     }
 
     // Return encrypted materials (safe to send - they're encrypted!)
