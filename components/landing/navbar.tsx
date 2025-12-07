@@ -41,16 +41,16 @@ export function Navbar() {
         <div className="container mx-auto px-4 md:px-6 lg:px-8">
           <nav className="flex items-center justify-between">
             {/* Logo */}
-            <Link href="/" className="flex items-center gap-3 group">
+            <Link href="/" className="flex items-center gap-2 sm:gap-3 group">
               <Image
                 src="/keyvault.svg"
                 alt="KeyVault"
                 width={36}
                 height={36}
-                className="h-9 w-9"
+                className="h-7 w-7 sm:h-9 sm:w-9"
                 priority
               />
-              <span className="font-bold text-[22px] tracking-tight">KeyVault</span>
+              <span className="font-bold text-lg sm:text-xl md:text-[22px] tracking-tight">KeyVault</span>
             </Link>
 
             {/* Desktop Navigation */}

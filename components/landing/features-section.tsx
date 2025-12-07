@@ -78,7 +78,7 @@ export function FeaturesSection() {
                         fill="currentColor"
                       />
                     </svg>
-                    <span className="mx-auto block w-fit text-5xl font-bold text-foreground">100%</span>
+                    <span className="mx-auto block w-fit text-3xl sm:text-4xl md:text-5xl font-bold text-foreground">100%</span>
                   </div>
                   <h2 className="mt-6 text-center text-2xl font-semibold">Zero Knowledge</h2>
                   <p className="mt-2 text-center text-sm text-muted-foreground">We never see your secrets</p>
