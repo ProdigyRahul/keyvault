@@ -1,0 +1,29 @@
+{
+  "name": "KeyVault - Zero-Knowledge Secrets Management",
+  "short_name": "KeyVault",
+  "description": "Secure your API keys with client-side encryption. Zero-knowledge architecture means we literally cannot see your secrets. Built for developers and teams who take security seriously.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#000000",
+  "theme_color": "#000000",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/logo.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/logo.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "categories": ["developer tools", "productivity", "security"],
+  "lang": "en-US",
+  "dir": "ltr",
+  "scope": "/",
+  "prefer_related_applications": false
+}
