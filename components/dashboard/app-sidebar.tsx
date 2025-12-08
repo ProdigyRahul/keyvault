@@ -11,6 +11,7 @@ import {
   Users,
   ChevronRight,
   Bug,
+  Key,
   type LucideIcon,
 } from "lucide-react";
 
@@ -70,6 +71,11 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
       title: "Team",
       url: "/dashboard/team",
       icon: Users,
+    },
+    {
+      title: "Access Tokens",
+      url: "/dashboard/tokens",
+      icon: Key,
     },
   ];
 

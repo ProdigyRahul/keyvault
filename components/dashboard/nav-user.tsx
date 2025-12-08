@@ -8,6 +8,7 @@ import {
   CreditCard,
   LogOut,
   Crown,
+  Key,
 } from "lucide-react";
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -152,6 +153,10 @@ export function NavUser() {
               <DropdownMenuItem onClick={() => router.push("/dashboard/settings/account")}>
                 <BadgeCheck className="mr-2 size-4" />
                 Account
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => router.push("/dashboard/settings/tokens")}>
+                <Key className="mr-2 size-4" />
+                API Tokens
               </DropdownMenuItem>
               <DropdownMenuItem onClick={() => router.push("/dashboard/billing")}>
                 <CreditCard className="mr-2 size-4" />
