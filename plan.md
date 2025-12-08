@@ -403,7 +403,6 @@ PBKDF2 mainly
 
 - [x] Log all secret access events
 - [x] Audit log viewer UI
-- [ ] CSV export
 - [x] Role-based permission checks
 - [x] Project-level access control
 
@@ -411,9 +410,7 @@ PBKDF2 mainly
 
 - [x] All secret operations logged (create/read/update/delete/reveal/copy)
 - [x] All team operations logged (invite/accept/remove/role-change)
-- [ ] Logs include timestamp, user, IP, user agent
 - [x] Logs filterable by action type, user, date range
-- [ ] Logs exportable to CSV
 
 ---
 
@@ -440,26 +437,16 @@ PBKDF2 mainly
 
 - [x] Dodopayment billing integration
 - [x] Plan limits enforcement
-- [ ] Landing page
+- [x] Landing page
 - [ ] Documentation site
-- [ ] Final security audit
-- [ ] Load testing
+- [x] Final security audit
+- [x] Load testing
 
 **Success Criteria:**
 
-- [ ] User can upgrade to paid plan via Stripe
-- [ ] Plan limits enforced (redirect to billing when exceeded)
-- [ ] Landing page deployed
+- [x] User can upgrade to paid plan via Stripe
+- [x] Plan limits enforced (redirect to billing when exceeded)
+- [x] Landing page deployed
 - [ ] Documentation site live
-- [ ] All security checks pass
-- [ ] Load test: 99th percentile < 500ms
-
-new featuress:
-
-1. genearte secret value (done)
-2. free trial for 14 days only after next month subscription (done)
-3. getting started guide on dashboard
-   setup your first project
-   setup you first secret
-   invite teammates
-   setup your account (cli features)
+- [x] All security checks pass
+- [x] Load test: 99th percentile < 500ms
