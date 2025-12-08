@@ -116,6 +116,9 @@ model User {
   // User feedback/bug reports
   feedback Feedback[]
 
+  // API tokens for CLI & API access
+  apiTokens ApiToken[]
+
   // Soft delete for account deletion
   deletedAt DateTime?
 }
@@ -606,15 +609,24 @@ enum EnvironmentRole {
   VIEWER // Read-only access to secrets in this env
 }
 
+// Source of audit log events
+enum AuditSource {
+  WEB         // Dashboard/web interface
+  CLI         // KeyVault CLI
+  API         // Direct API calls via tokens
+  SYSTEM      // System/automated events (cron, etc.)
+}
+
 // Audit log for team events (basic for Day 8-10)
 model AuditLog {
   id             String  @id @default(cuid())
   organizationId String
   userId         String? // User who performed the action (null for system events)
 
-  action     String // e.g., "member.invited", "member.joined", "member.removed"
-  entityType String // e.g., "invitation", "member", "secret"
-  entityId   String? // ID of affected entity
+  action     String       // e.g., "member.invited", "member.joined", "member.removed"
+  entityType String       // e.g., "invitation", "member", "secret"
+  entityId   String?      // ID of affected entity
+  source     AuditSource? // Source of the action (WEB, CLI, API, SYSTEM)
 
   // JSON metadata (flexible for different event types)
   metadata Json? // e.g., { "inviteeEmail": "alice@example.com", "role": "MEMBER" }
@@ -682,4 +694,66 @@ model Feedback {
   @@index([status])
   @@index([type])
   @@index([createdAt])
+}
+
+// ============================================
+// API TOKENS (CLI & API Authentication)
+// ============================================
+
+enum TokenPermission {
+  READ  // Pull secrets, list projects/environments
+  WRITE // Push secrets, create/update/delete secrets
+  ADMIN // Manage project members, create environments
+}
+
+enum TokenScopeType {
+  ALL          // All resources user has access to
+  ORGANIZATION // All projects in specified org
+  PROJECT      // All environments in specified project (recommended)
+  ENVIRONMENT  // Only specified environment (most restrictive)
+}
+
+enum TokenSource {
+  CLI         // @keyvault/cli tool
+  API         // Direct API calls
+  INTEGRATION // CI/CD integrations (GitHub Actions, GitLab CI, etc.)
+}
+
+model ApiToken {
+  id     String @id @default(cuid())
+  userId String
+
+  // Token identification
+  name        String // User-defined name (e.g., "MacBook Pro CLI")
+  tokenPrefix String @db.VarChar(8) // First 8 chars for identification (e.g., "kv_abc12")
+  tokenHash   String @unique // SHA-256 hash of full token (never store plaintext!)
+
+  // Permissions & Scope
+  permissions TokenPermission[] // Array of permissions [READ, WRITE, ADMIN]
+  scopeType   TokenScopeType    @default(PROJECT) // Default to least privilege
+  scopeId     String? // ID of scoped resource (null if ALL)
+
+  // Expiration & Usage tracking
+  expiresAt         DateTime? // Null = never expires (paid plans only)
+  lastUsedAt        DateTime?
+  lastUsedIp        String?      @db.VarChar(45) // IPv4 or IPv6
+  lastUsedUserAgent String?      @db.VarChar(500) // Truncated User-Agent
+  lastUsedSource    TokenSource? // CLI, API, or INTEGRATION
+  usageCount        Int          @default(0)
+
+  // Soft delete for revocation (keep for audit trail)
+  revokedAt DateTime? // Null = active, set = revoked
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // Indexes for common queries
+  @@index([userId]) // List user's tokens
+  @@index([userId, revokedAt]) // List active tokens for user
+  @@index([expiresAt, revokedAt]) // Expiration cron job
+  @@index([scopeType, scopeId]) // Scope-based filtering
+  @@index([lastUsedAt]) // Inactive token detection
 }
