@@ -71,12 +71,7 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    // Check token permissions if using token auth
-    if (apiToken) {
-      await assertTokenAccess(apiToken, "READ", "environment", environmentId);
-    }
-
-    // Get project with environment
+    // Get project first (needed for authorization check)
     const project = await prisma.project.findUnique({
       where: { id: projectId },
       select: {
@@ -91,6 +86,23 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: "Project not found" }, { status: 404 });
     }
 
+    // Authorization check
+    if (apiToken) {
+      await assertTokenAccess(apiToken, "READ", "environment", environmentId);
+    } else {
+      // Session auth - verify user is a member of the project's organization
+      const membership = await prisma.organizationMember.findFirst({
+        where: {
+          userId,
+          organizationId: project.organizationId,
+          deletedAt: null,
+        },
+      });
+      if (!membership) {
+        return NextResponse.json({ error: "Access denied" }, { status: 403 });
+      }
+    }
+
     // Get environment
     const environment = await prisma.environment.findFirst({
       where: { id: environmentId, projectId },
@@ -101,10 +113,12 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: "Environment not found" }, { status: 404 });
     }
 
-    // Get user's project key for decryption
-    const userProjectKey = await prisma.userProjectKey.findUnique({
+    // Get user's project key for decryption (only if not soft-deleted)
+    const userProjectKey = await prisma.userProjectKey.findFirst({
       where: {
-        userId_projectId: { userId, projectId },
+        userId,
+        projectId,
+        deletedAt: null,
       },
       select: {
         wrappedProjectKey: true,

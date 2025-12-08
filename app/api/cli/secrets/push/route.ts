@@ -85,12 +85,7 @@ export async function POST(request: NextRequest) {
 
     const { projectId, environmentId, secrets } = validation.data;
 
-    // Check token permissions if using token auth
-    if (apiToken) {
-      await assertTokenAccess(apiToken, "WRITE", "environment", environmentId);
-    }
-
-    // Get project
+    // Get project first (needed for authorization check)
     const project = await prisma.project.findUnique({
       where: { id: projectId },
       select: { id: true, organizationId: true },
@@ -98,6 +93,23 @@ export async function POST(request: NextRequest) {
 
     if (!project) {
       return NextResponse.json({ error: "Project not found" }, { status: 404 });
+    }
+
+    // Authorization check
+    if (apiToken) {
+      await assertTokenAccess(apiToken, "WRITE", "environment", environmentId);
+    } else {
+      // Session auth - verify user is a member of the project's organization
+      const membership = await prisma.organizationMember.findFirst({
+        where: {
+          userId,
+          organizationId: project.organizationId,
+          deletedAt: null,
+        },
+      });
+      if (!membership) {
+        return NextResponse.json({ error: "Access denied" }, { status: 403 });
+      }
     }
 
     // Get environment

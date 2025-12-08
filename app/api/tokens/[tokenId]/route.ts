@@ -7,6 +7,11 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import prisma from "@/lib/db";
 import { createAuditLog, extractRequestMetadata, AUDIT_ACTIONS } from "@/lib/audit";
+import {
+  applyRateLimit,
+  createRateLimitHeaders,
+  createRateLimitExceededResponse
+} from "@/lib/rate-limit";
 
 interface RouteParams {
   params: Promise<{ tokenId: string }>;
@@ -20,6 +25,23 @@ export async function DELETE(request: NextRequest, { params }: RouteParams) {
 
   if (!session?.user?.id) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  // Get user's plan for rate limiting
+  const user = await prisma.user.findUnique({
+    where: { id: session.user.id },
+    select: { currentPlan: true },
+  });
+
+  // Apply rate limiting (uses token_creation limits as they have similar risk profiles)
+  const rateLimitResult = await applyRateLimit(
+    session.user.id,
+    "token_creation",
+    user?.currentPlan
+  );
+
+  if (!rateLimitResult.success) {
+    return createRateLimitExceededResponse(rateLimitResult);
   }
 
   const { tokenId } = await params;
@@ -73,16 +95,24 @@ export async function DELETE(request: NextRequest, { params }: RouteParams) {
           tokenPrefix: token.tokenPrefix,
           reason: "user_revoked",
         },
-        source: "WEB", // Token revoked via web dashboard
+        source: "WEB",
         ...extractRequestMetadata(request),
       });
+    } else {
+      console.warn(`Token revoked without audit log: user ${session.user.id} has no organization membership`);
     }
 
-    return NextResponse.json({
+    const response = NextResponse.json({
       success: true,
       message: "Token revoked",
       revokedAt,
     });
+
+    // Add rate limit headers
+    const headers = createRateLimitHeaders(rateLimitResult);
+    headers.forEach((value, key) => response.headers.set(key, value));
+
+    return response;
 
   } catch (error) {
     console.error("Revoke token error:", error);

@@ -111,8 +111,12 @@ export default function AccessTokensPage() {
           tokens={tokens}
           onRevoke={revokeToken}
           onRotate={async (tokenId: string) => {
-            const result = await rotateTokenAsync({ tokenId, reason: "user_requested" });
-            setNewTokenData({ token: result.token, name: result.name });
+            try {
+              const result = await rotateTokenAsync({ tokenId, reason: "user_requested" });
+              setNewTokenData({ token: result.token, name: result.tokenData.name });
+            } catch {
+              // Error is already handled by the hook with toast
+            }
           }}
           onRestore={restoreToken}
           isRevoking={isRevoking}

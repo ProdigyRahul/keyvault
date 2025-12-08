@@ -209,9 +209,11 @@ export async function POST(request: NextRequest) {
           scopeId,
           expiresAt,
         },
-        source: "WEB", // Token created via web dashboard
+        source: "WEB",
         ...extractRequestMetadata(request),
       });
+    } else {
+      console.warn(`Token created without audit log: user ${session.user.id} has no organization membership`);
     }
 
     // Return the full token (ONLY TIME IT'S EVER RETURNED)
