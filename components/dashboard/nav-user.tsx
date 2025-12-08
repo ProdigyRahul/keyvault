@@ -154,7 +154,7 @@ export function NavUser() {
                 <BadgeCheck className="mr-2 size-4" />
                 Account
               </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => router.push("/dashboard/tokens")}>
+              <DropdownMenuItem onClick={() => router.push("/dashboard/settings/tokens")}>
                 <Key className="mr-2 size-4" />
                 API Tokens
               </DropdownMenuItem>

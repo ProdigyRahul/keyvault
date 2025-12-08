@@ -48,6 +48,9 @@ export async function GET(request: NextRequest) {
         kdfIterations: true,
         kdfAlgorithm: true,
         hasSetMasterPassword: true,
+        currentPlan: true,
+        trialEndsAt: true,
+        subscriptionStatus: true,
       },
     });
 
@@ -74,6 +77,9 @@ export async function GET(request: NextRequest) {
       kdfSalt: user.kdfSalt,
       kdfIterations: user.kdfIterations,
       kdfAlgorithm: user.kdfAlgorithm,
+      plan: user.currentPlan,
+      trialEndsAt: user.trialEndsAt,
+      subscriptionStatus: user.subscriptionStatus,
     });
 
   } catch (error) {

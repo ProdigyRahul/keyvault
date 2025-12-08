@@ -9,6 +9,7 @@
  * - Edge cases and error handling
  */
 
+// @ts-ignore - bun:test is not available in this environment
 import { describe, test, expect, beforeAll, afterAll } from "bun:test";
 
 // Test configuration
