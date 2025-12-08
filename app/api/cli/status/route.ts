@@ -10,6 +10,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import prisma from "@/lib/db";
 import { authenticateToken, isTokenAuthError, isTokenAuthSuccess } from "@/lib/auth/token-auth";
+import { getPlanLimits } from "@/lib/billing/plans";
+import { getTokenLimits } from "@/lib/billing/token-limits";
 
 interface StatusResponse {
   authentication: {
@@ -51,7 +53,7 @@ export async function GET(request: NextRequest): Promise<NextResponse<StatusResp
   const tokenResult = await authenticateToken(request);
 
   let userId: string;
-  let tokenInfo: { id: string; prefix: string; permissions: string[]; scopeType: string; scopeId: string | null } | null = null;
+  let tokenInfo: { id: string; prefix: string; permissions: string[]; scopeType: string; scopeId: string | null; expiresAt: Date | null } | null = null;
 
   if (isTokenAuthSuccess(tokenResult)) {
     userId = tokenResult.user.id;
@@ -80,6 +82,7 @@ export async function GET(request: NextRequest): Promise<NextResponse<StatusResp
         permissions: token.permissions,
         scopeType: token.scopeType,
         scopeId: token.scopeId,
+        expiresAt: token.expiresAt,
       };
     }
   } else if (isTokenAuthError(tokenResult)) {
@@ -161,16 +164,15 @@ export async function GET(request: NextRequest): Promise<NextResponse<StatusResp
       }
     }
 
-    // Get plan limits
-    const planLimits: Record<string, { maxTokens: number; maxProjects: number }> = {
-      FREE: { maxTokens: 2, maxProjects: 5 },
-      PRO: { maxTokens: 10, maxProjects: 50 },
-      TEAM: { maxTokens: 50, maxProjects: 500 },
-      TEAM_PLUS: { maxTokens: 100, maxProjects: 500 },
-      ENTERPRISE: { maxTokens: 999999, maxProjects: 999999 },
-    };
+    // Get plan limits from centralized billing configuration
+    const planLimits = getPlanLimits(user.currentPlan);
+    const tokenLimits = getTokenLimits(user.currentPlan);
 
-    const limits = planLimits[user.currentPlan] || planLimits.FREE;
+    // Use centralized limits instead of hardcoded values
+    const limits = {
+      maxTokens: tokenLimits.maxTokens,
+      maxProjects: planLimits.maxProjects,
+    };
 
     const response: StatusResponse = {
       authentication: {
@@ -187,6 +189,7 @@ export async function GET(request: NextRequest): Promise<NextResponse<StatusResp
             id: tokenInfo.scopeId || undefined,
             name: tokenScopeName,
           },
+          tokenExpiresAt: tokenInfo.expiresAt?.toISOString() ?? null,
         }),
       },
       vault: {

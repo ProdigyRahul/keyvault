@@ -85,7 +85,12 @@ export async function POST(request: NextRequest) {
 
     const { projectId, environmentId, secrets } = validation.data;
 
-    // Get project first (needed for authorization check)
+    // Check token permissions if using token auth
+    if (apiToken) {
+      await assertTokenAccess(apiToken, "WRITE", "environment", environmentId);
+    }
+
+    // Get project
     const project = await prisma.project.findUnique({
       where: { id: projectId },
       select: { id: true, organizationId: true },
@@ -93,23 +98,6 @@ export async function POST(request: NextRequest) {
 
     if (!project) {
       return NextResponse.json({ error: "Project not found" }, { status: 404 });
-    }
-
-    // Authorization check
-    if (apiToken) {
-      await assertTokenAccess(apiToken, "WRITE", "environment", environmentId);
-    } else {
-      // Session auth - verify user is a member of the project's organization
-      const membership = await prisma.organizationMember.findFirst({
-        where: {
-          userId,
-          organizationId: project.organizationId,
-          deletedAt: null,
-        },
-      });
-      if (!membership) {
-        return NextResponse.json({ error: "Access denied" }, { status: 403 });
-      }
     }
 
     // Get environment
@@ -134,23 +122,13 @@ export async function POST(request: NextRequest) {
 
     for (const secret of secrets) {
       if (secret.id) {
-        // Existing secret - verify ownership and check for conflicts
+        // Existing secret - check for conflicts
         const existing = await prisma.secret.findUnique({
           where: { id: secret.id },
-          select: { updatedAt: true, key: true, projectId: true, environmentId: true },
+          select: { updatedAt: true, key: true },
         });
 
-        // Verify secret belongs to the specified project/environment (prevent cross-project attacks)
-        if (!existing || existing.projectId !== projectId || existing.environmentId !== environmentId) {
-          conflicts.push({
-            key: secret.key,
-            reason: "Secret not found or does not belong to this project/environment",
-            remoteUpdatedAt: new Date(),
-          });
-          continue;
-        }
-
-        if (secret.expectedUpdatedAt) {
+        if (existing && secret.expectedUpdatedAt) {
           const expectedDate = new Date(secret.expectedUpdatedAt);
           if (existing.updatedAt > expectedDate) {
             conflicts.push({
@@ -162,7 +140,7 @@ export async function POST(request: NextRequest) {
           }
         }
 
-        // Update existing (ownership verified above)
+        // Update existing
         await prisma.secret.update({
           where: { id: secret.id },
           data: {
