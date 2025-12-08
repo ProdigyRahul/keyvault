@@ -134,13 +134,23 @@ export async function POST(request: NextRequest) {
 
     for (const secret of secrets) {
       if (secret.id) {
-        // Existing secret - check for conflicts
+        // Existing secret - verify ownership and check for conflicts
         const existing = await prisma.secret.findUnique({
           where: { id: secret.id },
-          select: { updatedAt: true, key: true },
+          select: { updatedAt: true, key: true, projectId: true, environmentId: true },
         });
 
-        if (existing && secret.expectedUpdatedAt) {
+        // Verify secret belongs to the specified project/environment (prevent cross-project attacks)
+        if (!existing || existing.projectId !== projectId || existing.environmentId !== environmentId) {
+          conflicts.push({
+            key: secret.key,
+            reason: "Secret not found or does not belong to this project/environment",
+            remoteUpdatedAt: new Date(),
+          });
+          continue;
+        }
+
+        if (secret.expectedUpdatedAt) {
           const expectedDate = new Date(secret.expectedUpdatedAt);
           if (existing.updatedAt > expectedDate) {
             conflicts.push({
@@ -152,7 +162,7 @@ export async function POST(request: NextRequest) {
           }
         }
 
-        // Update existing
+        // Update existing (ownership verified above)
         await prisma.secret.update({
           where: { id: secret.id },
           data: {

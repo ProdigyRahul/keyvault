@@ -36,6 +36,23 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
+  // Get user's plan for rate limiting
+  const user = await prisma.user.findUnique({
+    where: { id: session.user.id },
+    select: { currentPlan: true },
+  });
+
+  // Apply rate limiting (uses token_creation limits for consistency)
+  const rateLimitResult = await applyRateLimit(
+    session.user.id,
+    "token_creation",
+    user?.currentPlan
+  );
+
+  if (!rateLimitResult.success) {
+    return createRateLimitExceededResponse(rateLimitResult);
+  }
+
   try {
     const tokens = await prisma.apiToken.findMany({
       where: { userId: session.user.id },
@@ -95,10 +112,16 @@ export async function GET(request: NextRequest) {
     // Get usage info for UI
     const usage = await getTokenUsage(session.user.id);
 
-    return NextResponse.json({
+    const response = NextResponse.json({
       tokens: tokensWithMeta,
       usage,
     });
+
+    // Add rate limit headers
+    const headers = createRateLimitHeaders(rateLimitResult);
+    headers.forEach((value, key) => response.headers.set(key, value));
+
+    return response;
   } catch (error) {
     console.error("List tokens error:", error);
     return NextResponse.json({ error: "Failed to list tokens" }, { status: 500 });
@@ -151,6 +174,47 @@ export async function POST(request: NextRequest) {
         { error: "scopeId is required for non-ALL scope types" },
         { status: 400 }
       );
+    }
+
+    // Validate user has access to the specified scope (defense-in-depth)
+    if (scopeType !== "ALL" && scopeId) {
+      let hasAccess = false;
+
+      if (scopeType === "ORGANIZATION") {
+        const membership = await prisma.organizationMember.findFirst({
+          where: { userId: session.user.id, organizationId: scopeId, deletedAt: null },
+        });
+        hasAccess = !!membership;
+      } else if (scopeType === "PROJECT") {
+        const project = await prisma.project.findUnique({
+          where: { id: scopeId },
+          select: { organizationId: true },
+        });
+        if (project) {
+          const membership = await prisma.organizationMember.findFirst({
+            where: { userId: session.user.id, organizationId: project.organizationId, deletedAt: null },
+          });
+          hasAccess = !!membership;
+        }
+      } else if (scopeType === "ENVIRONMENT") {
+        const environment = await prisma.environment.findUnique({
+          where: { id: scopeId },
+          include: { project: { select: { organizationId: true } } },
+        });
+        if (environment) {
+          const membership = await prisma.organizationMember.findFirst({
+            where: { userId: session.user.id, organizationId: environment.project.organizationId, deletedAt: null },
+          });
+          hasAccess = !!membership;
+        }
+      }
+
+      if (!hasAccess) {
+        return NextResponse.json(
+          { error: "You don't have access to the specified scope", code: "scope_access_denied" },
+          { status: 403 }
+        );
+      }
     }
 
     // Validate against plan limits
