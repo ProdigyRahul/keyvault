@@ -102,9 +102,15 @@ export async function GET(request: NextRequest) {
     }
 
     // Get user's project key for decryption
-    const userProjectKey = await prisma.userProjectKey.findUnique({
+    // Try UserProjectKey first (for shared members)
+    let projectKey: { wrappedProjectKey: string; wrappedKeyIV: string; kdfSalt: string | null } | null = null;
+    let keyType: "user" | "org" = "user";
+
+    const userProjectKey = await prisma.userProjectKey.findFirst({
       where: {
-        userId_projectId: { userId, projectId },
+        userId,
+        projectId,
+        deletedAt: null,
       },
       select: {
         wrappedProjectKey: true,
@@ -113,7 +119,31 @@ export async function GET(request: NextRequest) {
       },
     });
 
-    if (!userProjectKey) {
+    if (userProjectKey) {
+      projectKey = userProjectKey;
+    }
+
+    // Fallback: If no user key, try project's wrapped vault key (for creators/members)
+    if (!projectKey) {
+      const projectWithKey = await prisma.project.findUnique({
+        where: { id: projectId },
+        select: {
+          wrappedProjectVaultKey: true,
+          wrappedProjectVaultKeyIV: true,
+        },
+      });
+
+      if (projectWithKey) {
+        projectKey = {
+          wrappedProjectKey: projectWithKey.wrappedProjectVaultKey,
+          wrappedKeyIV: projectWithKey.wrappedProjectVaultKeyIV,
+          kdfSalt: null,
+        };
+        keyType = "org";
+      }
+    }
+
+    if (!projectKey) {
       return NextResponse.json(
         { error: "No access to project vault. You may need to complete key sharing." },
         { status: 403 }
@@ -154,10 +184,11 @@ export async function GET(request: NextRequest) {
 
     const response = NextResponse.json({
       secrets,
-      userProjectKey: {
-        wrappedProjectKey: userProjectKey.wrappedProjectKey,
-        wrappedKeyIV: userProjectKey.wrappedKeyIV,
-        kdfSalt: userProjectKey.kdfSalt,
+      projectKey: {
+        keyType,
+        wrappedProjectKey: projectKey.wrappedProjectKey,
+        wrappedKeyIV: projectKey.wrappedKeyIV,
+        kdfSalt: projectKey.kdfSalt,
       },
       project: {
         id: project.id,
