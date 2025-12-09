@@ -93,7 +93,7 @@ export function ScopeSelector({
   });
 
   const organizations = orgsData?.organizations || [];
-  const projects = projectsData?.projects || [];
+  const projects = (projectsData?.projects || []).filter(p => !p.isArchived);
 
   // Get environments from selected project (for ENVIRONMENT scope type)
   const selectedProject = projects.find((p) => p.id === selectedProjectId);
