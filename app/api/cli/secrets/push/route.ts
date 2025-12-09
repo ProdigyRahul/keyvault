@@ -21,7 +21,7 @@ const pushSecretsSchema = z.object({
   projectId: z.string(),
   environmentId: z.string(),
   secrets: z.array(z.object({
-    id: z.string().optional().nullable(), // Null for new secrets
+    id: z.string(), // Required for AAD binding - CLI generates ID used in encryption
     key: z.string().regex(/^[A-Za-z][A-Za-z0-9_]{0,49}$/),
     encryptedValue: z.string(),
     encryptedValueIV: z.string(),
@@ -121,26 +121,26 @@ export async function POST(request: NextRequest) {
     let updated = 0;
 
     for (const secret of secrets) {
-      if (secret.id) {
-        // Existing secret - check for conflicts
-        const existing = await prisma.secret.findUnique({
-          where: { id: secret.id },
-          select: { updatedAt: true, key: true },
-        });
+      // First, check if a secret with this ID already exists
+      const existingById = await prisma.secret.findUnique({
+        where: { id: secret.id },
+        select: { updatedAt: true, key: true },
+      });
 
-        if (existing && secret.expectedUpdatedAt) {
+      if (existingById) {
+        // Secret with this ID exists - update it (conflict check if needed)
+        if (secret.expectedUpdatedAt) {
           const expectedDate = new Date(secret.expectedUpdatedAt);
-          if (existing.updatedAt > expectedDate) {
+          if (existingById.updatedAt > expectedDate) {
             conflicts.push({
               key: secret.key,
               reason: "Remote was modified since last pull",
-              remoteUpdatedAt: existing.updatedAt,
+              remoteUpdatedAt: existingById.updatedAt,
             });
             continue;
           }
         }
 
-        // Update existing
         await prisma.secret.update({
           where: { id: secret.id },
           data: {
@@ -150,8 +150,8 @@ export async function POST(request: NextRequest) {
         });
         updated++;
       } else {
-        // Check if key already exists
-        const existing = await prisma.secret.findUnique({
+        // No secret with this ID - check if key already exists in this environment
+        const existingByKey = await prisma.secret.findUnique({
           where: {
             projectId_environmentId_key: {
               projectId,
@@ -159,34 +159,33 @@ export async function POST(request: NextRequest) {
               key: secret.key,
             },
           },
+          select: { id: true, updatedAt: true },
         });
 
-        if (existing) {
-          // Update by key
-          await prisma.secret.update({
-            where: { id: existing.id },
-            data: {
-              encryptedValue: secret.encryptedValue,
-              encryptedValueIV: secret.encryptedValueIV,
-            },
+        if (existingByKey) {
+          // Key exists but with different ID - this is a conflict
+          // The CLI should have used the existing ID from the pull
+          conflicts.push({
+            key: secret.key,
+            reason: "Secret key already exists with different ID. Run 'kv pull' first to sync.",
+            remoteUpdatedAt: existingByKey.updatedAt,
           });
-          updated++;
-        } else {
-          // Create new - generate ID
-          const { createId } = await import("@paralleldrive/cuid2");
-          await prisma.secret.create({
-            data: {
-              id: createId(),
-              key: secret.key,
-              encryptedValue: secret.encryptedValue,
-              encryptedValueIV: secret.encryptedValueIV,
-              projectId,
-              environmentId,
-              createdById: userId,
-            },
-          });
-          created++;
+          continue;
         }
+
+        // Create new secret with CLI-provided ID (required for AAD binding)
+        await prisma.secret.create({
+          data: {
+            id: secret.id,
+            key: secret.key,
+            encryptedValue: secret.encryptedValue,
+            encryptedValueIV: secret.encryptedValueIV,
+            projectId,
+            environmentId,
+            createdById: userId,
+          },
+        });
+        created++;
       }
     }
 
