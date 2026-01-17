@@ -11,6 +11,8 @@ import {
   Pencil,
   Trash2,
   Search,
+  Download,
+  Loader2,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -35,6 +37,7 @@ import { Badge } from "@/components/ui/badge";
 import { Kbd, KbdGroup } from "@/components/ui/kbd";
 import { useProjectVaultKey } from "@/hooks/use-project-vault-key";
 import { decryptSecret } from "@/lib/secrets/crypto";
+import { exportSecretsToEnv } from "@/lib/utils/secrets-export";
 
 interface Secret {
   id: string;
@@ -52,6 +55,7 @@ interface SecretsTableProps {
   organizationId: string;
   environmentId: string;
   environmentName: string;
+  projectName: string;
   onEdit?: (secret: Secret) => void;
   onDelete?: (secret: Secret) => void;
 }
@@ -61,6 +65,7 @@ export function SecretsTable({
   organizationId,
   environmentId,
   environmentName,
+  projectName,
   onEdit,
   onDelete,
 }: SecretsTableProps) {
@@ -72,6 +77,7 @@ export function SecretsTable({
   const [decryptedCache, setDecryptedCache] = useState<Map<string, string>>(
     new Map()
   );
+  const [isExporting, setIsExporting] = useState(false);
 
   const searchInputRef = useRef<HTMLInputElement>(null);
 
@@ -246,6 +252,52 @@ export function SecretsTable({
     await writeToClipboard(formattedSecret, `${secret.key}=... copied to clipboard`);
   };
 
+  const handleExport = async () => {
+    if (!unwrappedProjectKey) {
+      toast.error("Vault must be unlocked to export secrets");
+      return;
+    }
+
+    if (secrets.length === 0) {
+      toast.error("No secrets to export");
+      return;
+    }
+
+    setIsExporting(true);
+
+    try {
+      await exportSecretsToEnv({
+        secrets,
+        projectVaultKey: unwrappedProjectKey,
+        metadata: {
+          orgId: organizationId,
+          projectId,
+          envId: environmentId,
+        },
+        projectName,
+        environmentName,
+      });
+
+      fetch("/api/audit/secrets-export", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          projectId,
+          environmentId,
+          environmentName,
+          secretCount: secrets.length,
+        }),
+      }).catch(console.error);
+
+      toast.success(`Exported ${secrets.length} secrets to file`);
+    } catch (error) {
+      console.error("Export failed:", error);
+      toast.error("Failed to export secrets");
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
   if (isLoading) {
     return (
       <div className="rounded-lg border p-8 text-center">
@@ -280,7 +332,7 @@ export function SecretsTable({
 
   return (
     <div className="space-y-4">
-      {/* Search */}
+      {/* Search and Export */}
       <div className="flex items-center gap-4">
         <div className="relative flex-1 max-w-sm">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
@@ -300,6 +352,21 @@ export function SecretsTable({
         <Badge variant="secondary">
           {filteredSecrets.length} {filteredSecrets.length === 1 ? "secret" : "secrets"}
         </Badge>
+        <div className="ml-auto">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleExport}
+            disabled={isExporting || !unwrappedProjectKey || secrets.length === 0}
+          >
+            {isExporting ? (
+              <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+            ) : (
+              <Download className="h-4 w-4 mr-2" />
+            )}
+            Export
+          </Button>
+        </div>
       </div>
 
       {/* Table */}

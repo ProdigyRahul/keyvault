@@ -50,18 +50,20 @@ export default function ProjectsPage() {
   const [archiveDialogOpen, setArchiveDialogOpen] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(
-    null
+    null,
   );
 
   const currentOrgId = currentOrganization?.id || null;
   const currentUserRole = currentOrganization?.role || "";
-  const canCreateProject = currentUserRole === "OWNER" || currentUserRole === "ADMIN";
+  const canCreateProject =
+    currentUserRole === "OWNER" || currentUserRole === "ADMIN";
 
   // Fetch billing data to check plan limits
   const { data: billingData } = useBilling();
   const projectLimit = billingData?.limits?.maxProjects ?? Infinity;
   const currentProjectCount = billingData?.usage?.projects?.current ?? 0;
-  const isAtProjectLimit = projectLimit !== Infinity && currentProjectCount >= projectLimit;
+  const isAtProjectLimit =
+    projectLimit !== Infinity && currentProjectCount >= projectLimit;
 
   // Fetch projects for current organization
   const {
@@ -72,7 +74,9 @@ export default function ProjectsPage() {
     queryKey: ["projects", currentOrgId],
     queryFn: async () => {
       if (!currentOrgId) return { projects: [] };
-      const res = await fetch(`/api/projects?organizationId=${currentOrgId}&includeArchived=true`);
+      const res = await fetch(
+        `/api/projects?organizationId=${currentOrgId}&includeArchived=true`,
+      );
       if (!res.ok) throw new Error("Failed to fetch projects");
       return res.json();
     },
@@ -109,7 +113,6 @@ export default function ProjectsPage() {
     },
   });
 
-  // Delete project mutation
   const deleteMutation = useMutation({
     mutationFn: async (projectId: string) => {
       const res = await fetch(`/api/projects/${projectId}`, {
@@ -133,7 +136,6 @@ export default function ProjectsPage() {
     },
   });
 
-  // Restore project mutation (unarchive)
   const restoreMutation = useMutation({
     mutationFn: async (projectId: string) => {
       const res = await fetch(`/api/projects/${projectId}/archive`, {
@@ -202,8 +204,9 @@ export default function ProjectsPage() {
           <FolderOpen className="h-12 w-12 text-muted-foreground mx-auto" />
           <h3 className="text-lg font-semibold">No Organization Found</h3>
           <p className="text-muted-foreground max-w-md mx-auto">
-            Your account doesn&apos;t have an organization. This shouldn&apos;t happen after onboarding.
-            Please contact support or try refreshing the page.
+            Your account doesn&apos;t have an organization. This shouldn&apos;t
+            happen after onboarding. Please contact support or try refreshing
+            the page.
           </p>
           <Button onClick={() => window.location.reload()} variant="outline">
             Refresh Page
@@ -233,8 +236,8 @@ export default function ProjectsPage() {
             Manage your projects and secrets
           </p>
         </div>
-        {canCreateProject && (
-          isAtProjectLimit ? (
+        {canCreateProject &&
+          (isAtProjectLimit ? (
             <Button variant="outline" asChild>
               <Link href="/dashboard/billing">
                 <Crown className="mr-2 h-4 w-4" />
@@ -246,8 +249,7 @@ export default function ProjectsPage() {
               <Plus className="mr-2 h-4 w-4" />
               Create project
             </Button>
-          )
-        )}
+          ))}
       </div>
 
       {/* Projects Tabs */}
@@ -271,8 +273,8 @@ export default function ProjectsPage() {
                   ? "Create your first project to start organizing and securing your secrets."
                   : "No projects have been shared with you yet. Ask an admin to add you to a project."}
               </p>
-              {canCreateProject && (
-                isAtProjectLimit ? (
+              {canCreateProject &&
+                (isAtProjectLimit ? (
                   <Button variant="outline" asChild>
                     <Link href="/dashboard/billing">
                       <Crown className="mr-2 h-4 w-4" />
@@ -284,8 +286,7 @@ export default function ProjectsPage() {
                     <Plus className="mr-2 h-4 w-4" />
                     Create your first project
                   </Button>
-                )
-              )}
+                ))}
             </div>
           ) : (
             <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">

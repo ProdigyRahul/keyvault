@@ -8,7 +8,8 @@
     "postinstall": "prisma generate",
     "vercel-build": "prisma generate && next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "studio": "DATABASE_URL=$DIRECT_URL bunx prisma studio"
   },
   "dependencies": {
     "@better-fetch/fetch": "^1.1.18",

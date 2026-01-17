@@ -368,6 +368,7 @@ export default function ProjectDetailPage() {
                 organizationId={project.organizationId}
                 environmentId={env.id}
                 environmentName={env.name}
+                projectName={project.name}
                 onEdit={handleEditSecret}
                 onDelete={handleDeleteSecret}
               />

@@ -57,6 +57,7 @@ export const AUDIT_ACTIONS = {
   SECRET_DELETED: "secret.deleted",
   SECRET_ACCESSED: "secret.accessed", // Only logged if org.auditSecretReads is true
   SECRETS_BULK_IMPORTED: "secrets.bulk_imported",
+  SECRETS_EXPORTED: "secrets.exported",
 
   // Token events
   TOKEN_CREATED: "token.created", // API token created for user

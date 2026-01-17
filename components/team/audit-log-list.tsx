@@ -81,6 +81,7 @@ const ACTION_ICONS: Record<string, LucideIcon> = {
   "secret.deleted": Trash2,
   "secret.accessed": Unlock,
   "secrets.bulk_imported": Upload,
+  "secrets.exported": Download,
 
   // Project events
   "project.created": FolderPlus,
@@ -125,6 +126,7 @@ const ACTION_COLORS: Record<string, string> = {
   "secret.deleted": "text-red-500",
   "secret.accessed": "text-gray-500",
   "secrets.bulk_imported": "text-purple-500",
+  "secrets.exported": "text-blue-500",
 
   // Project events
   "project.created": "text-green-500",
@@ -187,6 +189,8 @@ function getActionMessage(log: AuditLog): string {
       return `accessed secret "${metadata.key}" in ${metadata.environmentName}`;
     case "secrets.bulk_imported":
       return `imported ${metadata.importedCount} secrets to ${metadata.environmentName}`;
+    case "secrets.exported":
+      return `exported ${metadata.secretCount} secrets from ${metadata.environmentName}`;
 
     // Project events
     case "project.created":
