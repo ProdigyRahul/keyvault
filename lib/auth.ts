@@ -10,7 +10,7 @@ export const auth = betterAuth({
   baseURL: process.env.BETTER_AUTH_URL || "http://localhost:3000",
   
   trustedOrigins: [
-    "https://keyvault.sh",
+    "https://keyvault.space",
     "http://localhost:3000",
   ],
 

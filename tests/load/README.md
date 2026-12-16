@@ -176,7 +176,7 @@ k6 run tests/load/baseline.js
 ### Production (be careful!)
 ```bash
 # Only run baseline with low VUs against production
-export BASE_URL="https://keyvault.sh"
+export BASE_URL="https://keyvault.space"
 k6 run --vus 5 --duration 1m tests/load/baseline.js
 ```
 

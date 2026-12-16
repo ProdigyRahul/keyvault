@@ -42,12 +42,12 @@ export const metadata: Metadata = {
     description:
       "Secure your API keys with client-side encryption. Zero-knowledge architecture means we literally cannot see your secrets. Built for developers and teams who take security seriously.",
     type: "website",
-    url: "https://keyvault.sh",
+    url: "https://keyvault.space",
     siteName: "KeyVault",
     locale: "en_US",
     images: [
       {
-        url: "https://keyvault.sh/og.png",
+        url: "https://keyvault.space/og.png",
         width: 1200,
         height: 630,
         alt: "KeyVault - Zero-Knowledge Secrets Management Platform",
@@ -62,10 +62,10 @@ export const metadata: Metadata = {
     title: "KeyVault - Zero-Knowledge API Key Management",
     description:
       "Secure your API keys with client-side encryption. Zero-knowledge architecture means we literally cannot see your secrets.",
-    images: ["https://keyvault.sh/og.png"],
+    images: ["https://keyvault.space/og.png"],
   },
   alternates: {
-    canonical: "https://keyvault.sh",
+    canonical: "https://keyvault.space",
   },
 };
 
@@ -74,8 +74,8 @@ function JsonLd() {
     "@context": "https://schema.org",
     "@type": "Organization",
     name: "KeyVault",
-    url: "https://keyvault.sh",
-    logo: "https://keyvault.sh/logo.png",
+    url: "https://keyvault.space",
+    logo: "https://keyvault.space/logo.png",
     description:
       "Zero-knowledge secrets management platform. Secure your API keys with client-side encryption.",
     founder: {
@@ -96,7 +96,7 @@ function JsonLd() {
     contactPoint: {
       "@type": "ContactPoint",
       contactType: "customer support",
-      url: "https://keyvault.sh",
+      url: "https://keyvault.space",
     },
   };
 
@@ -104,7 +104,7 @@ function JsonLd() {
     "@context": "https://schema.org",
     "@type": "WebSite",
     name: "KeyVault",
-    url: "https://keyvault.sh",
+    url: "https://keyvault.space",
     description:
       "Zero-knowledge API key management platform by Rahul Mistry. Secure your secrets with client-side encryption.",
     publisher: {
@@ -112,7 +112,7 @@ function JsonLd() {
       name: "KeyVault",
       logo: {
         "@type": "ImageObject",
-        url: "https://keyvault.sh/logo.png",
+        url: "https://keyvault.space/logo.png",
       },
     },
   };
@@ -125,7 +125,7 @@ function JsonLd() {
     operatingSystem: "Web",
     description:
       "Zero-knowledge secrets management platform with client-side encryption for API keys and sensitive credentials. Built for developers and teams who take security seriously.",
-    url: "https://keyvault.sh",
+    url: "https://keyvault.space",
     author: {
       "@type": "Person",
       name: "Rahul Mistry",
@@ -147,7 +147,7 @@ function JsonLd() {
       "API key management",
       "Secrets management",
     ],
-    screenshot: "https://keyvault.sh/og.png",
+    screenshot: "https://keyvault.space/og.png",
   };
 
   const personSchema = {
@@ -158,7 +158,7 @@ function JsonLd() {
     worksFor: {
       "@type": "Organization",
       name: "KeyVault",
-      url: "https://keyvault.sh",
+      url: "https://keyvault.space",
     },
     sameAs: [
       "https://github.com/prodigyrahul",

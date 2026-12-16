@@ -245,7 +245,7 @@ export function getInviteEmailTemplate({
           <!-- Logo -->
           <tr>
             <td style="padding: 32px 40px 0; text-align: center;">
-              <img src="https://keyvault.sh/logo.png" alt="KeyVault" width="56" height="56" style="display: block; margin: 0 auto;" />
+              <img src="https://keyvault.space/logo.png" alt="KeyVault" width="56" height="56" style="display: block; margin: 0 auto;" />
             </td>
           </tr>
 
@@ -291,7 +291,7 @@ export function getInviteEmailTemplate({
                   ${code}
                 </p>
                 <p style="margin: 12px 0 0; font-size: 12px; color: #1B5E3B;">
-                  Enter this code at <a href="${process.env.NEXT_PUBLIC_APP_URL}/verify-invite" style="color: #3CB371; text-decoration: underline; font-weight: 500;">keyvault.sh/verify-invite</a>
+                  Enter this code at <a href="${process.env.NEXT_PUBLIC_APP_URL}/verify-invite" style="color: #3CB371; text-decoration: underline; font-weight: 500;">keyvault.space/verify-invite</a>
                 </p>
               </div>
               

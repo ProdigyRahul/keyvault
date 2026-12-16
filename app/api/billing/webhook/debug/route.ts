@@ -96,7 +96,7 @@ export async function GET() {
       ifWebhooksNotWorking: [
         "1. Ensure all DODO_PRODUCT_* env vars are set in Vercel with real product IDs (pdt_...)",
         "2. Verify products in DodoPayments are configured as SUBSCRIPTION (not one-time)",
-        "3. Check that webhook endpoint URL is correct: https://keyvault.sh/api/billing/webhook",
+        "3. Check that webhook endpoint URL is correct: https://keyvault.space/api/billing/webhook",
         "4. Verify webhook events include: subscription.active, subscription.renewed, payment.succeeded",
         "5. Check Vercel logs for webhook processing errors",
         "6. Use DodoPayments 'Send Example' feature to test webhook delivery",
