@@ -1,0 +1,401 @@
+/*
+ * One window, two truths. The database layer sits on top of the app layer and
+ * is clipped along --split. Both layers share the same row geometry, so a value
+ * turns into its own ciphertext exactly where the edge crosses it. The edge is
+ * cut like a key: one notch per row.
+ */
+@property --split {
+  syntax: "<length-percentage>";
+  inherits: true;
+  initial-value: 60%;
+}
+
+.window {
+  --titlebar: 44px;
+  --head: 60px;
+  --columns: 36px;
+  --row: 46px;
+  --notch: 8px;
+  --rows-top: calc(var(--titlebar) + var(--head) + var(--columns));
+  --sidebar: 188px;
+  --key: 200px;
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+  border-radius: 14px 14px 0 0;
+  background: #fff;
+  color: #0e1f17;
+  box-shadow:
+    0 0 0 1px rgb(4 32 18 / 0.16),
+    0 2px 4px rgb(4 32 18 / 0.12),
+    0 24px 60px -12px rgb(4 32 18 / 0.42);
+  transition: --split 620ms cubic-bezier(0.22, 0.8, 0.24, 1);
+  animation: sweep 1300ms 250ms cubic-bezier(0.7, 0, 0.2, 1) backwards;
+}
+
+.window[data-dragging] {
+  transition: none;
+  animation: none;
+  user-select: none;
+}
+
+@keyframes sweep {
+  from {
+    --split: 97%;
+  }
+}
+
+.layer {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-rows: var(--titlebar) minmax(0, 1fr);
+}
+
+/* Nothing in the app layer paints, or takes clicks, beyond the edge. */
+.browser {
+  clip-path: inset(0 calc(100% - var(--split) - 40px) 0 0);
+}
+
+.database,
+.edge {
+  clip-path: polygon(
+    var(--split) 0,
+    100% 0,
+    100% 100%,
+    calc(var(--split) + var(--notch) * 2) 100%,
+    calc(var(--split) + var(--notch) * 2) calc(var(--rows-top) + var(--row) * 9.28),
+    var(--split) calc(var(--rows-top) + var(--row) * 8.72),
+    var(--split) calc(var(--rows-top) + var(--row) * 8.28),
+    calc(var(--split) + var(--notch) * 3) calc(var(--rows-top) + var(--row) * 7.72),
+    calc(var(--split) + var(--notch) * 3) calc(var(--rows-top) + var(--row) * 7.28),
+    calc(var(--split) + var(--notch) * 1) calc(var(--rows-top) + var(--row) * 6.72),
+    calc(var(--split) + var(--notch) * 1) calc(var(--rows-top) + var(--row) * 6.28),
+    calc(var(--split) + var(--notch) * 4) calc(var(--rows-top) + var(--row) * 5.72),
+    calc(var(--split) + var(--notch) * 4) calc(var(--rows-top) + var(--row) * 5.28),
+    calc(var(--split) + var(--notch) * 2) calc(var(--rows-top) + var(--row) * 4.72),
+    calc(var(--split) + var(--notch) * 2) calc(var(--rows-top) + var(--row) * 4.28),
+    var(--split) calc(var(--rows-top) + var(--row) * 3.7199999999999998),
+    var(--split) calc(var(--rows-top) + var(--row) * 3.28),
+    calc(var(--split) + var(--notch) * 3) calc(var(--rows-top) + var(--row) * 2.7199999999999998),
+    calc(var(--split) + var(--notch) * 3) calc(var(--rows-top) + var(--row) * 2.28),
+    calc(var(--split) + var(--notch) * 1) calc(var(--rows-top) + var(--row) * 1.72),
+    calc(var(--split) + var(--notch) * 1) calc(var(--rows-top) + var(--row) * 1.28),
+    calc(var(--split) + var(--notch) * 4) calc(var(--rows-top) + var(--row) * 0.72),
+    calc(var(--split) + var(--notch) * 4) calc(var(--rows-top) + var(--row) * 0.28),
+    var(--split) calc(var(--rows-top) + var(--row) * -0.1)
+  );
+}
+
+/* The cut face of the key: the same outline, a few pixels to the left. */
+.edge {
+  position: absolute;
+  inset: 0;
+  background: #32ac67;
+  translate: -4px 0;
+  pointer-events: none;
+}
+
+.database {
+  background: #08180f;
+  color: #b9d3c4;
+}
+
+.titlebar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  padding-inline: 16px;
+  border-bottom: 1px solid #e6ece8;
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.database .titlebar {
+  border-color: #1b3527;
+}
+
+/* Titles ride the edge, so each half always names itself. */
+.titleLeft {
+  position: absolute;
+  right: max(20px, calc(100% - var(--split) + 30px));
+}
+
+.titleRight {
+  position: absolute;
+  left: calc(var(--split) + 30px);
+}
+
+.body {
+  display: grid;
+  grid-template-columns: var(--sidebar) minmax(0, 1fr);
+  min-height: 0;
+}
+
+.side {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 10px;
+  border-right: 1px solid #e6ece8;
+  background: #f6f9f7;
+  font-size: 13px;
+}
+
+.database .side {
+  border-color: #1b3527;
+  background: #0b1f14;
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 12px;
+}
+
+.sideItem {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  height: 30px;
+  padding-inline: 8px;
+  border-radius: 6px;
+  color: #4b6156;
+}
+
+.sideItem[data-active] {
+  background: #e3ede7;
+  color: #0e1f17;
+  font-weight: 500;
+}
+
+.database .sideItem {
+  color: #7f9c8c;
+}
+
+.database .sideItem[data-active] {
+  background: #17382a;
+  color: #e6f5ec;
+}
+
+.org {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  height: 36px;
+  margin-bottom: 10px;
+  padding-inline: 8px;
+  font-weight: 600;
+}
+
+.sideFoot {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: auto;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  height: var(--head);
+  padding-inline: 20px;
+  white-space: nowrap;
+}
+
+.columns,
+.row {
+  display: grid;
+  grid-template-columns: var(--key) minmax(0, 1fr) 132px;
+  align-items: center;
+  column-gap: 16px;
+  padding-inline: 20px;
+}
+
+.columns {
+  height: var(--columns);
+  border-block: 1px solid #e6ece8;
+  color: #5b7166;
+  font-size: 12px;
+}
+
+.database .columns {
+  border-color: #1b3527;
+  color: #7f9c8c;
+  font-family: var(--font-geist-mono), monospace;
+}
+
+.row {
+  height: var(--row);
+  border-bottom: 1px solid #edf2ef;
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 13px;
+}
+
+.row > * {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.database .row {
+  border-color: #13291d;
+}
+
+.rowKey {
+  font-weight: 500;
+}
+
+.database .rowKey {
+  color: #e6f5ec;
+}
+
+.cipher {
+  color: #5fd394;
+  mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent);
+}
+
+/* Stays readable wherever the edge is, because the column starts under it. */
+.cipherLabel {
+  position: absolute;
+  left: max(
+    calc(var(--sidebar) + var(--key) + 36px),
+    calc(var(--split) + 30px)
+  );
+}
+
+.meta {
+  color: #5b7166;
+  font-family: var(--font-geist-sans), sans-serif;
+  text-align: right;
+}
+
+.database .meta {
+  color: #7f9c8c;
+  font-family: inherit;
+  text-align: left;
+}
+
+/* The live row */
+.live {
+  background: #eef8f2;
+}
+
+.database .live {
+  background: #0f2a1b;
+}
+
+.live .field {
+  overflow: visible;
+}
+
+.input {
+  display: block;
+  width: 100%;
+  height: 30px;
+  margin-inline-start: -10px;
+  padding-inline: 9px;
+  border: 1px solid #32ac67;
+  border-radius: 6px;
+  background: #fff;
+  font: inherit;
+  color: inherit;
+  caret-color: #17713f;
+  outline: none;
+}
+
+.input:focus-visible {
+  box-shadow: 0 0 0 3px rgb(50 172 103 / 0.3);
+}
+
+.grip {
+  position: absolute;
+  z-index: 3;
+  top: 0;
+  bottom: 0;
+  left: calc(var(--split) - 14px);
+  width: 28px;
+  cursor: ew-resize;
+  touch-action: pan-y;
+  outline: none;
+}
+
+.knob {
+  position: absolute;
+  top: 8px;
+  left: 0;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: #32ac67;
+  color: #05150c;
+}
+
+.grip:focus-visible .knob {
+  box-shadow:
+    0 0 0 2px #fff,
+    0 0 0 4px #05150c;
+}
+
+.onlyWide {
+  display: inline-flex;
+}
+
+@media (max-width: 1100px) {
+  .window {
+    --sidebar: 0px;
+    --key: 180px;
+  }
+  .side {
+    display: none;
+  }
+  .body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 760px) {
+  .window {
+    --head: 52px;
+    --columns: 0px;
+    --row: 62px;
+    --notch: 6px;
+    border-radius: 12px 12px 0 0;
+  }
+  .columns,
+  .onlyWide {
+    display: none;
+  }
+  .head,
+  .row {
+    padding-inline: 14px;
+  }
+  .row {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: center;
+    row-gap: 3px;
+    font-size: 12.5px;
+  }
+  .row .meta {
+    display: none;
+  }
+  /* 16px stops iOS zooming the page when the field is focused. */
+  .live .input {
+    height: 28px;
+    font-size: 16px;
+    letter-spacing: -0.02em;
+  }
+  .titleLeft {
+    right: max(16px, calc(100% - var(--split) + 24px));
+  }
+  .titleRight {
+    left: calc(var(--split) + 24px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .window {
+    animation: none;
+    transition: none;
+  }
+}

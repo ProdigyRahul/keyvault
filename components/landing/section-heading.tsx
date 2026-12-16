@@ -1,55 +1,29 @@
-"use client";
-
 import { cn } from "@/lib/utils";
-import { GradientText } from "./gradient-text";
 
 interface SectionHeadingProps {
-  badge?: string;
   title: string;
-  highlightedText?: string;
-  description?: string;
+  description?: React.ReactNode;
   className?: string;
-  align?: "left" | "center";
 }
 
+/** Title on the left, supporting copy on the right, like the hero. */
 export function SectionHeading({
-  badge,
   title,
-  highlightedText,
   description,
   className,
-  align = "center",
 }: SectionHeadingProps) {
-  const alignClass = align === "center" ? "text-center mx-auto" : "text-left";
-
   return (
-    <div className={cn("max-w-3xl space-y-4", alignClass, className)}>
-      {badge && (
-        <div className={cn("inline-flex", align === "center" && "justify-center w-full")}>
-          <span className="inline-flex items-center gap-2 rounded-full border border-primary/30 bg-primary/10 px-4 py-1.5 text-sm font-medium text-primary">
-            <span className="relative flex h-2 w-2">
-              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-primary opacity-75" />
-              <span className="relative inline-flex h-2 w-2 rounded-full bg-primary" />
-            </span>
-            {badge}
-          </span>
-        </div>
+    <div
+      className={cn(
+        "grid gap-4 px-1 md:px-0 lg:grid-cols-[minmax(0,1fr)_380px] lg:items-end lg:gap-12",
+        className
       )}
-      <h2 className="text-3xl md:text-4xl lg:text-5xl font-serif font-semibold tracking-tight">
-        {title}{" "}
-        {highlightedText && (
-          <span className="font-serif italic">
-            <GradientText>{highlightedText}</GradientText>
-          </span>
-        )}
+    >
+      <h2 className="max-w-[18ch] font-display text-[clamp(2.125rem,4vw,3.5rem)] leading-[1.02] font-medium tracking-[-0.03em] text-balance">
+        {title}
       </h2>
       {description && (
-        <p
-          className={cn(
-            "text-lg text-muted-foreground max-w-2xl",
-            align === "center" && "mx-auto"
-          )}
-        >
+        <p className="max-w-[46ch] text-[17px] leading-relaxed text-pretty text-muted-foreground lg:pb-1">
           {description}
         </p>
       )}
