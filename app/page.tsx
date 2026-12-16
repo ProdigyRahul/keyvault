@@ -1,8 +1,8 @@
 import { Metadata } from "next";
+import { Special_Gothic } from "next/font/google";
 import {
   Navbar,
   HeroSection,
-  // TrustBar, // Commented out - no company logos yet
   FeaturesSection,
   SecuritySection,
   PricingSection,
@@ -10,8 +10,13 @@ import {
   FounderSection,
   CTASection,
   Footer,
-  ScrollToTop,
 } from "@/components/landing";
+
+// Headlines on the marketing page only, so the app never downloads it.
+const specialGothic = Special_Gothic({
+  variable: "--font-special-gothic",
+  subsets: ["latin"],
+});
 
 export const metadata: Metadata = {
   title: "KeyVault - Zero-Knowledge API Key Management by Rahul Mistry",
@@ -200,12 +205,11 @@ function JsonLd() {
 
 export default function LandingPage() {
   return (
-    <div className="min-h-screen bg-background">
+    <div className={`${specialGothic.variable} min-h-screen bg-background`}>
       <JsonLd />
       <Navbar />
       <main>
         <HeroSection />
-        {/* <TrustBar /> */}
         <FeaturesSection />
         <SecuritySection />
         <PricingSection />
@@ -214,7 +218,6 @@ export default function LandingPage() {
         <CTASection />
       </main>
       <Footer />
-      <ScrollToTop />
     </div>
   );
 }

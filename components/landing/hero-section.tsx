@@ -1,293 +1,59 @@
-"use client";
-
-import { useState } from "react";
-import { motion } from "framer-motion";
 import Link from "next/link";
-import { ArrowRight, Users, Lock, Eye, EyeOff, Copy, Check } from "lucide-react";
+import { SiGithub } from "@icons-pack/react-simple-icons";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { GradientText } from "./gradient-text";
-import { BlurText, Noise, GradualBlur } from "./animations";
+import { SplitVault } from "./hero/split-vault";
+import { REPO_URL } from "./links";
 
-const containerVariants = {
-  hidden: { opacity: 0 },
-  visible: {
-    opacity: 1,
-    transition: { staggerChildren: 0.1, delayChildren: 0.2 },
-  },
-};
-
-const itemVariants = {
-  hidden: { opacity: 0, y: 20 },
-  visible: {
-    opacity: 1,
-    y: 0,
-    transition: { duration: 0.6, ease: [0.2, 0.8, 0.2, 1] as const },
-  },
-};
-
-const fakeRevealedValues: Record<string, string> = {
-  STRIPE_SECRET_KEY: "sk_live_51Hb••••••••",
-  DATABASE_URL: "postgres://user:••••",
-  JWT_SECRET: "eyJhbGciOiJIUzI1••••",
-};
+const FACTS = [
+  { term: "AES-256-GCM", detail: "A fresh IV for every value you save" },
+  { term: "PBKDF2, 600,000 rounds", detail: "Between a guess and your keys" },
+  { term: "RSA-3072", detail: "How a project key reaches a new teammate" },
+  { term: "Bound to its place", detail: "Useless if copied to another project" },
+];
 
 export function HeroSection() {
-  const [revealedSecrets, setRevealedSecrets] = useState<Set<number>>(new Set());
-  const [copiedSecrets, setCopiedSecrets] = useState<Set<number>>(new Set());
-
-  const toggleReveal = (index: number) => {
-    setRevealedSecrets((prev) => {
-      const next = new Set(prev);
-      if (next.has(index)) {
-        next.delete(index);
-      } else {
-        next.add(index);
-      }
-      return next;
-    });
-  };
-
-  const handleCopy = (index: number) => {
-    setCopiedSecrets((prev) => new Set(prev).add(index));
-    setTimeout(() => {
-      setCopiedSecrets((prev) => {
-        const next = new Set(prev);
-        next.delete(index);
-        return next;
-      });
-    }, 1500);
-  };
-
   return (
-    <section className="relative min-h-screen flex items-center justify-center overflow-hidden">
-      {/* Noise overlay - static for performance */}
-      <div className="absolute inset-0 -z-5 pointer-events-none">
-        <Noise patternAlpha={8} patternSize={128} />
-      </div>
-
-      {/* Gradient Orbs */}
-      <div className="absolute inset-0 -z-10">
-        <div className="absolute top-1/4 left-1/4 w-[200px] h-[200px] sm:w-[300px] sm:h-[300px] md:w-[400px] md:h-[400px] lg:w-[500px] lg:h-[500px] bg-primary/20 rounded-full blur-[120px] animate-pulse" />
-        <div className="absolute bottom-1/4 right-1/4 w-[150px] h-[150px] sm:w-[250px] sm:h-[250px] md:w-[300px] md:h-[300px] lg:w-[400px] lg:h-[400px] bg-primary/10 rounded-full blur-[100px] animate-pulse delay-1000" />
-
-        {/* Grid Pattern */}
-        <div
-          className="absolute inset-0 opacity-[0.02]"
-          style={{
-            backgroundImage: `linear-gradient(var(--foreground) 1px, transparent 1px),
-                             linear-gradient(90deg, var(--foreground) 1px, transparent 1px)`,
-            backgroundSize: "60px 60px",
-          }}
-        />
-
-        {/* Top fade */}
-        <div className="absolute inset-x-0 top-0 h-40 bg-linear-to-b from-background to-transparent" />
-      </div>
-
-      {/* Gradual blur at bottom */}
-      <GradualBlur
-        position="bottom"
-        height="8rem"
-        strength={3}
-        curve="bezier"
-        opacity={0.8}
-      />
-
-      <div className="container mx-auto px-4 md:px-6 pt-24 md:pt-32 pb-16 md:pb-20">
-        <motion.div
-          variants={containerVariants}
-          initial="hidden"
-          animate="visible"
-          className="grid lg:grid-cols-2 gap-12 lg:gap-16 items-center"
-        >
-          {/* Left Content */}
-          <div className="space-y-8">
-            {/* Badge */}
-            <motion.div variants={itemVariants}>
-              <Badge
-                variant="outline"
-                className="px-4 py-1.5 text-sm border-primary/30 bg-primary/5"
-              >
-                <span className="relative flex h-2 w-2 mr-2">
-                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-primary opacity-75" />
-                  <span className="relative inline-flex h-2 w-2 rounded-full bg-primary" />
-                </span>
-                Zero-knowledge encryption
-              </Badge>
-            </motion.div>
-
-            {/* Headline with BlurText */}
-            <motion.div variants={itemVariants}>
-              <h1 className="text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-serif font-semibold leading-[1.15] tracking-tight">
-                <BlurText
-                  text="Your API keys "
-                  delay={100}
-                  animateBy="words"
-                  direction="top"
-                  className="inline"
-                />
-                <br className="hidden md:block" />
-                <BlurText
-                  text="deserve "
-                  delay={200}
-                  animateBy="words"
-                  direction="top"
-                  className="inline"
-                />
-                <motion.span
-                  className="font-serif italic"
-                  initial={{ opacity: 0, filter: "blur(10px)", y: -20 }}
-                  animate={{ opacity: 1, filter: "blur(0px)", y: 0 }}
-                  transition={{
-                    duration: 0.6,
-                    delay: 0.5,
-                    ease: [0.2, 0.8, 0.2, 1] as const,
-                  }}
-                >
-                  <GradientText>better protection</GradientText>
-                </motion.span>
-              </h1>
-            </motion.div>
-
-            {/* Description */}
-            <motion.p
-              variants={itemVariants}
-              className="text-lg md:text-xl text-muted-foreground max-w-xl"
-            >
-              Client-side encryption means we literally cannot see your secrets.
-              Built for teams who take security seriously.
-            </motion.p>
-
-            {/* CTA */}
-            <motion.div variants={itemVariants}>
-              <Button
-                size="lg"
-                asChild
-                className="group h-12 px-8 text-base shadow-lg shadow-primary/25 hover:shadow-xl hover:shadow-primary/30 transition-all"
-              >
-                <Link href="/sign-up">
-                  Get Started Free
-                  <ArrowRight className="ml-2 h-4 w-4 group-hover:translate-x-0.5 transition-transform" />
-                </Link>
+    <section className="px-3 pt-24 md:px-6 md:pt-32">
+      <div className="mx-auto max-w-[1280px]">
+        <div className="grid gap-6 px-1 pb-8 md:px-0 md:pb-12 lg:grid-cols-[minmax(0,1fr)_380px] lg:items-end lg:gap-12">
+          <h1 className="font-display text-[clamp(2.625rem,5.4vw,4.75rem)] leading-[0.98] font-medium tracking-[-0.035em] text-balance">
+            Share secrets with your team. Not with us.
+          </h1>
+          <div className="lg:pb-1.5">
+            <p className="max-w-[46ch] text-[17px] leading-relaxed text-pretty text-muted-foreground">
+              KeyVault encrypts every API key and .env value in your browser
+              before it syncs. We store the ciphertext and can’t open it.
+            </p>
+            <div className="mt-6 flex flex-wrap gap-2.5">
+              <Button asChild variant="ink" size="xl">
+                <Link href="/sign-up">Start free</Link>
               </Button>
-            </motion.div>
-          </div>
-
-          {/* Right: Product Preview */}
-          <motion.div variants={itemVariants} className="relative">
-            {/* Glow behind card */}
-            <div className="absolute inset-0 bg-primary/20 blur-[60px] rounded-3xl" />
-
-            {/* Main Card */}
-            <div className="relative bg-card/80 backdrop-blur-xl border border-border/50 rounded-2xl p-4 sm:p-6 shadow-2xl overflow-hidden">
-              {/* Header */}
-              <div className="flex items-center justify-between mb-4 sm:mb-6 gap-2">
-                <div className="flex items-center gap-2 sm:gap-3 min-w-0">
-                  <div className="h-8 w-8 sm:h-10 sm:w-10 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">
-                    <Lock className="h-4 w-4 sm:h-5 sm:w-5 text-primary" />
-                  </div>
-                  <div className="min-w-0">
-                    <p className="font-medium text-xs sm:text-sm truncate">Production Secrets</p>
-                    <p className="text-[10px] sm:text-xs text-muted-foreground">
-                      12 secrets encrypted
-                    </p>
-                  </div>
-                </div>
-                <Badge variant="secondary" className="text-[10px] sm:text-xs shrink-0">
-                  <span className="h-1.5 w-1.5 rounded-full bg-green-500 mr-1 sm:mr-1.5" />
-                  <span className="hidden xs:inline">Vault </span>Unlocked
-                </Badge>
-              </div>
-
-              {/* Secrets List */}
-              <div className="space-y-2 sm:space-y-3">
-                {[
-                  {
-                    key: "STRIPE_SECRET_KEY",
-                    type: "API Key",
-                    env: "Prod",
-                  },
-                  {
-                    key: "DATABASE_URL",
-                    type: "Connection",
-                    env: "Prod",
-                  },
-                  { key: "JWT_SECRET", type: "Secret", env: "All" },
-                ].map((secret, i) => (
-                  <motion.div
-                    key={secret.key}
-                    initial={{ opacity: 0, x: -10 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    transition={{ delay: 0.5 + i * 0.1 }}
-                    className="flex items-center justify-between p-2 sm:p-3 rounded-lg bg-muted/50 border border-border/50 group hover:border-primary/30 transition-colors gap-2"
-                  >
-                    <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
-                      <div className="h-6 w-6 sm:h-8 sm:w-8 rounded bg-primary/10 flex items-center justify-center text-primary text-[10px] sm:text-xs font-mono shrink-0">
-                        {secret.key.slice(0, 2)}
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <p className="font-mono text-xs sm:text-sm truncate">{secret.key}</p>
-                        <p className="text-[10px] sm:text-xs text-muted-foreground">
-                          {secret.type}
-                        </p>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-1 sm:gap-2 shrink-0">
-                      <span className="text-[10px] sm:text-xs px-1.5 sm:px-2 py-0.5 rounded bg-primary/10 text-primary">
-                        {secret.env}
-                      </span>
-                      <span className="font-mono text-[10px] sm:text-xs text-muted-foreground hidden sm:block min-w-[70px] text-right">
-                        {revealedSecrets.has(i)
-                          ? fakeRevealedValues[secret.key]
-                          : "••••••••"}
-                      </span>
-                      <motion.button
-                        onClick={() => toggleReveal(i)}
-                        whileHover={{ scale: 1.1 }}
-                        whileTap={{ scale: 0.95 }}
-                        className="p-1 sm:p-1.5 rounded-md hover:bg-muted transition-colors"
-                        aria-label={revealedSecrets.has(i) ? "Hide secret" : "Reveal secret"}
-                      >
-                        {revealedSecrets.has(i) ? (
-                          <EyeOff className="h-3 w-3 sm:h-3.5 sm:w-3.5 text-muted-foreground" />
-                        ) : (
-                          <Eye className="h-3 w-3 sm:h-3.5 sm:w-3.5 text-muted-foreground" />
-                        )}
-                      </motion.button>
-                      <motion.button
-                        onClick={() => handleCopy(i)}
-                        whileHover={{ scale: 1.1 }}
-                        whileTap={{ scale: 0.9 }}
-                        className="p-1 sm:p-1.5 rounded-md hover:bg-muted transition-colors"
-                        aria-label="Copy secret"
-                      >
-                        {copiedSecrets.has(i) ? (
-                          <Check className="h-3 w-3 sm:h-3.5 sm:w-3.5 text-green-500" />
-                        ) : (
-                          <Copy className="h-3 w-3 sm:h-3.5 sm:w-3.5 text-muted-foreground" />
-                        )}
-                      </motion.button>
-                    </div>
-                  </motion.div>
-                ))}
-              </div>
-
-              {/* Footer */}
-              <div className="mt-3 sm:mt-4 pt-3 sm:pt-4 border-t border-border/50 flex items-center justify-between text-[10px] sm:text-xs text-muted-foreground">
-                <span className="flex items-center gap-1">
-                  <Users className="h-3 w-3" />3 members
-                </span>
-                <span>Last accessed 2m ago</span>
-              </div>
+              <Button asChild variant="outline" size="xl">
+                <a href={REPO_URL} target="_blank" rel="noopener noreferrer">
+                  <SiGithub aria-hidden />
+                  Read the source
+                </a>
+              </Button>
             </div>
+          </div>
+        </div>
 
-          </motion.div>
-        </motion.div>
+        <SplitVault />
+
+        <dl className="grid grid-cols-1 gap-x-8 px-1 pt-2 sm:grid-cols-2 md:px-0 md:pt-8 lg:grid-cols-4">
+          {FACTS.map((fact) => (
+            <div
+              key={fact.term}
+              className="border-b border-border py-4 last:border-0 sm:border-0 lg:py-0"
+            >
+              <dt className="text-[15px] font-medium">{fact.term}</dt>
+              <dd className="mt-1 text-[15px] text-muted-foreground">
+                {fact.detail}
+              </dd>
+            </div>
+          ))}
+        </dl>
       </div>
-
-      {/* Bottom Gradient */}
-      <div className="absolute inset-x-0 bottom-0 h-40 bg-linear-to-t from-background to-transparent pointer-events-none" />
     </section>
   );
 }

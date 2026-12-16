@@ -45,10 +45,14 @@ const contactSchema = z.object({
 type ContactFormValues = z.infer<typeof contactSchema>;
 
 interface ContactDialogProps {
+  /** Text of the button that opens the dialog. */
   children: React.ReactNode;
+  className?: string;
 }
 
-export function ContactDialog({ children }: ContactDialogProps) {
+// The dialog renders its own trigger. Passing one in from a server component
+// through `asChild` drops the button from the server HTML.
+export function ContactDialog({ children, className }: ContactDialogProps) {
   const [open, setOpen] = useState(false);
 
   const form = useForm<ContactFormValues>({
@@ -77,7 +81,7 @@ export function ContactDialog({ children }: ContactDialogProps) {
       return res.json();
     },
     onSuccess: () => {
-      toast.success("Message sent!", {
+      toast.success("Message sent", {
         description: "Thank you for reaching out. We'll get back to you shortly.",
       });
       form.reset();
@@ -96,13 +100,13 @@ export function ContactDialog({ children }: ContactDialogProps) {
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>{children}</DialogTrigger>
+      <DialogTrigger className={className}>{children}</DialogTrigger>
       <DialogContent className="sm:max-w-[500px]">
         <DialogHeader>
           <DialogTitle>Get in touch</DialogTitle>
           <DialogDescription>
-            Have questions about KeyVault? Fill out the form below and we&apos;ll
-            get back to you as soon as possible.
+            Questions about KeyVault, or a team bigger than 25? Send us a note
+            and we’ll reply by email.
           </DialogDescription>
         </DialogHeader>
 
@@ -174,7 +178,7 @@ export function ContactDialog({ children }: ContactDialogProps) {
                   <FormLabel>Message</FormLabel>
                   <FormControl>
                     <Textarea
-                      placeholder="Tell us how we can help..."
+                      placeholder="What are you trying to do?"
                       className="min-h-[120px] resize-none"
                       {...field}
                       disabled={mutation.isPending}
@@ -194,15 +198,15 @@ export function ContactDialog({ children }: ContactDialogProps) {
               >
                 Cancel
               </Button>
-              <Button type="submit" disabled={mutation.isPending}>
+              <Button type="submit" variant="ink" disabled={mutation.isPending}>
                 {mutation.isPending ? (
                   <>
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    Sending...
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    Sending…
                   </>
                 ) : (
                   <>
-                    <Send className="mr-2 h-4 w-4" />
+                    <Send className="h-4 w-4" />
                     Send message
                   </>
                 )}

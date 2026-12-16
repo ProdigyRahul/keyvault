@@ -38,7 +38,7 @@
   --sidebar-ring: oklch(0.7729 0.1535 163.2231);
   --font-sans: Geist, ui-sans-serif, sans-serif, system-ui;
   --font-serif: "Cormorant Garamond", Georgia, serif;
-  --font-mono: "Space Mono", monospace;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
   --radius: 0.75rem;
   --shadow-x: 0px;
   --shadow-y: 4px;
@@ -98,7 +98,7 @@
   --sidebar-ring: oklch(0.7729 0.1535 163.2231);
   --font-sans: Geist, ui-sans-serif, sans-serif, system-ui;
   --font-serif: "Cormorant Garamond", Georgia, serif;
-  --font-mono: "Space Mono", monospace;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
   --radius: 0.75rem;
   --shadow-x: 0px;
   --shadow-y: 4px;
@@ -158,6 +158,11 @@
   --font-sans: var(--font-sans);
   --font-mono: var(--font-mono);
   --font-serif: var(--font-serif);
+  --font-display: var(--font-special-gothic), var(--font-geist-sans), sans-serif;
+
+  /* Marketing pages: the logo green and the ink that sits on it. */
+  --color-vault: #32ac67;
+  --color-vault-ink: #05150c;
 
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);

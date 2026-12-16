@@ -1,155 +1,110 @@
-"use client";
+import { REPO_URL } from "./links";
+import { SectionHeading } from "./section-heading";
 
-import { motion } from "framer-motion";
-import { Shield, Lock, Eye, Server, Key, CheckCircle2 } from "lucide-react";
-import { GradientText } from "./gradient-text";
-import { DecryptedText, SpotlightCard } from "./animations";
-
-const securityFeatures = [
-  {
-    icon: Eye,
-    title: "Zero-Knowledge Architecture",
-    description:
-      "Your master password never leaves your browser. We can't access your secrets even if we wanted to.",
-    spotlightColor: "rgba(34, 197, 94, 0.12)" as const,
-  },
-  {
-    icon: Lock,
-    title: "AES-256-GCM Encryption",
-    description:
-      "Military-grade encryption with authenticated encryption. Every secret has a unique IV.",
-    spotlightColor: "rgba(34, 197, 94, 0.12)" as const,
-  },
-  {
-    icon: Key,
-    title: "PBKDF2 Key Derivation",
-    description:
-      "600,000 iterations for deriving encryption keys. Resistant to brute-force attacks.",
-    spotlightColor: "rgba(34, 197, 94, 0.12)" as const,
-  },
-  {
-    icon: Server,
-    title: "AAD Binding",
-    description:
-      "Additional authenticated data binds secrets to their context, preventing tampering.",
-    spotlightColor: "rgba(34, 197, 94, 0.12)" as const,
-  },
+const VISIBLE = [
+  { item: "Your email address", why: "So you can sign in" },
+  { item: "Organization and project names", why: "Stored as you type them" },
+  { item: "Secret names, like DATABASE_URL", why: "Names only, not values" },
+  { item: "Who did what, and when", why: "With IP address and browser" },
 ];
+
+const HIDDEN = [
+  { item: "Your master password", why: "It never leaves your browser" },
+  { item: "Your vault key", why: "Wrapped with your master password" },
+  { item: "Your project keys", why: "Wrapped with a key we can’t open" },
+  { item: "The value of any secret", why: "AES-256-GCM ciphertext" },
+];
+
+function Ledger({
+  title,
+  rows,
+}: {
+  title: string;
+  rows: { item: string; why: string }[];
+}) {
+  return (
+    <>
+      <h3 className="font-display text-[28px] leading-tight font-medium tracking-[-0.02em] md:text-[34px]">
+        {title}
+      </h3>
+      <ul className="mt-8 md:mt-12">
+        {rows.map((row) => (
+          <li
+            key={row.item}
+            className="border-t border-current/15 py-4 md:flex md:min-h-[68px] md:items-center md:justify-between md:gap-6"
+          >
+            <span className="block text-[17px] font-medium">{row.item}</span>
+            <span className="block text-[15px] opacity-75 md:text-right">
+              {row.why}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
 
 export function SecuritySection() {
   return (
     <section
       id="security"
-      className="py-24 md:py-32 relative overflow-hidden"
+      className="scroll-mt-20 px-3 pt-28 md:px-6 md:pt-40"
     >
-      {/* Background */}
-      <div className="absolute inset-0 -z-10">
-        <div className="absolute inset-0 bg-gradient-to-b from-background via-primary/[0.03] to-background" />
-        <div className="absolute top-0 right-0 w-[200px] h-[200px] sm:w-[300px] sm:h-[300px] md:w-[400px] md:h-[400px] lg:w-[500px] lg:h-[500px] bg-primary/10 rounded-full blur-[150px] opacity-30" />
-        <div className="absolute bottom-0 left-0 w-[150px] h-[150px] sm:w-[250px] sm:h-[250px] md:w-[300px] md:h-[300px] lg:w-[400px] lg:h-[400px] bg-primary/10 rounded-full blur-[120px] opacity-30" />
-      </div>
-
-      <div className="container mx-auto px-4 md:px-6">
-        <div className="grid lg:grid-cols-2 gap-12 lg:gap-20 items-center">
-          {/* Left Content */}
-          <motion.div
-            initial={{ opacity: 0, x: -30 }}
-            whileInView={{ opacity: 1, x: 0 }}
-            viewport={{ once: true, margin: "-100px" }}
-            transition={{ duration: 0.6 }}
-          >
-            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-primary/10 text-primary text-sm font-medium mb-6">
-              <Shield className="h-4 w-4" />
-              Security First
-            </div>
-
-            <h2 className="text-3xl md:text-4xl lg:text-5xl font-serif font-semibold tracking-tight mb-6">
-              We literally{" "}
-              <span className="font-serif italic">
-                <GradientText>cannot</GradientText>
-              </span>{" "}
-              <DecryptedText
-                text="see your keys"
-                speed={40}
-                maxIterations={15}
-                sequential={true}
-                revealDirection="start"
-                animateOn="view"
-                className="font-serif"
-                encryptedClassName="text-primary/50 font-mono"
-              />
-            </h2>
-
-            <p className="text-lg text-muted-foreground mb-8">
-              Unlike traditional secrets managers, KeyVault uses client-side
-              encryption. Your secrets are encrypted in your browser before they
-              ever reach our servers. Even with full database access, we can only
-              see{" "}
-              <DecryptedText
-                text="encrypted blobs"
-                speed={50}
-                maxIterations={12}
-                animateOn="hover"
-                className="text-primary font-medium cursor-pointer"
-                encryptedClassName="text-primary/70 font-mono"
-              />
-              .
-            </p>
-
-            <div className="space-y-4">
-              {[
-                "Encryption happens in your browser",
-                "Master password never transmitted",
-                "RSA-3072 for secure key sharing",
-                "Open-source cryptography libraries",
-              ].map((item, i) => (
-                <motion.div
-                  key={item}
-                  initial={{ opacity: 0, x: -20 }}
-                  whileInView={{ opacity: 1, x: 0 }}
-                  viewport={{ once: true }}
-                  transition={{ delay: 0.2 + i * 0.1 }}
-                  className="flex items-center gap-3"
-                >
-                  <CheckCircle2 className="h-5 w-5 text-primary shrink-0" />
-                  <span className="text-sm">{item}</span>
-                </motion.div>
-              ))}
-            </div>
-          </motion.div>
-
-          {/* Right: Security Cards */}
-          <motion.div
-            initial={{ opacity: 0, x: 30 }}
-            whileInView={{ opacity: 1, x: 0 }}
-            viewport={{ once: true, margin: "-100px" }}
-            transition={{ duration: 0.6, delay: 0.2 }}
-            className="grid sm:grid-cols-2 gap-4"
-          >
-            {securityFeatures.map((feature, i) => (
-              <motion.div
-                key={feature.title}
-                initial={{ opacity: 0, y: 20 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                transition={{ delay: 0.3 + i * 0.1 }}
+      <div className="mx-auto max-w-[1280px]">
+        <SectionHeading
+          title="Where our view of your vault ends"
+          description={
+            <>
+              Most vaults ask for trust. Here’s where the line sits, and{" "}
+              <a
+                href={REPO_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-medium text-foreground underline decoration-vault decoration-2 underline-offset-4"
               >
-                <SpotlightCard
-                  spotlightColor={feature.spotlightColor}
-                  className="p-5 h-full hover:border-primary/30 transition-all duration-300 group"
-                >
-                  <div className="h-10 w-10 rounded-xl bg-primary/10 flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
-                    <feature.icon className="h-5 w-5 text-primary" />
-                  </div>
-                  <h3 className="font-medium mb-2">{feature.title}</h3>
-                  <p className="text-sm text-muted-foreground leading-relaxed">
-                    {feature.description}
-                  </p>
-                </SpotlightCard>
-              </motion.div>
-            ))}
-          </motion.div>
+                the code is public
+              </a>{" "}
+              if you’d rather check.
+            </>
+          }
+        />
+
+        <div className="relative mt-10 grid overflow-hidden rounded-2xl border border-border md:mt-14 md:rounded-3xl lg:grid-cols-2">
+          <div className="bg-card p-6 md:p-10 lg:pr-20">
+            <Ledger title="We can see" rows={VISIBLE} />
+          </div>
+          <div className="bg-[#08180f] p-6 text-[#e6f5ec] md:p-10 lg:pl-20">
+            <Ledger title="We can’t see" rows={HIDDEN} />
+          </div>
+          {/* The key cut from the hero, at rest. */}
+          <svg
+            aria-hidden
+            viewBox="0 0 48 400"
+            preserveAspectRatio="none"
+            className="absolute inset-y-0 left-1/2 hidden h-full w-12 -translate-x-1/2 lg:block"
+          >
+            <path
+              className="fill-card"
+              d="M0 0H24V96L40 116V142L28 160V186L44 206V230L24 250V276L36 294V320L24 338V400H0Z"
+            />
+            <path
+              className="fill-[#08180f]"
+              d="M48 0H24V96L40 116V142L28 160V186L44 206V230L24 250V276L36 294V320L24 338V400H48Z"
+            />
+            <path
+              fill="none"
+              stroke="#32ac67"
+              strokeWidth="4"
+              vectorEffect="non-scaling-stroke"
+              d="M24 0V96L40 116V142L28 160V186L44 206V230L24 250V276L36 294V320L24 338V400"
+            />
+          </svg>
         </div>
+
+        <p className="mt-6 max-w-[68ch] px-1 text-base leading-relaxed text-pretty text-muted-foreground md:px-0">
+          The trade-off is real. If you lose both your master password and your
+          recovery key, we can’t get your secrets back for you.
+        </p>
       </div>
     </section>
   );
