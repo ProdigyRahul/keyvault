@@ -62,7 +62,7 @@ export async function GET(request: NextRequest) {
       return NextResponse.json(
         {
           error: "vault_not_setup",
-          message: "Please set up your master password at https://keyvault.sh/onboarding/master-password"
+          message: "Please set up your master password at https://keyvault.space/onboarding/master-password"
         },
         { status: 400 }
       );

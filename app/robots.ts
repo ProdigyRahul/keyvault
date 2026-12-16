@@ -1,7 +1,7 @@
 import { MetadataRoute } from "next";
 
 export default function robots(): MetadataRoute.Robots {
-  const baseUrl = "https://keyvault.sh";
+  const baseUrl = "https://keyvault.space";
 
   return {
     rules: [

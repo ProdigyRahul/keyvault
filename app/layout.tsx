@@ -17,7 +17,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://keyvault.sh"),
+  metadataBase: new URL("https://keyvault.space"),
 
   title: {
     default: "KeyVault - Zero-Knowledge API Key Management",
@@ -72,7 +72,7 @@ export const metadata: Metadata = {
   openGraph: {
     type: "website",
     locale: "en_US",
-    url: "https://keyvault.sh",
+    url: "https://keyvault.space",
     siteName: "KeyVault",
     title: "KeyVault - Zero-Knowledge API Key Management",
     description:
@@ -116,7 +116,7 @@ export const metadata: Metadata = {
   category: "technology",
 
   alternates: {
-    canonical: "https://keyvault.sh",
+    canonical: "https://keyvault.space",
   },
 
   other: {

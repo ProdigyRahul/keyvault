@@ -114,7 +114,7 @@ export async function authenticateToken(
     }).catch(() => {});
     return {
       error: "token_revoked",
-      message: "This token has been revoked. Create a new token at https://keyvault.sh/dashboard/settings/tokens"
+      message: "This token has been revoked. Create a new token at https://keyvault.space/dashboard/settings/tokens"
     };
   }
 
